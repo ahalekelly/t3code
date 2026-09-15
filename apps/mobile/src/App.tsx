@@ -81,6 +81,7 @@ import {
 } from "./lib/foundation-fast-refresh";
 import { useMobileNavigationTheme } from "./lib/useMobileNavigationTheme";
 import { installUiRuntimeMemoryWarningGc } from "./lib/useUiRuntimeMemoryWarningGc";
+import { freshDraftLinkState } from "./lib/freshDraftLinkState";
 import { SubscriptionUsageCoordinator } from "./widgets/SubscriptionUsageCoordinator";
 import { ConnectDeviceApprovalCoordinator } from "./features/connection/ConnectDeviceApprovalCoordinator";
 import { installSubscriptionUsageRefresh } from "./widgets/useSubscriptionUsage";
@@ -162,9 +163,10 @@ const appLinking = {
       isAndroid: Platform.OS === "android",
     })) ?? (await launchWorkspaceURL()),
   getActionFromState: (
-    state: Parameters<typeof getActionFromState>[0],
+    linkState: Parameters<typeof getActionFromState>[0],
     options: Parameters<typeof getActionFromState>[1],
   ): ReturnType<typeof getActionFromState> => {
+    const state = freshDraftLinkState(linkState);
     const current = rootNavigationRef.isReady() ? rootNavigationRef.getRootState() : undefined;
     const selection = workspaceDetailLinkAction(state);
     // A link to a chat is a choice of that chat, also when the app had reopened that same chat.
