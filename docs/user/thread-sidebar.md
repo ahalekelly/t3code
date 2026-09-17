@@ -14,9 +14,10 @@ The app remembers your choices on this device. New environments appear by defaul
 - **Mobile**: **New thread** uses the current, filtered, or last-opened project. Disable **Settings → General → Use last project** to pick every time.
 - **Defaults**: New threads inherit your last model and mode unless the project sets its own model default.
 
-On iOS, add T3 Code’s **New Chat** widget to your Home Screen or Lock Screen, then
-use **Edit Widget → Project** to choose a project and environment. Open T3 once to
-load your projects. Each tap opens an empty composer; any existing draft stays saved.
+On iOS, customize your Lock Screen, replace a bottom-corner control with T3 Code’s
+**New Chat**, then tap it while editing to choose a project and environment. Open
+T3 once to load your projects. Hold the control to open an empty composer; existing
+drafts stay saved. The same control is available in Control Center.
 
 ### Start without a project
 
