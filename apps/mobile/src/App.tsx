@@ -85,6 +85,7 @@ import { freshDraftLinkState } from "./lib/freshDraftLinkState";
 import { SubscriptionUsageCoordinator } from "./widgets/SubscriptionUsageCoordinator";
 import { ConnectDeviceApprovalCoordinator } from "./features/connection/ConnectDeviceApprovalCoordinator";
 import { installSubscriptionUsageRefresh } from "./widgets/useSubscriptionUsage";
+import { installNewChatControlSync } from "./widgets/newChatControlSync";
 import { GlobalVoiceInputControl } from "./features/voice-input/GlobalVoiceInputControl";
 import {
   launchSplashHomeRowsPending,
@@ -156,7 +157,8 @@ const appLinking = {
   filter: (url: string) => shouldHandleAppLink(url, hasCloudPublicConfig()),
   getInitialURL: async () =>
     (await consumeInitialAppURL({
-      getInitialURL: () => Linking.getInitialURL(),
+      // Scene and App Intent launches can arrive before JavaScript subscribes.
+      getInitialURL: async () => Linking.getLinkingURL(),
       clearInitialURL: () => Linking.clearInitialURL(),
       consumeNativeLaunchIntent: () => consumeAndroidLaunchIntent("url"),
       cloudConfigured: hasCloudPublicConfig(),
@@ -244,6 +246,7 @@ const appServiceDisposers = [
   }),
   installAppearanceRuntime(),
   installSubscriptionUsageRefresh(),
+  installNewChatControlSync(),
   installPermissionUpdateNotice(),
   installThreadOutboxDelivery(),
   installComposerAttachmentUploads(),
