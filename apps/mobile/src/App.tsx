@@ -5,7 +5,7 @@ import * as Linking from "expo-linking";
 import * as SplashScreen from "expo-splash-screen";
 import { requireNativeModule } from "expo";
 import { useLocale } from "gt-react-native";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Profiler, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AppState, Platform, StatusBar } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
@@ -53,6 +53,7 @@ import {
   installAppearanceRuntime,
   useAppearancePreferences,
 } from "./features/settings/appearance/AppearancePreferencesProvider";
+import { recordReactCommit, traceAppResumes } from "./features/observability/appTraces";
 import { installAgentThreadRowLayout } from "./features/threads/agentThreadRowLayout";
 import { RootStack, rootPathnameFromState, workspaceLocationFromState } from "./Stack";
 import { I18nProvider } from "./i18n/I18nProvider";
@@ -251,6 +252,7 @@ function handleNavigationReady(): void {
     const path = takeCachedAndroidNotificationPath(Linking);
     if (path) linkToAppPath(path);
   }
+  traceAppResumes();
 }
 
 declare const module: { readonly hot?: FoundationHotModule } | undefined;
@@ -404,7 +406,9 @@ export default function App() {
       <CloudAuthProvider>
         <AppearancePreferencesProvider>
           <I18nProvider>
-            <AppContent />
+            <Profiler id="app" onRender={recordReactCommit}>
+              <AppContent />
+            </Profiler>
           </I18nProvider>
         </AppearancePreferencesProvider>
       </CloudAuthProvider>
