@@ -53,8 +53,8 @@ import {
   installAppearanceRuntime,
   useAppearancePreferences,
 } from "./features/settings/appearance/AppearancePreferencesProvider";
-import { recordReactCommit, traceAppResumes } from "./features/observability/appTraces";
 import { installAgentThreadRowLayout } from "./features/threads/agentThreadRowLayout";
+import { recordReactCommit, traceAppLifecycle } from "./features/observability/appTraces";
 import { RootStack, rootPathnameFromState, workspaceLocationFromState } from "./Stack";
 import { I18nProvider } from "./i18n/I18nProvider";
 import { appAtomRegistry } from "./state/atom-registry";
@@ -252,7 +252,7 @@ function handleNavigationReady(): void {
     const path = takeCachedAndroidNotificationPath(Linking);
     if (path) linkToAppPath(path);
   }
-  traceAppResumes();
+  traceAppLifecycle();
 }
 
 declare const module: { readonly hot?: FoundationHotModule } | undefined;
