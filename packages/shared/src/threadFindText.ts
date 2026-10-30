@@ -5,28 +5,22 @@ import {
   formatProviderSkillDisplayName,
   type InlineSkill,
 } from "./inlineSkills.ts";
-import {
-  hasCodexDirectiveMarker,
-  renderCodexInlineDirectivesAsMarkdown,
-} from "./codexMarkdownDirectives.ts";
+import { hasCodexDirectiveMarker } from "./codexMarkdownDirectives.ts";
 import { blankCodexQuestionFences } from "./codexQuestionBlocks.ts";
 import {
   artifactTemplateFromHastProperties,
   codexArtifactTemplatePresentationLabel,
 } from "./codexArtifactTemplates.ts";
-import { buildFileLinkParentSuffixByPath, fileLinkLabel } from "./fileLinks.ts";
+import { fileLinkLabel } from "./fileLinks.ts";
 import {
   classifyMarkdownImageSource,
   isMarkdownFileLinkLabel,
-  encodeMarkdownLinkBoundaryWhitespace,
-  extractMarkdownLinkHrefs,
-  extractInlineCodeSpans,
   inlineCodeFilePathCandidate,
   resolveMarkdownFileLink,
   shouldRenderMarkdownImageAsFileLink,
 } from "./markdownLinks.ts";
 import { mediaKindFromPath } from "./mediaPreview.ts";
-import { fileBasename, isWindowsDrivePath } from "./path.ts";
+import { isWindowsDrivePath, workspaceRelativeFilePath } from "./path.ts";
 import { upgradeLegacyContextMessage } from "./composerContextLegacy.ts";
 import {
   isAttachmentOnlyBootstrapPrompt,
@@ -48,7 +42,6 @@ import {
   CHAT_MARKDOWN_REMARK_PLUGINS_WITH_BREAKS,
   CHAT_USER_MARKDOWN_REMARK_PLUGINS,
   chatMarkdownImageSource,
-  decodeMarkdownLinkEscapes,
   type ChatMarkdownImageProperties,
 } from "./markdownPipeline.ts";
 
@@ -203,23 +196,6 @@ function markdownThreadFindText(
         ? (assistantBreaksProcessor ??= assistantTextProcessor(true))
         : (assistantProcessor ??= assistantTextProcessor());
   const tree = renderer.runSync(renderer.parse(markdown), markdown);
-  const resolvedPaths = (hrefs: string[]) =>
-    hrefs.flatMap((href) => {
-      const resolved = resolveMarkdownFileLink(href, cwd, cwd, homeDirectory);
-      return resolved ? [resolved.position.path] : [];
-    });
-  const paths = [
-    ...resolvedPaths(
-      extractMarkdownLinkHrefs(renderCodexInlineDirectivesAsMarkdown(markdown, { gfm: true })).map(
-        (href) => encodeMarkdownLinkBoundaryWhitespace(decodeMarkdownLinkEscapes(href), true),
-      ),
-    ),
-    // Inline `C:\x` that chat keeps as code is not a chip, so it takes no part in naming.
-    ...resolvedPaths(
-      extractInlineCodeSpans(markdown).flatMap((span) => inlineCodeFilePathCandidate(span) ?? []),
-    ).filter((path) => windowsDrivePaths !== false || !isWindowsDrivePath(path)),
-  ];
-  const parentSuffixes = buildFileLinkParentSuffixByPath(paths);
   const segments: string[] = [];
   let text = "";
   let trimFloor = 0;
@@ -298,10 +274,14 @@ function markdownThreadFindText(
         // A descriptive link label is the link itself; path, empty, and image-only labels are chips.
         if (node.tagName === "a" && !isMarkdownFileLinkLabel(labelText(node), candidate)) {
           node.children?.forEach((child) => visit(child, inPre, false, true, rawBreak));
-        } else if (node.tagName === "img" && inAnchor) {
+        } else {
+          const path =
+            workspaceRelativeFilePath(resolved.position.path, cwd) ?? resolved.position.path;
           // A chip inside a link would nest links, so ChatMarkdown shows the alt text instead.
-          text += String(node.properties?.alt ?? "") || fileBasename(resolved.position.path);
-        } else text += fileLinkLabel(resolved.position, parentSuffixes);
+          if (node.tagName === "img" && inAnchor)
+            text += String(node.properties?.alt ?? "") || path;
+          else text += fileLinkLabel({ ...resolved.position, path });
+        }
         return;
       }
     }
