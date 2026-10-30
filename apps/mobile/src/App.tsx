@@ -3,7 +3,7 @@ import { installComposerAttachmentUploads } from "./state/composer-attachment-up
 import { installThreadOutboxDelivery } from "./state/threadOutboxDelivery";
 import * as Linking from "expo-linking";
 import * as SplashScreen from "expo-splash-screen";
-import { requireNativeModule } from "expo";
+import { NativeModule, requireNativeModule } from "expo";
 import { useLocale } from "gt-react-native";
 import { useEffect, useRef, useState } from "react";
 import { AppState, Platform, StatusBar } from "react-native";
@@ -145,6 +145,13 @@ function getAppStateFromPath(path: string, options: Parameters<typeof getStateFr
   );
 }
 
+// In a scene-based app RN's Linking ignores URLs handed to the app delegate, which is how the New
+// Chat control's App Intent opens links. expo-linking receives every URL, from any source.
+declare class ExpoLinkingModule extends NativeModule<{
+  onURLReceived(event: { url: string }): void;
+}> {}
+const ExpoLinking = requireNativeModule<ExpoLinkingModule>("ExpoLinking");
+
 const appLinking = {
   prefixes: [
     Linking.createURL("/"),
@@ -164,6 +171,10 @@ const appLinking = {
       cloudConfigured: hasCloudPublicConfig(),
       isAndroid: Platform.OS === "android",
     })) ?? (await launchWorkspaceURL()),
+  subscribe: (listener: (url: string) => void) => {
+    const subscription = ExpoLinking.addListener("onURLReceived", ({ url }) => listener(url));
+    return () => subscription.remove();
+  },
   getActionFromState: (
     linkState: Parameters<typeof getActionFromState>[0],
     options: Parameters<typeof getActionFromState>[1],
