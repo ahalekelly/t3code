@@ -44,16 +44,16 @@ it("tells apart same-named files cited in a footnote's continuation paragraph", 
   const cite = (path: string) => `:codex-file-citation{path="${path}" line_range_start="3"}`;
   const text = `Edited ${cite("src/app.ts")}.[^1]\n\n[^1]: Summary\n\n    Also ${cite("lib/app.ts")}.`;
   expect(assistantSegments(text, "/work")).toEqual([
-    "Edited app.ts · work/src · L3.1",
+    "Edited src/app.ts · L3.1",
     "Summary",
-    "Also app.ts · work/lib · L3. ↩",
+    "Also lib/app.ts · L3. ↩",
   ]);
 });
 
 it("searches displayed prose and file-chip labels without hidden paths", () => {
   expect(
     assistantSegments("[important description](/tmp/actual.ts). `/tmp/inline-example.ts:42`"),
-  ).toEqual(["important description. inline-example.ts · L42"]);
+  ).toEqual(["important description. /tmp/inline-example.ts · L42"]);
   expect(assistantSegments("[important\ndescription](/tmp/actual.ts)")).toEqual([
     "important description",
   ]);
@@ -72,7 +72,7 @@ it("searches displayed prose and file-chip labels without hidden paths", () => {
     " second",
   ]);
   expect(assistantSegments("See <code>./src/index.ts:42</code>.", "/work")).toEqual([
-    "See index.ts · L42.",
+    "See src/index.ts · L42.",
   ]);
   expect(
     assistantSegments(
@@ -81,7 +81,7 @@ it("searches displayed prose and file-chip labels without hidden paths", () => {
     ),
   ).toEqual(["See ./src/index.ts:42", "./src/index.ts:42"]);
   expect(assistantSegments("[main.ts](src/main.ts#L3C2)", "/workspace/repo")).toEqual([
-    "main.ts · L3:C2",
+    "src/main.ts · L3:C2",
   ]);
   expect(assistantSegments("[label](src/main.ts#L3C2)")).toEqual(["label"]);
   expect(
@@ -89,55 +89,55 @@ it("searches displayed prose and file-chip labels without hidden paths", () => {
       "[![a](https://example.com/a.png)](src/index.ts) [![b](https://example.com/b.png)](lib/index.ts)",
       "/workspace/repo",
     ),
-  ).toEqual(["index.ts · repo/src index.ts · repo/lib"]);
+  ).toEqual(["src/index.ts lib/index.ts"]);
   for (const text of [
     "[page.tsx](/repo/app/(a)/page.tsx) and [page.tsx](/repo/app/(b)/page.tsx)",
     String.raw`[page.tsx](/repo/app/\(a\)/page.tsx) and [page.tsx](/repo/app/\(b\)/page.tsx)`,
   ]) {
-    expect(assistantSegments(text, "/repo")).toEqual(["page.tsx · app/(a) and page.tsx · app/(b)"]);
+    expect(assistantSegments(text, "/repo")).toEqual(["app/(a)/page.tsx and app/(b)/page.tsx"]);
   }
   expect(
     assistantSegments(
       String.raw`[page.tsx](C:\repo\.a\page.tsx) and [page.tsx](C:\repo\.b\page.tsx)`,
       String.raw`C:\repo`,
     ),
-  ).toEqual(["page.tsx · repo/.a and page.tsx · repo/.b"]);
+  ).toEqual([".a/page.tsx and .b/page.tsx"]);
   expect(
     assistantSegments(
       String.raw`[page.tsx](C:\repo\.a\x&amp;y\page.tsx) and [page.tsx](C:\repo\.b\x&amp;y\page.tsx)`,
       String.raw`C:\repo`,
     ),
-  ).toEqual(["page.tsx · .a/x&y and page.tsx · .b/x&y"]);
+  ).toEqual([".a/x&y/page.tsx and .b/x&y/page.tsx"]);
   expect(
     assistantSegments(
       "[page.tsx](/repo/a&amp;b/page.tsx) and [page.tsx](/repo/c&amp;d/page.tsx)",
       "/repo",
     ),
-  ).toEqual(["page.tsx · repo/a&b and page.tsx · repo/c&d"]);
+  ).toEqual(["a&b/page.tsx and c&d/page.tsx"]);
   expect(
     assistantSegments(
       "[page.tsx](</repo/a&b)/page.tsx>) and [page.tsx](</repo/c&d)/page.tsx>)",
       "/repo",
     ),
-  ).toEqual(["page.tsx · repo/a&b) and page.tsx · repo/c&d)"]);
+  ).toEqual(["a&b)/page.tsx and c&d)/page.tsx"]);
   expect(
     assistantSegments(
       "[page.tsx](/repo/a&b>c/page.tsx) and [page.tsx](/repo/c&d>e/page.tsx)",
       "/repo",
     ),
-  ).toEqual(["page.tsx · repo/a&b>c and page.tsx · repo/c&d>e"]);
+  ).toEqual(["a&b>c/page.tsx and c&d>e/page.tsx"]);
   expect(
     assistantSegments(
       String.raw`[page.tsx](</repo/a\<b &amp;c/page.tsx>) and [page.tsx](</repo/d\<e &amp;f/page.tsx>)`,
       "/repo",
     ),
-  ).toEqual(["page.tsx · repo/a<b &c and page.tsx · repo/d<e &f"]);
+  ).toEqual(["a<b &c/page.tsx and d<e &f/page.tsx"]);
   expect(
     assistantSegments(
       '<a href="https://example.com">outer <a> [inner](https://other.com) tail</a> /tmp/demo-app/src/app.ts:42',
       "/tmp/demo-app",
     ),
-  ).toEqual(["outer <a> inner tail app.ts · L42"]);
+  ).toEqual(["outer <a> inner tail src/app.ts · L42"]);
 });
 
 it.each([

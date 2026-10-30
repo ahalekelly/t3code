@@ -22,7 +22,7 @@ import { FileMarkdownPreview, fileMarkdownBaseDir } from "./FileMarkdownPreview"
 import { RenderedMarkdownFind } from "./RenderedMarkdownFind";
 import { selectRenderedContentOnSelectAll } from "./fileSurfaceChrome";
 import { createPositionMemory, previewPositionKey } from "./previewPosition";
-import { buildFileLinkParentSuffixByPath, fileLinkLabel } from "@t3tools/shared/fileLinks";
+import { fileLinkLabel } from "@t3tools/shared/fileLinks";
 import { maskMarkdownFrontmatter } from "@t3tools/shared/markdownFrontmatter";
 import { chatMarkdownImageSource } from "@t3tools/shared/markdownHast";
 import {
@@ -115,19 +115,13 @@ export function renderedMarkdownText(
     if (node.type === "element" || node.type === "root") node.children.forEach(collect);
   };
   collect(root);
-  const parentSuffixByPath = buildFileLinkParentSuffixByPath(
-    [...chips.values()].map((meta) => meta.filePath),
-  );
   const chipLabel = (meta: MarkdownFileLinkMeta) =>
-    fileLinkLabel(
-      {
-        path: meta.filePath,
-        ...(meta.line !== undefined ? { line: meta.line } : {}),
-        ...(meta.column !== undefined ? { column: meta.column } : {}),
-        ...(meta.endLine !== undefined ? { endLine: meta.endLine } : {}),
-      },
-      parentSuffixByPath,
-    );
+    fileLinkLabel({
+      path: meta.workspaceRelativePath ?? meta.filePath,
+      ...(meta.line !== undefined ? { line: meta.line } : {}),
+      ...(meta.column !== undefined ? { column: meta.column } : {}),
+      ...(meta.endLine !== undefined ? { endLine: meta.endLine } : {}),
+    });
 
   const blocks: string[] = [];
   let text = "";
