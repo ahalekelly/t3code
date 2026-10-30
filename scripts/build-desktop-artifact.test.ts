@@ -23,7 +23,7 @@ import {
   createBuildConfig,
   DESKTOP_FILE_EXCLUSIONS,
   packWindowsServerAsar,
-  renderMacPasskeyEntitlements,
+  renderMacEntitlements,
   resolveMacFileExclusions,
   resolveMacWebAuthnEntitlements,
   resolveMacPasskeySigningConfiguration,
@@ -909,9 +909,10 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
       T3CODE_CLERK_PASSKEY_RP_DOMAINS:
         " Clerk.Example.com,example.clerk.accounts.dev,clerk.example.com ",
     });
-    const entitlements = renderMacPasskeyEntitlements(configuration, {
-      touchIdKeychainAccessGroup: undefined,
-      browserPasskeys: false,
+    assert.ok(configuration);
+    const entitlements = renderMacEntitlements({
+      configuration,
+      webAuthn: { touchIdKeychainAccessGroup: undefined, browserPasskeys: false },
     });
 
     assert.deepStrictEqual(configuration.rpDomains, [
@@ -980,15 +981,19 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
       },
     );
 
-    const entitlements = renderMacPasskeyEntitlements(
-      { ...configuration, rpDomains: ["clerk.example.com"], provisioningProfilePath: "" },
-      resolveMacWebAuthnEntitlements(
+    const entitlements = renderMacEntitlements({
+      configuration: {
+        ...configuration,
+        rpDomains: ["clerk.example.com"],
+        provisioningProfilePath: "",
+      },
+      webAuthn: resolveMacWebAuthnEntitlements(
         profile(
           `${teamWildcardGroups}<key>com.apple.developer.web-browser.public-key-credential</key><true/>`,
         ),
         configuration,
       ),
-    );
+    });
     assert.match(
       entitlements,
       /<key>keychain-access-groups<\/key>\s*<array>\s*<string>ABC1234567\.com\.t3tools\.t3code\.webauthn<\/string>\s*<\/array>/u,
@@ -997,6 +1002,19 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
       entitlements,
       /<key>com\.apple\.developer\.web-browser\.public-key-credential<\/key>\s*<true\/>/u,
     );
+  });
+
+  it("signs macOS builds without passkeys when no provisioning profile is set", () => {
+    assert.isUndefined(
+      resolveMacPasskeySigningConfiguration({
+        T3CODE_CLERK_PASSKEY_RP_DOMAINS: "example.clerk.accounts.dev",
+      }),
+    );
+    const entitlements = renderMacEntitlements(undefined);
+    assert.include(entitlements, "<key>com.apple.security.cs.allow-jit</key>");
+    assert.include(entitlements, "<key>com.apple.security.device.camera</key>");
+    assert.notInclude(entitlements, "com.apple.application-identifier");
+    assert.notInclude(entitlements, "com.apple.developer.associated-domains");
   });
 
   it.effect("signs Windows builds with signtool on Windows and the jsign hook elsewhere", () =>
