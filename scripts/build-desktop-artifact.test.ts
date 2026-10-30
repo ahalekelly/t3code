@@ -23,6 +23,7 @@ import {
   createBuildConfig,
   DESKTOP_FILE_EXCLUSIONS,
   packWindowsServerAsar,
+  MissingMacPasskeyProvisioningProfileError,
   renderMacEntitlements,
   resolveMacFileExclusions,
   resolveMacWebAuthnEntitlements,
@@ -411,6 +412,25 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         ),
       ),
     ),
+  );
+
+  it.effect(
+    "gives signed macOS builds entitlements, and a provisioning profile only when set",
+    () =>
+      Effect.gen(function* () {
+        const config = yield* createBuildConfig("mac", "dmg", "0.0.33", true, false, undefined, {
+          entitlementsPath: "/stage/entitlements.mac.plist",
+          provisioningProfilePath: undefined,
+        });
+        assert.include(config.mac, { entitlements: "/stage/entitlements.mac.plist" });
+        assert.notProperty(config.mac, "provisioningProfile");
+      }).pipe(
+        Effect.provide(
+          ConfigProvider.layer(
+            ConfigProvider.fromEnv({ env: { GITHUB_REPOSITORY: "pingdotgg/t3code" } }),
+          ),
+        ),
+      ),
   );
 
   // pnpm writes "set this to true or false" placeholders into allowBuilds when a
@@ -1004,7 +1024,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     );
   });
 
-  it("signs macOS builds without passkeys when no provisioning profile is set", () => {
+  it("signs macOS builds without passkeys when no team ID or provisioning profile is set", () => {
     assert.isUndefined(
       resolveMacPasskeySigningConfiguration({
         T3CODE_CLERK_PASSKEY_RP_DOMAINS: "example.clerk.accounts.dev",
@@ -1015,6 +1035,18 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     assert.include(entitlements, "<key>com.apple.security.device.camera</key>");
     assert.notInclude(entitlements, "com.apple.application-identifier");
     assert.notInclude(entitlements, "com.apple.developer.associated-domains");
+  });
+
+  it("rejects a macOS team ID without a provisioning profile", () => {
+    assert.throws(
+      () =>
+        resolveMacPasskeySigningConfiguration({
+          T3CODE_APPLE_TEAM_ID: "ABC1234567",
+          T3CODE_CLERK_PASSKEY_RP_DOMAINS: "example.clerk.accounts.dev",
+        }),
+      MissingMacPasskeyProvisioningProfileError,
+      "T3CODE_MACOS_PROVISIONING_PROFILE must point to an Associated Domains provisioning profile.",
+    );
   });
 
   it.effect("signs Windows builds with signtool on Windows and the jsign hook elsewhere", () =>
