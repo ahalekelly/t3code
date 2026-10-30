@@ -35,17 +35,17 @@ const assistantSegments = (text: string, cwd?: string) =>
 it("searches displayed prose and file-chip labels without hidden paths", () => {
   expect(
     assistantSegments("[important description](/tmp/actual.ts). `/tmp/inline-example.ts:42`"),
-  ).toEqual(["important description actual.ts. inline-example.ts · L42"]);
+  ).toEqual(["important description /tmp/actual.ts. /tmp/inline-example.ts · L42"]);
   expect(assistantSegments("[important\ndescription](/tmp/actual.ts)")).toEqual([
-    "important description actual.ts",
+    "important description /tmp/actual.ts",
   ]);
   const text = "See [first\nsecond](/tmp/actual.ts)";
   expect(searchableMessageSegments({ role: "user", text, streaming: false })).toEqual([
     "See first",
-    " second actual.ts",
+    " second /tmp/actual.ts",
   ]);
   expect(assistantSegments("See <code>./src/index.ts:42</code>.", "/work")).toEqual([
-    "See index.ts · L42.",
+    "See src/index.ts · L42.",
   ]);
   expect(
     assistantSegments(
@@ -54,7 +54,7 @@ it("searches displayed prose and file-chip labels without hidden paths", () => {
     ),
   ).toEqual(["See ./src/index.ts:42", "./src/index.ts:42"]);
   expect(assistantSegments("[label](src/main.ts#L3C2)", "/workspace/repo")).toEqual([
-    "label main.ts · L3:C2",
+    "label src/main.ts · L3:C2",
   ]);
   expect(assistantSegments("[label](src/main.ts#L3C2)")).toEqual(["label"]);
   expect(
@@ -68,7 +68,7 @@ it("searches displayed prose and file-chip labels without hidden paths", () => {
     String.raw`[a](/repo/app/\(a\)/page.tsx) and [b](/repo/app/\(b\)/page.tsx)`,
   ]) {
     expect(assistantSegments(text, "/repo")).toEqual([
-      "a page.tsx · app/(a) and b page.tsx · app/(b)",
+      "a app/(a)/page.tsx and b app/(b)/page.tsx",
     ]);
   }
   expect(
@@ -76,28 +76,28 @@ it("searches displayed prose and file-chip labels without hidden paths", () => {
       String.raw`[a](C:\repo\.a\page.tsx) and [b](C:\repo\.b\page.tsx)`,
       String.raw`C:\repo`,
     ),
-  ).toEqual(["a page.tsx · repo/.a and b page.tsx · repo/.b"]);
+  ).toEqual(["a .a/page.tsx and b .b/page.tsx"]);
   expect(
     assistantSegments(
       String.raw`[a](C:\repo\.a\x&amp;y\page.tsx) and [b](C:\repo\.b\x&amp;y\page.tsx)`,
       String.raw`C:\repo`,
     ),
-  ).toEqual(["a page.tsx · .a/x&y and b page.tsx · .b/x&y"]);
+  ).toEqual(["a .a/x&y/page.tsx and b .b/x&y/page.tsx"]);
   expect(
     assistantSegments("[a](/repo/a&amp;b/page.tsx) and [b](/repo/c&amp;d/page.tsx)", "/repo"),
-  ).toEqual(["a page.tsx · repo/a&b and b page.tsx · repo/c&d"]);
+  ).toEqual(["a a&b/page.tsx and b c&d/page.tsx"]);
   expect(
     assistantSegments("[a](</repo/a&b)/page.tsx>) and [b](</repo/c&d)/page.tsx>)", "/repo"),
-  ).toEqual(["a page.tsx · repo/a&b) and b page.tsx · repo/c&d)"]);
+  ).toEqual(["a a&b)/page.tsx and b c&d)/page.tsx"]);
   expect(
     assistantSegments("[a](/repo/a&b>c/page.tsx) and [b](/repo/c&d>e/page.tsx)", "/repo"),
-  ).toEqual(["a page.tsx · repo/a&b>c and b page.tsx · repo/c&d>e"]);
+  ).toEqual(["a a&b>c/page.tsx and b c&d>e/page.tsx"]);
   expect(
     assistantSegments(
       String.raw`[a](</repo/a\<b &amp;c/page.tsx>) and [b](</repo/d\<e &amp;f/page.tsx>)`,
       "/repo",
     ),
-  ).toEqual(["a page.tsx · repo/a<b &c and b page.tsx · repo/d<e &f"]);
+  ).toEqual(["a a<b &c/page.tsx and b d<e &f/page.tsx"]);
 });
 
 it.each([
