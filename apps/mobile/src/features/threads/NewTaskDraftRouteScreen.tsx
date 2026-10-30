@@ -228,6 +228,9 @@ export function NewTaskDraftRouteScreen({ route }: StaticScreenProps<NewTaskDraf
           incomingShareId={incomingShareId}
           draftId={draftId}
           group={params.group}
+          startsDictation={
+            (Array.isArray(params.dictate) ? params.dictate[0] : params.dictate) === "1"
+          }
         />
       )}
     </>

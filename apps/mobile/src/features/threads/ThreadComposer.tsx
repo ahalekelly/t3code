@@ -168,6 +168,7 @@ export const COMPOSER_COLLAPSED_CHROME = 60;
 export const THREAD_COMPOSER_BOTTOM_GUTTER = COMPOSER_BOTTOM_GUTTER;
 
 const NO_MACHINES: ReadonlyArray<ComposerEnvironmentCandidate> = [];
+const draftsWithStartedDictation = new Set<string>();
 
 export interface ThreadComposerProps {
   readonly isDraft?: boolean;
@@ -207,6 +208,7 @@ export interface ThreadComposerProps {
   readonly projectCwd: string | null;
   readonly sendBlockedReason?: string | null;
   readonly interactionLocked?: boolean;
+  readonly startsDictation: boolean;
   readonly draftKey?: string;
   readonly queuedEdit?: {
     readonly edit: QueuedRunEdit;
@@ -598,6 +600,24 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     },
     onChangeSelection: composerMenu.onSelectionChange,
   });
+  const { isAvailable: canStartDictation, start: startDictation } = voiceInput;
+  // A New Chat control link starts the microphone once per draft, when the composer can record.
+  useFocusEffect(
+    useCallback(() => {
+      if (!props.startsDictation || !composerDraftKey || !canStartDictation) return;
+      if (composerLocked || props.hidden) return;
+      if (draftsWithStartedDictation.has(composerDraftKey)) return;
+      draftsWithStartedDictation.add(composerDraftKey);
+      startDictation();
+    }, [
+      props.startsDictation,
+      props.hidden,
+      composerDraftKey,
+      composerLocked,
+      canStartDictation,
+      startDictation,
+    ]),
+  );
   const startVoiceInput = () => {
     if (showingAudioHint.current) return;
     if (!acceptsAudio || rawAudioEnabled !== undefined) return voiceInput.start();
