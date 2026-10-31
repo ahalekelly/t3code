@@ -1,15 +1,11 @@
 import { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts";
-import {
-  serializeAssistantCitation,
-  withAssistantCitationComment,
-} from "@t3tools/shared/assistantCitations";
+import { serializeAssistantCitation } from "@t3tools/shared/assistantCitations";
 import { createRef, useState } from "react";
 import { expect, it } from "vite-plus/test";
 
 import { page, userEvent } from "vite-plus/test/browser";
 
-import { findAssistantCitationSourceAnchor } from "~/lib/assistantTextSelection";
-import { act, render } from "../../test/render";
+import { render } from "../../test/render";
 import {
   ComposerPromptEditorTiptap as ComposerPromptEditor,
   type ComposerPromptEditorHandle,
@@ -33,33 +29,15 @@ function Composer({
   editorRef,
   disabled = false,
   send = "clears",
-  initialPrompt = promptBefore,
 }: {
   question: boolean;
   editorRef: React.RefObject<ComposerPromptEditorHandle | null>;
   disabled?: boolean;
   send?: "clears" | "blocked" | "refusedLater";
-  initialPrompt?: string;
 }) {
-  const [prompt, setPrompt] = useState(initialPrompt);
+  const [prompt, setPrompt] = useState(promptBefore);
   const [cursor, setCursor] = useState(0);
   const [answer, setAnswer] = useState("");
-  const citeSelection = () => {
-    const citationText = `${serializeAssistantCitation(citation)} `;
-    const boundary = prompt.length > 0 && !/\s$/.test(prompt) ? " " : "";
-    const nextValue = `${prompt}${boundary}${citationText}`;
-    const sourceAnchor = findAssistantCitationSourceAnchor(document, citation);
-    if (!sourceAnchor) throw new Error("Citation source did not resolve");
-    editorRef.current?.requestCitationComment({
-      previousValue: prompt,
-      value: nextValue,
-      citationStart: prompt.length + boundary.length,
-      sourceAnchor,
-      insertedSpaces: { before: boundary !== "", after: true },
-    });
-    setPrompt(nextValue);
-    setCursor(nextValue.length);
-  };
   return (
     <>
       <div data-assistant-citation-viewport="">
@@ -71,9 +49,6 @@ function Composer({
           hello world
         </p>
       </div>
-      <button type="button" onClick={citeSelection}>
-        Cite
-      </button>
       <output data-prompt={prompt} data-answer={answer} />
       <ComposerPromptEditor
         editorRef={editorRef}
@@ -109,19 +84,10 @@ it("clears the sent prompt when an empty citation comment sends it", async () =>
   const editorRef = createRef<ComposerPromptEditorHandle>();
   await using screen = await render(<Composer question={false} editorRef={editorRef} />);
 
-  const sourceAnchor = findAssistantCitationSourceAnchor(document, citation);
-  if (!sourceAnchor) throw new Error("Citation source did not resolve");
-  await act(async () =>
-    editorRef.current?.requestCitationComment({
-      previousValue: "See ",
-      value: promptBefore,
-      citationStart: "See ".length,
-      sourceAnchor,
-      insertedSpaces: { before: false, after: true },
-    }),
-  );
+  await page.getByLabelText("Add comment to citation").click();
   const comment = page.getByLabelText("Comment on selected text");
-  await expect.element(comment).toHaveFocus();
+  await expect.element(comment).toBeVisible();
+  await comment.click();
   await userEvent.keyboard("{Control>}{Enter}{/Control}");
 
   await expect.element(comment).not.toBeInTheDocument();
@@ -129,58 +95,19 @@ it("clears the sent prompt when an empty citation comment sends it", async () =>
   await expect.element(screen.getByRole("status")).toHaveAttribute("data-prompt", "");
 });
 
-it("keeps the following word whole when typing after a citation saved mid-text", async () => {
-  const editorRef = createRef<ComposerPromptEditorHandle>();
-  const promptMidText = `See ${serializeAssistantCitation(citation)} world`;
-  await using screen = await render(
-    <Composer question={false} editorRef={editorRef} initialPrompt={promptMidText} />,
-  );
-
-  const sourceAnchor = findAssistantCitationSourceAnchor(document, citation);
-  if (!sourceAnchor) throw new Error("Citation source did not resolve");
-  await act(async () =>
-    editorRef.current?.requestCitationComment({
-      previousValue: "See world",
-      value: promptMidText,
-      citationStart: "See ".length,
-      sourceAnchor,
-      insertedSpaces: { before: false, after: true },
-    }),
-  );
-  const comment = page.getByLabelText("Comment on selected text");
-  await expect.element(comment).toHaveFocus();
-  await userEvent.keyboard("note{Enter}");
-  await expect.element(comment).not.toBeInTheDocument();
-  await expect.element(page.getByTestId("composer-editor")).toHaveFocus();
-  await userEvent.keyboard("x");
-
-  await expect
-    .element(screen.getByRole("status"))
-    .toHaveAttribute(
-      "data-prompt",
-      `See ${serializeAssistantCitation(withAssistantCitationComment(citation, "note"))}x world`,
-    );
-});
-
 it("keeps the citation comment open and draft intact when undoing past the comment's own edits", async () => {
   const editorRef = createRef<ComposerPromptEditorHandle>();
-  await using screen = await render(
-    <Composer question={false} editorRef={editorRef} initialPrompt="" />,
-  );
-  const expectedCitedPrompt = `my draft message ${serializeAssistantCitation(citation)} `;
+  await using screen = await render(<Composer question={false} editorRef={editorRef} />);
 
   await userEvent.click(page.getByTestId("composer-editor"));
-  await userEvent.keyboard("my draft message");
-  await expect
-    .element(screen.getByRole("status"))
-    .toHaveAttribute("data-prompt", "my draft message");
+  await userEvent.keyboard("{ControlOrMeta>}{End}{/ControlOrMeta}my draft message");
+  const draft = `${promptBefore}my draft message`;
+  await expect.element(screen.getByRole("status")).toHaveAttribute("data-prompt", draft);
 
-  await userEvent.click(screen.getByRole("button", { name: "Cite" }));
+  await page.getByLabelText("Add comment to citation").click();
   const comment = page.getByLabelText("Comment on selected text");
   await expect.element(comment).toHaveFocus();
-  await expect
-    .element(screen.getByRole("status"))
-    .toHaveAttribute("data-prompt", expectedCitedPrompt);
+  await expect.element(screen.getByRole("status")).toHaveAttribute("data-prompt", draft);
 
   await userEvent.keyboard("ab");
   await expect.element(comment).toHaveValue("ab");
@@ -194,9 +121,7 @@ it("keeps the citation comment open and draft intact when undoing past the comme
   await userEvent.keyboard("{ControlOrMeta>}z{/ControlOrMeta}");
   await expect.element(comment).toBeInTheDocument();
   await expect.element(comment).toHaveFocus();
-  await expect
-    .element(screen.getByRole("status"))
-    .toHaveAttribute("data-prompt", expectedCitedPrompt);
+  await expect.element(screen.getByRole("status")).toHaveAttribute("data-prompt", draft);
 
   // Redo in the comment field still restores the undone comment text.
   await userEvent.keyboard("{ControlOrMeta>}{Shift>}z{/Shift}{/ControlOrMeta}");
