@@ -844,6 +844,7 @@ const decodeTurnApprovalPolicy = Schema.decodeUnknownEffect(
 const decodeTurnSandboxPolicy = Schema.decodeUnknownEffect(
   Schema.Union([CodexSchema.V2SandboxPolicy, Schema.Null]),
 );
+const decodeConfiguredPermissions = Schema.decodeUnknownEffect(Schema.NullOr(Schema.String));
 const decodeTurnReasoningEffort = Schema.decodeUnknownEffect(
   Schema.Union([CodexSchema.V2ReasoningEffort, Schema.Null]),
 );
@@ -855,36 +856,20 @@ const isProviderAdapterRuntimeRequestResponseError = Schema.is(
   ProviderAdapter.ProviderAdapterRuntimeRequestResponseError,
 );
 
+// A null profile selects the user's `default_permissions`. Profiles carry network, extra roots,
+// and denied paths, which a legacy `sandboxPolicy` would replace.
 function codexRuntimeModeTurnDefaults(runtimeMode: RuntimeMode): {
   readonly approvalPolicy: CodexSchema.V2AskForApproval;
   readonly approvalsReviewer: CodexSchema.V2ApprovalsReviewer;
-  readonly sandboxPolicy: CodexSchema.V2SandboxPolicy;
+  readonly permissions: string | null;
 } {
   switch (runtimeMode) {
     case "approval-required":
-      return {
-        approvalPolicy: "untrusted",
-        approvalsReviewer: "user",
-        sandboxPolicy: {
-          type: "readOnly",
-        },
-      };
+      return { approvalPolicy: "untrusted", approvalsReviewer: "user", permissions: ":read-only" };
     case "auto-accept-edits":
-      return {
-        approvalPolicy: "on-request",
-        approvalsReviewer: "user",
-        sandboxPolicy: {
-          type: "workspaceWrite",
-        },
-      };
+      return { approvalPolicy: "on-request", approvalsReviewer: "user", permissions: null };
     case "auto":
-      return {
-        approvalPolicy: "on-request",
-        approvalsReviewer: "auto_review",
-        sandboxPolicy: {
-          type: "workspaceWrite",
-        },
-      };
+      return { approvalPolicy: "on-request", approvalsReviewer: "auto_review", permissions: null };
     case "full-access":
       return {
         // `never` also rejects browser and app access prompts before the client sees them.
@@ -898,13 +883,13 @@ function codexRuntimeModeTurnDefaults(runtimeMode: RuntimeMode): {
           },
         },
         approvalsReviewer: "user",
-        sandboxPolicy: {
-          type: "dangerFullAccess",
-        },
+        permissions: ":danger-full-access",
       };
   }
 }
 
+// A permissions profile takes no per-turn roots, so other project folders need a policy. Without
+// a policy, `permissions: null` selects the user's `default_permissions`.
 const codexTurnPermissions = Effect.fnUntraced(function* (
   runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy,
 ) {
@@ -913,23 +898,27 @@ const codexTurnPermissions = Effect.fnUntraced(function* (
     runtimePolicy.approvalPolicy === undefined
       ? runtimeModeDefaults.approvalPolicy
       : yield* decodeTurnApprovalPolicy(runtimePolicy.approvalPolicy);
-  const baseSandboxPolicy =
-    runtimePolicy.sandboxPolicy === undefined
-      ? runtimeModeDefaults.sandboxPolicy
-      : yield* decodeTurnSandboxPolicy(runtimePolicy.sandboxPolicy);
   const extraRoots = runtimePolicy.workspace?.extraRoots ?? [];
-  const sandboxPolicy =
-    baseSandboxPolicy?.type === "workspaceWrite" && extraRoots.length > 0
+  const withExtraRoots = (
+    policy: CodexSchema.V2TurnStartParams__SandboxPolicy | null,
+  ): CodexSchema.V2TurnStartParams__SandboxPolicy | null =>
+    policy?.type === "workspaceWrite" && extraRoots.length > 0
       ? {
-          ...baseSandboxPolicy,
-          writableRoots: [...new Set([...(baseSandboxPolicy.writableRoots ?? []), ...extraRoots])],
+          ...policy,
+          writableRoots: [...new Set([...(policy.writableRoots ?? []), ...extraRoots])],
         }
-      : baseSandboxPolicy;
-  return {
-    approvalPolicy,
-    approvalsReviewer: runtimeModeDefaults.approvalsReviewer,
-    sandboxPolicy,
-  };
+      : policy;
+  const sandbox =
+    runtimePolicy.sandboxPolicy !== undefined
+      ? {
+          sandboxPolicy: withExtraRoots(
+            yield* decodeTurnSandboxPolicy(runtimePolicy.sandboxPolicy),
+          ),
+        }
+      : runtimeModeDefaults.permissions === null && extraRoots.length > 0
+        ? { sandboxPolicy: withExtraRoots({ type: "workspaceWrite" }) }
+        : { permissions: runtimeModeDefaults.permissions };
+  return { approvalPolicy, approvalsReviewer: runtimeModeDefaults.approvalsReviewer, sandbox };
 });
 
 /**
@@ -941,17 +930,18 @@ const codexTurnPermissions = Effect.fnUntraced(function* (
 const codexLoadPermissions = Effect.fnUntraced(function* (
   runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy,
 ) {
-  const { approvalPolicy, approvalsReviewer, sandboxPolicy } =
-    yield* codexTurnPermissions(runtimePolicy);
+  const { approvalPolicy, approvalsReviewer, sandbox } = yield* codexTurnPermissions(runtimePolicy);
+  const fullAccess =
+    "permissions" in sandbox
+      ? sandbox.permissions === ":danger-full-access"
+      : sandbox.sandboxPolicy?.type === "dangerFullAccess";
   return {
     approvalsReviewer,
     // A null policy leaves the choice to Codex, on a turn and on a load alike.
     ...(approvalPolicy == null ? {} : { approvalPolicy }),
-    ...(sandboxPolicy == null
+    ...("sandboxPolicy" in sandbox && sandbox.sandboxPolicy == null
       ? {}
-      : {
-          sandbox: sandboxPolicy.type === "dangerFullAccess" ? "danger-full-access" : "read-only",
-        }),
+      : { sandbox: fullAccess ? "danger-full-access" : "read-only" }),
   };
 });
 
@@ -1008,6 +998,11 @@ export const buildCodexTurnStartParams = Effect.fn("CodexAdapter.buildCodexTurnS
     readonly runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy;
     readonly modelSelection: ModelSelection;
     readonly models?: ReadonlyArray<ServerProviderModel>;
+    /** Reads `default_permissions` from the Codex config for the turn's cwd. */
+    readonly readConfiguredPermissions: Effect.Effect<
+      string | null,
+      CodexErrors.CodexAppServerError | Schema.SchemaError
+    >;
     readonly hasT3Mcp?: boolean;
     readonly agentFeedback?: AgentFeedbackMode;
     readonly browserToolsAvailable?: boolean;
@@ -1020,9 +1015,17 @@ export const buildCodexTurnStartParams = Effect.fn("CodexAdapter.buildCodexTurnS
     /** The user's `model_reasoning_summary` from the Codex config, when set. */
     readonly configuredReasoningSummary?: CodexSchema.V2ReasoningSummary;
   }) {
-    const { approvalPolicy, approvalsReviewer, sandboxPolicy } = yield* codexTurnPermissions(
-      input.runtimePolicy,
-    );
+    const permissions = yield* codexTurnPermissions(input.runtimePolicy);
+    const { approvalPolicy, approvalsReviewer } = permissions;
+    const sandbox =
+      "permissions" in permissions.sandbox
+        ? {
+            permissions:
+              permissions.sandbox.permissions ??
+              (yield* input.readConfiguredPermissions) ??
+              ":workspace",
+          }
+        : permissions.sandbox;
     const selectedEffort = codexReasoningEffort(input.models ?? [], input.modelSelection);
     const effort =
       selectedEffort === undefined ? undefined : yield* decodeTurnReasoningEffort(selectedEffort);
@@ -1086,7 +1089,7 @@ export const buildCodexTurnStartParams = Effect.fn("CodexAdapter.buildCodexTurnS
       // Omitting the reviewer on resume preserves the previous Auto reviewer.
       approvalsReviewer,
       ...(approvalPolicy === undefined ? {} : { approvalPolicy }),
-      ...(sandboxPolicy === undefined ? {} : { sandboxPolicy }),
+      ...sandbox,
       ...(effort === undefined ? {} : { effort }),
       ...(serviceTier === undefined ? {} : { serviceTier }),
       // Codex keeps no per-thread choice for this, so every turn must carry it.
@@ -9493,15 +9496,17 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             }
             const mcpSession = yield* mcpSessions.read(turnInput.threadId);
             const models = adapterOptions.models === undefined ? [] : yield* adapterOptions.models;
-            const config = yield* client
-              .request("config/read", { cwd: turnInput.runtimePolicy.cwd, includeLayers: false })
-              .pipe(
-                Effect.map((response) => response.config),
-                Effect.catch(() =>
-                  Effect.logDebug("Codex config read failed.").pipe(Effect.as(undefined)),
+            const configRead = yield* Effect.exit(
+              client
+                .request("config/read", { cwd: turnInput.runtimePolicy.cwd, includeLayers: false })
+                .pipe(
+                  Effect.map((response) => response.config),
+                  withAppServerDeadline("config/read"),
                 ),
-                withAppServerDeadline("config/read"),
-              );
+            );
+            const config = Exit.isSuccess(configRead)
+              ? configRead.value
+              : yield* Effect.logDebug("Codex config read failed.").pipe(Effect.as(undefined));
             const configuredReasoningSummary = config?.model_reasoning_summary ?? undefined;
             const mcpServerNames = config === undefined ? undefined : codexMcpServerNames(config);
             const pinned = loadedConfig.get(threadId);
@@ -9541,6 +9546,9 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               codexInput,
               runtimePolicy: turnInput.runtimePolicy,
               modelSelection: turnInput.modelSelection,
+              readConfiguredPermissions: Effect.flatMap(configRead, (config) =>
+                decodeConfiguredPermissions(config.default_permissions ?? null),
+              ),
               hasT3Mcp: mcpSession !== undefined,
               agentFeedback: turnInput.agentFeedback ?? "off",
               browserToolsAvailable: mcpSession?.browserToolsAvailable ?? true,
