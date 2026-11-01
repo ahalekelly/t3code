@@ -517,8 +517,9 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             }
             snoozeWakeLabelText={item.snoozeWakeLabelText}
             timeLabel={item.timeLabel}
-            project={item.item.inFolder ? null : (projectByKey.get(scopeKey) ?? null)}
+            project={projectByKey.get(scopeKey) ?? null}
             projectIconFallbacks={projectIconFallbacksByKey.get(scopeKey)}
+            inFolder={item.item.inFolder}
             providerInstance={resolveProviderInstance(thread)}
             providers={providersByEnvironmentId.get(thread.environmentId)}
             environmentLabel={

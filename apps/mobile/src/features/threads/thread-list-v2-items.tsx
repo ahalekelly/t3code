@@ -515,6 +515,10 @@ const FOLDER_DOT = {
   working: { className: "bg-adaptive-sky-600-400", label: ", working" },
 } as const satisfies Record<ThreadListV2FolderDot, unknown>;
 
+const FOLDER_ICON_SIZE = 18;
+/** Folder rows start their title under the folder name, past the header's icon and gap. */
+const FOLDER_ROW_INSET = FOLDER_ICON_SIZE + 10;
+
 /** A closed folder keeps a count and a status dot, so it still says when a hidden thread needs you. */
 export const ThreadListV2ProjectFolderHeader = memo(
   function ThreadListV2ProjectFolderHeader(props: {
@@ -542,7 +546,7 @@ export const ThreadListV2ProjectFolderHeader = memo(
           environmentId={folder.project.environmentId}
           faviconPath={folder.project.faviconPath}
           projectIcon={folder.project.projectIcon}
-          size={18}
+          size={FOLDER_ICON_SIZE}
           projectTitle={folder.title}
           workspaceRoot={folder.project.workspaceRoot}
         />
@@ -958,6 +962,8 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   readonly project: EnvironmentProject | null;
   /** Projects whose icons the row tries, in order, when its own checkout has none. */
   readonly projectIconFallbacks: ReadonlyArray<EnvironmentProject> | undefined;
+  /** Listed under a project folder: one line, title and status only, as web's folder rows. */
+  readonly inFolder?: boolean;
   readonly providers: ReadonlyArray<ThreadListProvider> | undefined;
   readonly providerInstance: ThreadRowProviderInstance | null;
   readonly environmentLabel: string | null;
@@ -1720,12 +1726,13 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   const showsError =
     (rawStatus === "failed" || rawStatus === "limited") && Boolean(thread.runtime?.lastError);
   const hasTopTrailing = Boolean(props.hasQueuedMessages || pinnedRow || hostPressure);
-  const cardContent = (
+  const inFolder = props.inFolder === true;
+  const rowLines = (
     <ThreadRowLines
       content={rowItemContent}
-      layout={rowLayout}
+      layout={inFolder ? folderRowLayout(rowLayout) : rowLayout}
       error={
-        showsError
+        showsError && !inFolder
           ? {
               text: thread.runtime?.lastError ?? "",
               className: selected
@@ -1800,6 +1807,11 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
         ) : null
       }
     />
+  );
+  const cardContent = inFolder ? (
+    <View style={{ paddingLeft: FOLDER_ROW_INSET }}>{rowLines}</View>
+  ) : (
+    rowLines
   );
 
   const fadedCardContent = fadeCard ? (
@@ -2363,6 +2375,20 @@ const isTextItem = (token: SidebarRowToken) =>
   ((token.id === "branch" || token.id === "environment") && token.form !== "compact");
 
 const VISIBLE_ROW_LINES = ["top", "middle", "bottom"] as const;
+
+/** A folder row is one line, as on web: its title, then its time or status. */
+function folderRowLayout(layout: SidebarRowLayout): SidebarRowLayout {
+  const tokens = VISIBLE_ROW_LINES.flatMap((line) => layout[line]);
+  const title = tokens.find((token) => token.id === "title");
+  const time = tokens.find((token) => token.id === "time");
+  return {
+    top: [...(title ? [{ ...title, form: "truncate" as const }] : []), ...(time ? [time] : [])],
+    middle: [],
+    bottom: [],
+    hidden: layout.hidden,
+    keepLines: [],
+  };
+}
 
 /** The lines of a thread card, laid out as `layout` says. */
 export function ThreadRowLines(props: {
