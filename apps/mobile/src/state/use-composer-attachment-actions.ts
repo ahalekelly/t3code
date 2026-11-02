@@ -87,9 +87,7 @@ export function useComposerAttachmentActions(props: {
     await withDraftOperation(key, async (signal) => {
       let placeholderIds: ReadonlyArray<string> = [];
       await pickComposerMedia({
-        existingCount:
-          countComposerDraftAttachmentsAfterSelection(key, insertion) +
-          (appAtomRegistry.get(composerPendingMediaAtom)[key]?.length ?? 0),
+        existingCount: countComposerDraftAttachmentsAfterSelection(key, insertion),
         source,
         maxVideoBytes: capabilities?.fileAttachments?.maxUploadBytes,
         onPicked: (placeholders) => {
