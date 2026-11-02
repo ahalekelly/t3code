@@ -371,6 +371,9 @@ export const make = Effect.gen(function* () {
     pid?: number;
     /** Kills counted while the agent was still alive, so a tool's. */
     toolOomKills: number;
+    /** Kills the agent has already been told about. */
+    reportedOomKills: number;
+    controlGroup?: string;
     forceKilled: boolean;
     /** stop() has decided whether the agent's exit was an OOM kill. */
     diagnosed: boolean;
@@ -451,6 +454,7 @@ export const make = Effect.gen(function* () {
         shared,
         oomKilled: false,
         toolOomKills: 0,
+        reportedOomKills: 0,
         forceKilled: false,
         diagnosed: false,
       });
@@ -531,6 +535,26 @@ export const make = Effect.gen(function* () {
         return true;
       }
       return false;
+    },
+  );
+
+  const takeOomKills: AgentScopeShape["takeOomKills"] = Effect.fn("AgentScope.takeOomKills")(
+    function* (unit) {
+      const tracked = findByUnit(unit)?.[1];
+      if (tracked === undefined || tracked.shared) return 0;
+      if (tracked.controlGroup === undefined) {
+        const scope = yield* systemd;
+        if (scope === undefined) return 0;
+        const state = yield* readScope(scope.systemctl, unit);
+        if (state === undefined || state.controlGroup.length === 0) return 0;
+        tracked.controlGroup = state.controlGroup;
+      }
+      const memoryEvents = yield* readCgroupFile(tracked.controlGroup, "memory.events");
+      const kills = parseCgroupCounter(memoryEvents, "oom_kill");
+      if (kills === undefined) return 0;
+      const taken = kills - tracked.reportedOomKills;
+      tracked.reportedOomKills = kills;
+      return taken;
     },
   );
 
@@ -722,6 +746,7 @@ export const make = Effect.gen(function* () {
       };
     }),
     oomKilled,
+    takeOomKills,
     stop,
     hold: (unit, pid) =>
       Effect.sync(() => {

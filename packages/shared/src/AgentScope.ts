@@ -29,6 +29,11 @@ export interface AgentScopeShape {
   }) => Effect.Effect<AgentScopeCommand>;
   readonly oomKilled: (threadId: string) => Effect.Effect<boolean>;
   /**
+   * Counts the kernel OOM kills in a thread's own scope since the last call,
+   * so its agent can be told why a command died. Shared scopes count none.
+   */
+  readonly takeOomKills: (unit: string) => Effect.Effect<number>;
+  /**
    * Reaps processes left after the owning agent exits, including setsid
    * descendants outside its process group. `sigkill` says the agent died of a SIGKILL
    * T3 did not send, which `oomKilled` reports if the kernel counted an OOM kill.
@@ -146,6 +151,7 @@ export const AgentScope = Context.Reference<AgentScopeShape>("@t3tools/shared/Ag
   defaultValue: () => ({
     wrap: ({ command, args }) => Effect.succeed({ command, args }),
     oomKilled: () => Effect.succeed(false),
+    takeOomKills: () => Effect.succeed(0),
     stop: () => Effect.void,
     hold: () => Effect.void,
     kill: () => Effect.succeed(false),
