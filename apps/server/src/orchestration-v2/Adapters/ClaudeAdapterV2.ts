@@ -1985,6 +1985,9 @@ export const layerQueryRunner: Layer.Layer<
         endsOnFailedRequest = claudeHistoryEndsOnFailedRequest(history);
         resumeSessionAt = claudeResumeSessionAt(history) ?? resumeSessionAt;
       }
+      // Claude runs CLAUDE_ENV_FILE in each Bash command's shell, putting commands above the
+      // agent's OOM score. Tools inherit the variable, so a server they start would read this
+      // server's file; it replaces any inherited one.
       const queryOptions = {
         ...sdkOptions,
         ...(resumeSessionAt === undefined ? {} : { resumeSessionAt }),
@@ -2003,6 +2006,9 @@ export const layerQueryRunner: Layer.Layer<
             sdkOptions.env ?? hostEnvironment,
             input.threadId,
           ),
+          ...(agentScope.toolShellEnv === undefined
+            ? {}
+            : { CLAUDE_ENV_FILE: agentScope.toolShellEnv }),
         },
       };
       // The SDK can prepend a scope wrapper to native binaries; script entries run through node.
@@ -2832,8 +2838,7 @@ Text you write before a tool call may reach the user only as a one-line summary.
 // Claude reads a CLAUDE.md that names a missing browser CLI as the user asking for it, and installs it.
 const CLAUDE_BROWSER_INSTRUCTIONS = `${T3_CODE_BROWSER_TOOL_INSTRUCTIONS.trim()} A browser tool that project docs name but that is not installed is no reason to switch: use preview, and do not install it.`;
 
-// Agents run with oom_score_adj 800, so the kernel's OOM killer picks the
-// biggest process in an agent's scope, often a tool rather than the agent.
+// Claude's Bash commands mostly run above its own OOM score, so the OOM killer takes them first.
 const claudeOomKillNotice = (kills: number) =>
   `The kernel's out-of-memory killer killed ${kills === 1 ? "a process" : `${kills} processes`} in this session since your last tool results. A command that failed with "Killed" or exit code 137 ran out of memory: rerun it with less memory, such as fewer parallel workers, a narrower test selection, or one browser at a time.`;
 
