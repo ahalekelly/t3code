@@ -484,8 +484,8 @@ export async function pickComposerMedia(input: {
   readonly existingCount: number;
   readonly maxVideoBytes?: number;
   readonly acceptSelection?: () => boolean;
-  /** Receives the picker's local copies before processing, so they can be previewed at once. */
-  readonly onPickedImages?: (uris: ReadonlyArray<string>) => void;
+  /** Receives placeholders over the picker's local copies before processing; each keeps its attachment's id. */
+  readonly onPicked?: (placeholders: ReadonlyArray<DraftComposerAttachment>) => void;
 }): Promise<{
   readonly attachments: ReadonlyArray<DraftComposerAttachment>;
   readonly error: string | null;
@@ -534,12 +534,24 @@ export async function pickComposerMedia(input: {
   if (!result || result.canceled) return { attachments: [], error: null };
   try {
     if (input.acceptSelection?.() === false) return { attachments: [], error: null };
-    input.onPickedImages?.(
-      result.assets
-        .filter((asset) => asset.type === "image" || asset.mimeType?.startsWith("image/"))
-        .map((asset) => asset.uri),
+    const ids = result.assets.map(() => uuidv4());
+    input.onPicked?.(
+      result.assets.flatMap((asset, index): DraftComposerAttachment[] => {
+        const common = {
+          id: ids[index]!,
+          name: asset.fileName ?? "",
+          mimeType: asset.mimeType ?? "",
+          sizeBytes: asset.fileSize ?? 0,
+        };
+        if (asset.type === "image" || asset.mimeType?.startsWith("image/")) {
+          return [{ ...common, type: "image", previewUri: asset.uri }];
+        }
+        return input.maxVideoBytes === undefined
+          ? []
+          : [{ ...common, type: "file", fileUri: asset.uri }];
+      }),
     );
-    return await prepareComposerMedia(result.assets, remainingSlots, input.maxVideoBytes);
+    return await prepareComposerMedia(result.assets, ids, remainingSlots, input.maxVideoBytes);
   } finally {
     if (source !== "library") {
       for (const asset of result.assets) await removeTemporaryPhoto(asset.uri);
@@ -549,13 +561,14 @@ export async function pickComposerMedia(input: {
 
 async function prepareComposerMedia(
   assets: NonNullable<ImagePickerResult["assets"]>,
+  ids: ReadonlyArray<string>,
   remainingSlots: number,
   maxVideoBytes: number | undefined,
 ) {
   const attachments: DraftComposerAttachment[] = [];
   let error: string | null = null;
 
-  for (const asset of assets) {
+  for (const [index, asset] of assets.entries()) {
     if (attachments.length >= remainingSlots) {
       error = m(
         msg`You can attach up to ${{ max: PROVIDER_SEND_TURN_MAX_ATTACHMENTS }} attachments per message.`,
@@ -571,15 +584,16 @@ async function prepareComposerMedia(
       try {
         const { File } = await import("expo-file-system");
         const file = new File(asset.uri);
-        attachments.push(
-          await createComposerFileAttachment({
+        attachments.push({
+          ...(await createComposerFileAttachment({
             uri: asset.uri,
             name: asset.fileName?.trim() || file.name || "video",
             mimeType: mimeType || file.type || "application/octet-stream",
             sizeBytes: asset.fileSize ?? null,
             maxBytes: clampFileAttachmentUploadBytes(maxVideoBytes),
-          }),
-        );
+          })),
+          id: ids[index]!,
+        });
       } catch (cause) {
         error =
           errorDisplayMessage(cause, m) ??
@@ -648,9 +662,14 @@ async function prepareComposerMedia(
         image.name,
         PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
       );
-      attachments.push(
-        await ownedComposerImageAttachment({ fileUri, name: image.name, mimeType: image.mimeType }),
-      );
+      attachments.push({
+        ...(await ownedComposerImageAttachment({
+          fileUri,
+          name: image.name,
+          mimeType: image.mimeType,
+        })),
+        id: ids[index]!,
+      });
     } catch (cause) {
       error = errorDisplayMessage(cause, m) ?? m(msg`Failed to read '${{ name }}'.`);
     } finally {
