@@ -430,6 +430,8 @@ export async function pickComposerMedia(input: {
   readonly existingCount: number;
   readonly maxVideoBytes?: number;
   readonly acceptSelection?: () => boolean;
+  /** Receives the picker's local copies before processing, so they can be previewed at once. */
+  readonly onPickedImages?: (uris: ReadonlyArray<string>) => void;
 }): Promise<{
   readonly attachments: ReadonlyArray<DraftComposerAttachment>;
   readonly error: string | null;
@@ -482,6 +484,11 @@ export async function pickComposerMedia(input: {
       error: null,
     };
   }
+  input.onPickedImages?.(
+    result.assets
+      .filter((asset) => asset.type === "image" || asset.mimeType?.startsWith("image/"))
+      .map((asset) => asset.uri),
+  );
 
   const attachments: DraftComposerAttachment[] = [];
   let error: string | null = null;
