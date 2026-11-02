@@ -517,7 +517,7 @@ export function useThreadComposerState(input: {
     const edit = getQueuedRunEdit(threadKey);
     if (edit === null) return;
     const draftKey = queuedEditDraftKey(threadKey, edit.runId);
-    if (hasComposerDraftOperations(draftKey)) {
+    if (hasComposerDraftOperations(draftKey) || composerDraftBusy(draftKey)) {
       Dialog.alert(
         m(msg("Could not save the queued message")),
         m(msg("Wait for draft changes to finish before saving.")),
