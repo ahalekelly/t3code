@@ -641,51 +641,62 @@ describe("PullRequestSyncReactor", () => {
     }),
   );
 
-  it.effect("reads a settled thread's links once when it settles, then until unsettled", () =>
-    Effect.gen(function* () {
-      const settledThread = makeSyncThread("settled", {
-        settledOverride: "settled",
-        settledAt: DateTime.makeUnsafe("2026-08-21T00:00:00.000Z"),
-        pullRequests: [
-          makeLink(5, { state: "open" }),
-          makeLink(6, { state: "closed" }),
-          makeLink(7),
-        ],
-      });
-      const fixture = yield* makeHarness({
-        threads: [settledThread],
-      });
-
-      yield* Effect.gen(function* () {
-        const reactor = yield* startAndSweep(fixture);
-        assert.deepStrictEqual(yield* Ref.get(fixture.summaryCalls), []);
-
-        const at = DateTime.makeUnsafe(NOW);
-        yield* Queue.offer(fixture.domainEvents, {
-          type: "thread.settled",
-          id: EventId.make("event:settled"),
-          threadId: settledThread.id,
-          occurredAt: at,
-          payload: { ...settledThread, settledAt: at },
+  it.effect(
+    "reads a settled thread's links once when it settles, then only watched until unsettled",
+    () =>
+      Effect.gen(function* () {
+        const watch = {
+          startedAt: "2026-08-21T00:00:00.000Z",
+          headSha: null,
+          failedChecks: [],
+          passed: false,
+          passedChecks: [],
+          remarksThrough: "2026-08-21T00:00:00.000Z",
+          remarkIds: [],
+          conflicting: false,
+          wakes: 0,
+        };
+        const settledThread = makeSyncThread("settled", {
+          settledOverride: "settled",
+          settledAt: DateTime.makeUnsafe("2026-08-21T00:00:00.000Z"),
+          pullRequests: [
+            makeLink(5, { state: "open" }),
+            makeLink(6, { state: "closed" }),
+            makeLink(7),
+            makeLink(8, { state: "open", updatedAt: NOW }, { watch }),
+          ],
         });
-        yield* Queue.take(fixture.snapshotReads);
-        yield* Queue.take(fixture.snapshotReads);
-        yield* reactor.drain;
-        assert.deepStrictEqual(
-          (yield* Ref.getAndSet(fixture.summaryCalls, [])).map((call) => call.number).toSorted(),
-          [5, 6],
+        const fixture = yield* makeHarness({
+          threads: [settledThread],
+        });
+        const readNumbers = Effect.map(Ref.getAndSet(fixture.summaryCalls, []), (calls) =>
+          [...new Set(calls.map((call) => call.number))].toSorted(),
         );
-        for (let index = 0; index < 15; index += 1) yield* sweepAgain(fixture, reactor);
-        assert.deepStrictEqual(yield* Ref.get(fixture.summaryCalls), []);
 
-        yield* unsettleThread(settledThread.id);
-        yield* sweepAgain(fixture, reactor);
-        assert.deepStrictEqual(
-          (yield* Ref.get(fixture.summaryCalls)).map((call) => call.number).toSorted(),
-          [5, 6, 7],
-        );
-      }).pipe(Effect.provide(fixture.layer));
-    }),
+        yield* Effect.gen(function* () {
+          const reactor = yield* startAndSweep(fixture);
+          assert.deepStrictEqual(yield* readNumbers, [8]);
+
+          const at = DateTime.makeUnsafe(NOW);
+          yield* Queue.offer(fixture.domainEvents, {
+            type: "thread.settled",
+            id: EventId.make("event:settled"),
+            threadId: settledThread.id,
+            occurredAt: at,
+            payload: { ...settledThread, settledAt: at },
+          });
+          yield* Queue.take(fixture.snapshotReads);
+          yield* Queue.take(fixture.snapshotReads);
+          yield* reactor.drain;
+          assert.deepStrictEqual(yield* readNumbers, [5, 6, 8]);
+          for (let index = 0; index < 15; index += 1) yield* sweepAgain(fixture, reactor);
+          assert.deepStrictEqual(yield* readNumbers, [8]);
+
+          yield* unsettleThread(settledThread.id);
+          yield* sweepAgain(fixture, reactor);
+          assert.deepStrictEqual(yield* readNumbers, [5, 6, 7, 8]);
+        }).pipe(Effect.provide(fixture.layer));
+      }),
   );
 
   it.effect("does not sweep a link an idle side chat inherited from its settled parent", () =>
