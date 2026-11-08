@@ -34,6 +34,7 @@ import { startComposerDraftOperation } from "./composerDraftOperations";
 import { getQueuedRunEdit, keptQueuedEditAttachments } from "./queued-run-edit";
 import { loadResizeImageAttachments } from "./preferences";
 import type { AttachPreviewFile } from "../lib/mediaActionsSource";
+import { traceComposerPickLanded } from "../lib/composerPickTrace";
 
 type ComposerDraftOperationHandle = ReturnType<typeof startComposerDraftOperation>;
 
@@ -133,13 +134,15 @@ export function useComposerAttachmentActions(props: {
           if (!operation.signal.aborted) setPending(count);
         },
       })
-        .then(async (result) =>
-          report(
-            m(msg("Could not attach photo or video")),
-            result.error,
-            await append(key, operation, result.attachments, insertion),
-          ),
-        )
+        .then(async (result) => {
+          const rejected = await append(key, operation, result.attachments, insertion);
+          const draftIds = getComposerDraftSnapshot(operation.draftKey()).attachments.map(({ id }) => id);
+          traceComposerPickLanded(
+            result.attachments.map(({ id }) => id),
+            result.attachments.flatMap(({ id }) => (draftIds.includes(id) ? [id] : [])),
+          );
+          report(m(msg("Could not attach photo or video")), result.error, rejected);
+        })
         .finally(() => setPending(0));
     });
   };
