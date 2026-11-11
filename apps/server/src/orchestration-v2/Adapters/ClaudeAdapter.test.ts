@@ -1850,11 +1850,46 @@ describe("ClaudeAdapter approvals, permissions, settings restrictions & plan mod
     ]);
   });
 
-  it.effect("Auto-accept edits asks before a Bash command instead of allowing it", () =>
+  it("shows no reason that only repeats the prompt", () => {
+    const reasonOnly = "\u001b[33mHook needs confirmation\u001b[0m";
+    assert.deepEqual(
+      ClaudeAdapter.claudeApprovalPresentation({
+        permissionMode: "default",
+        prompt: reasonOnly,
+        callbackOptions: { decisionReason: reasonOnly },
+      }),
+      {},
+    );
+  });
+
+  it.each(["Bash", "Monitor"])(
+    "does not grant all %s commands without an SDK suggestion",
+    (toolName) => {
+      const result = ClaudeAdapter.permissionResultFromDecision({
+        toolName,
+        decision: "acceptForSession",
+        toolInput: { command: "git push" },
+        toolUseID: "escalated-command",
+      });
+      assert.equal(result.behavior, "allow");
+      if (result.behavior !== "allow") return;
+      assert.deepEqual(result.updatedInput, { command: "git push" });
+      assert.deepEqual(result.updatedPermissions ?? [], []);
+    },
+  );
+
+  it.effect.each([
+    { mode: "auto", response: "accept" },
+    { mode: "auto", response: "decline" },
+    { mode: "auto-accept-edits", response: "accept" },
+  ] as const)("$mode asks before an escalated Bash command ($response)", ({ mode, response }) =>
     Effect.gen(function* () {
-      const h = yield* makeClaudeHarness({ runtimePolicy: { runtimeMode: "auto-accept-edits" } });
+      const h = yield* makeClaudeHarness({ runtimePolicy: { runtimeMode: mode } });
       yield* h.startTurn("Run node.");
-      assert.equal(h.claude.latestOptions()?.permissionMode, "acceptEdits");
+      assert.equal(
+        h.claude.latestOptions()?.permissionMode,
+        mode === "auto" ? "auto" : "acceptEdits",
+      );
 
       const command = { command: "node -e 'console.log(42)'" };
       const decision = yield* h.claude
@@ -1863,6 +1898,7 @@ describe("ClaudeAdapter approvals, permissions, settings restrictions & plan mod
           toolInput: command,
           toolUseID: "tool-bash-accept-edits",
           description: "Check the Node runtime",
+          decisionReason: "\u001b[33mHook needs confirmation\u001b[0m",
         })
         .pipe(Effect.forkScoped);
       const first = yield* Effect.raceFirst(
@@ -1880,9 +1916,16 @@ describe("ClaudeAdapter approvals, permissions, settings restrictions & plan mod
         approval.turnItem.type === "approval_request" ? approval.turnItem.prompt : undefined,
         command.command,
       );
+      assert.equal(
+        approval.turnItem.type === "approval_request" ? approval.turnItem.reason : undefined,
+        "Hook needs confirmation",
+      );
 
-      yield* h.runtime.respondToRuntimeRequest({ requestId: first.req.id, decision: "accept" });
-      assert.equal((yield* Fiber.join(decision))?.behavior, "allow");
+      yield* h.runtime.respondToRuntimeRequest({ requestId: first.req.id, decision: response });
+      assert.equal(
+        (yield* Fiber.join(decision))?.behavior,
+        response === "accept" ? "allow" : "deny",
+      );
     }).pipe(Effect.provide(layerAdapterTest)),
   );
 
