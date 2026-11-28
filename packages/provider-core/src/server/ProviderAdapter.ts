@@ -1002,8 +1002,9 @@ export interface ProviderAdapterSessionRuntime {
   }) => Effect.Effect<void, ProviderAdapterError>;
   /**
    * Marks or unmarks background tasks the agent will resume from, using the ids the agent saw.
-   * Ids not running on this provider thread come back unmatched and change nothing. Each mark
-   * replaces the last, so `needsUserAction` is set only while `awaited` is, and a plain mark clears it.
+   * Ids not running on this provider thread change nothing. Of those, the ones the adapter saw
+   * end on this thread come back in `finished`. Each mark replaces the last, so `needsUserAction`
+   * is set only while `awaited` is, and a plain mark clears it.
    */
   readonly awaitBackgroundTasks?: (input: {
     readonly providerThread: OrchestrationV2ProviderThread;
@@ -1014,6 +1015,7 @@ export interface ProviderAdapterSessionRuntime {
   }) => Effect.Effect<
     {
       readonly matched: ReadonlyArray<string>;
+      readonly finished?: ReadonlyArray<{ readonly taskId: string; readonly outputFile: string }>;
       /** For analytics when nothing matched: whether this session ever listed one of the ids. */
       readonly unmatchedKind?: "finished" | "never_listed";
     },
