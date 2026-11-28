@@ -7182,6 +7182,10 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
         const userActionBackgroundTasksByNativeThread = yield* Ref.make(
           new Map<string, Set<string>>(),
         );
+        // Output files of ended tasks, so a wait on a task that already ended can point at its output.
+        const finishedBackgroundTasksByNativeThread = yield* Ref.make(
+          new Map<string, ReadonlyMap<string, string>>(),
+        );
         // Wake eligibility is separate from the Waiting roster. It survives empty
         // background_tasks_changed levels (SDK: empty level can precede task_notification) and
         // is consumed when the first idle notification is buffered/offered so duplicates cannot
@@ -12374,6 +12378,16 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                     .get(input.nativeThreadId)
                     ?.pendingBackgroundTasks?.find((task) => task.taskId === message.task_id))
                 : undefined;
+            yield* Ref.update(finishedBackgroundTasksByNativeThread, (current) => {
+              const finished = new Map(current.get(input.nativeThreadId));
+              finished.delete(message.task_id);
+              finished.set(message.task_id, message.output_file);
+              for (const oldest of finished.keys()) {
+                if (finished.size <= 64) break;
+                finished.delete(oldest);
+              }
+              return new Map(current).set(input.nativeThreadId, finished);
+            });
             const removed = yield* clearPendingBackgroundTask(
               input.nativeThreadId,
               message.task_id,
@@ -17488,16 +17502,26 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                 yield* Ref.get(pendingBackgroundTasksByNativeThread),
                 nativeThreadId,
               );
-              const matched = [...new Set(taskIds)].filter((taskId) => roster.has(taskId));
+              const outputFiles =
+                (yield* Ref.get(finishedBackgroundTasksByNativeThread)).get(nativeThreadId) ??
+                new Map<string, string>();
+              const ids = [...new Set(taskIds)];
+              const matched = ids.filter((taskId) => roster.has(taskId));
+              const finished = ids.flatMap((taskId) => {
+                const outputFile = outputFiles.get(taskId);
+                return roster.has(taskId) || outputFile === undefined
+                  ? []
+                  : [{ taskId, outputFile }];
+              });
               if (matched.length === 0) {
                 const listed = yield* Ref.get(listedBackgroundTaskIds);
                 if (taskIds.some((taskId) => listed.has(taskId))) {
-                  return { matched, unmatchedKind: "finished" as const };
+                  return { matched, finished, unmatchedKind: "finished" as const };
                 }
                 // A full history has dropped ids, so an absent one may still have been listed.
                 return listed.size < LISTED_BACKGROUND_TASK_IDS_MAX
-                  ? { matched, unmatchedKind: "never_listed" as const }
-                  : { matched };
+                  ? { matched, finished, unmatchedKind: "never_listed" as const }
+                  : { matched, finished };
               }
               if (awaited) {
                 yield* addTaskIdsToNativeThreadSet(
@@ -17534,7 +17558,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                 nativeThreadId,
                 active?.nativeThreadId === nativeThreadId ? active : null,
               );
-              return { matched };
+              return { matched, finished };
             },
             (effect) => sdkMessageLock.withPermits(1)(effect),
           ),
