@@ -8682,7 +8682,7 @@ describe("ClaudeAdapter background tasks, wakes, ScheduleWakeup, Monitor, Stop &
           taskIds: [WAKE_TASK_ID],
           awaited: true,
         }),
-        { matched: [WAKE_TASK_ID] },
+        { matched: [WAKE_TASK_ID], finished: [] },
       );
       yield* h.finishTurn("Cleared again.");
       const secondCleared = h.lastProviderThread();
@@ -8949,7 +8949,7 @@ describe("ClaudeAdapter background tasks, wakes, ScheduleWakeup, Monitor, Stop &
           taskIds: ["never-listed"],
           awaited: true,
         }),
-        { matched: [], unmatchedKind: "never_listed" },
+        { matched: [], finished: [], unmatchedKind: "never_listed" },
       );
       yield* h.claude.emit(wakeNotification);
       yield* nextRoster((t) => t.length === 1);
@@ -8959,7 +8959,12 @@ describe("ClaudeAdapter background tasks, wakes, ScheduleWakeup, Monitor, Stop &
           taskIds: [WAKE_TASK_ID, "never-listed"],
           awaited: true,
         }),
-        { matched: [], unmatchedKind: "finished" },
+        // A wait on the ended task points at its output.
+        {
+          matched: [],
+          finished: [{ taskId: WAKE_TASK_ID, outputFile: `/tmp/${WAKE_TASK_ID}.output` }],
+          unmatchedKind: "finished",
+        },
       );
       yield* h.finishTurn();
     }).pipe(Effect.provide(layerAdapterTest)),
