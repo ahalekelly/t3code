@@ -551,7 +551,11 @@ export interface ThreadManagementServiceShape {
     readonly taskIds: ReadonlyArray<string>;
     readonly awaited: boolean;
   }) => Effect.Effect<
-    { readonly matched: ReadonlyArray<string>; readonly unmatched: ReadonlyArray<string> },
+    {
+      readonly matched: ReadonlyArray<string>;
+      readonly finished: ReadonlyArray<{ readonly taskId: string; readonly outputFile: string }>;
+      readonly unmatched: ReadonlyArray<string>;
+    },
     ThreadManagementBackgroundWaitError
   >;
   readonly stopDelegatedTasks: (input: {
@@ -1791,7 +1795,7 @@ const make = Effect.gen(function* () {
         reason: "unsupported",
       });
     }
-    const { matched } = yield* runtime.value
+    const { matched, finished = [] } = yield* runtime.value
       .awaitBackgroundTasks({ providerThread, taskIds: input.taskIds, awaited: input.awaited })
       .pipe(
         Effect.timeout("15 seconds"),
@@ -1804,14 +1808,18 @@ const make = Effect.gen(function* () {
             }),
         ),
       );
-    if (input.awaited && matched.length === 0) {
+    if (input.awaited && matched.length === 0 && finished.length === 0) {
       return yield* new ThreadManagementBackgroundWaitError({
         threadId: input.threadId,
         reason: "unmatched",
       });
     }
-    const matchedIds = new Set(matched);
-    return { matched, unmatched: input.taskIds.filter((taskId) => !matchedIds.has(taskId)) };
+    const knownIds = new Set([...matched, ...finished.map((task) => task.taskId)]);
+    return {
+      matched,
+      finished,
+      unmatched: input.taskIds.filter((taskId) => !knownIds.has(taskId)),
+    };
   });
 
   // Mirrors what Orchestrator's thread.stop would change; a clause missing here leaves that work running.

@@ -11536,7 +11536,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         taskIds: [WAKE_TASK_ID, "already-finished"],
         awaited: true,
       });
-      assert.deepStrictEqual(marked.matched, [WAKE_TASK_ID]);
+      assert.deepStrictEqual(marked, { matched: [WAKE_TASK_ID], finished: [] });
       assert.deepStrictEqual(
         marks(yield* nextRoster((tasks) => tasks.some((task) => task.awaited === true))),
         [
@@ -11563,6 +11563,20 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         claudeSdkFrame({ ...wakeNotification, uuid: "00000000-0000-4000-8000-000000000303" }),
       );
       yield* nextRoster((tasks) => tasks.length === 1);
+      // A wait on the ended task points at its output instead of matching nothing.
+      assert.deepStrictEqual(
+        yield* awaitBackgroundTasks({
+          providerThread: harness.providerThread,
+          taskIds: [WAKE_TASK_ID, "never-started"],
+          awaited: true,
+        }),
+        {
+          matched: [],
+          finished: [
+            { taskId: WAKE_TASK_ID, outputFile: `/tmp/claude-replay/tasks/${WAKE_TASK_ID}.output` },
+          ],
+        },
+      );
       yield* Queue.offer(
         harness.sdkMessages,
         roster(["dev-server", WAKE_TASK_ID], "00000000-0000-4000-8000-000000000304"),
