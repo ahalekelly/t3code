@@ -12,6 +12,7 @@ import { makeMutable } from "react-native-reanimated";
 
 import {
   type MicrophoneEntry,
+  type MicrophoneInput,
   microphoneDevices,
   microphoneOrder,
   preferredMicrophoneInput,
@@ -75,9 +76,22 @@ function missingKeyTranscriber(source: CloudTranscriptionSource): VoiceTranscrib
   };
 }
 
-export function readsRepliesAloud(settings: VoiceInputSettings, audio: AudioDevices): boolean {
-  return !settings.loaded || readsVoiceReplies(settings.voiceReplies, settings.microphones, audio);
+export function readsRepliesAloud(
+  settings: VoiceInputSettings,
+  audio: AudioDevices,
+  recordingInputs: ReadonlyArray<MicrophoneInput>,
+): boolean {
+  return (
+    !settings.loaded ||
+    readsVoiceReplies(settings.voiceReplies, settings.microphones, audio, recordingInputs)
+  );
 }
+
+/** The inputs the last recording could choose from. */
+export const recordingInputsAtom = Atom.make<ReadonlyArray<MicrophoneInput>>([]).pipe(
+  Atom.keepAlive,
+  Atom.withLabel("mobile:voice-input:recording-inputs"),
+);
 
 function keepScreenAwake(tag: string): () => void {
   const activation = activateKeepAwakeAsync(tag);
@@ -125,6 +139,12 @@ export const voiceInputAtom = Atom.make((get) => {
   let keepAwakeSequence = 0;
   let audioToken: ReturnType<typeof acquireAudioSession> | null = null;
   let recordingMicrophoneOrder: ReadonlyArray<MicrophoneEntry> | null = null;
+  const readsReplies = () =>
+    readsRepliesAloud(
+      registry.get(voiceInputSettingsAtom),
+      nativeSpeech().audioDevices(),
+      registry.get(recordingInputsAtom),
+    );
   const remember = (devices: Parameters<typeof rememberMicrophones>[1]) =>
     void runAtomCommand(registry, saveMobilePreferences, {
       transform: (current) => ({
@@ -168,6 +188,7 @@ export const voiceInputAtom = Atom.make((get) => {
       });
     },
     selectInput: (inputs) => {
+      registry.set(recordingInputsAtom, inputs);
       const known = recordingMicrophoneOrder;
       if (!known) return null;
       const devices = microphoneDevices(inputs);
@@ -245,11 +266,7 @@ export const voiceInputAtom = Atom.make((get) => {
   const unsubscribeSettled = session.subscribe(() => {
     const { phase, error } = session.getSnapshot().state;
     if (phase !== "error" && phase !== "idle") return;
-    if (
-      phase === "error" &&
-      sendRequested &&
-      readsRepliesAloud(registry.get(voiceInputSettingsAtom), nativeSpeech().audioDevices())
-    ) {
+    if (phase === "error" && sendRequested && readsReplies()) {
       announce(`The voice message was not sent. ${error ?? ""}`, "error");
     }
     sendRequested = false;
@@ -262,9 +279,7 @@ export const voiceInputAtom = Atom.make((get) => {
   const prepareCommit = (text: string) => {
     const send = sendRequested;
     sendRequested = false;
-    const readAloud =
-      send &&
-      readsRepliesAloud(registry.get(voiceInputSettingsAtom), nativeSpeech().audioDevices());
+    const readAloud = send && readsReplies();
     return { text: withDictationDisclaimer(text, readAloud), send, readAloud };
   };
   get.subscribe(voiceRouteAtom, () => session.controller.cancel());
