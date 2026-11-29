@@ -1,27 +1,31 @@
 import { useEffect, useState } from "react";
 
-import { isMicrophoneDevice, microphoneEntryKey, type MicrophoneEntry } from "./microphonePriority";
+import {
+  connectedDevices,
+  type MicrophoneDevice,
+  type MicrophoneEntry,
+  type MicrophoneInput,
+  readAloudConnected,
+} from "./microphonePriority";
 import { nativeSpeech, type AudioDevices } from "./nativeSpeech";
 import type { VoiceReplyMode } from "./speechSettings";
 
-export const bluetoothDevices = (audio: AudioDevices) =>
-  audio.devices.map(({ id, name }) => ({ kind: "bluetooth" as const, uid: id, name }));
+export const bluetoothDevices = (audio: AudioDevices): ReadonlyArray<MicrophoneDevice> =>
+  audio.devices.map(({ id, name }) => ({ kind: "bluetooth", uid: id, name }));
 
-/** Selected devices are the CarPlay row and named Bluetooth rows with Read aloud on. */
+/** Wired devices are only seen as recording inputs, so a voice reply checks the last recording's. */
 export function readsVoiceReplies(
   mode: VoiceReplyMode,
   microphones: ReadonlyArray<MicrophoneEntry>,
   audio: AudioDevices,
+  recordingInputs: ReadonlyArray<MicrophoneInput>,
 ): boolean {
   if (mode !== "selectedDevices") return mode === "always";
-  const connected = new Set(bluetoothDevices(audio).map(microphoneEntryKey));
-  return microphones.some(
-    (entry) =>
-      entry.readAloud === true &&
-      (isMicrophoneDevice(entry)
-        ? connected.has(microphoneEntryKey(entry))
-        : entry.kind === "carPlay" && audio.carPlay),
-  );
+  return readAloudConnected(microphones, [
+    ...bluetoothDevices(audio),
+    ...connectedDevices(recordingInputs),
+    ...(audio.carPlay ? [{ kind: "carPlay" as const, uid: "carPlay", name: "CarPlay" }] : []),
+  ]);
 }
 
 export function useAudioDevices(): AudioDevices {

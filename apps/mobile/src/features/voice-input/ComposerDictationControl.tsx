@@ -32,7 +32,7 @@ import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSi
 import { cn } from "../../lib/cn";
 import { useAudioDevices } from "../../lib/voiceReplies";
 import { voiceInputSettingsAtom } from "../../state/voiceSettings";
-import { readsRepliesAloud } from "./VoiceInputProvider";
+import { readsRepliesAloud, recordingInputsAtom } from "./VoiceInputProvider";
 import type { VoiceComposerPresentation } from "./voiceInputPresentation";
 import { VOICE_WAVEFORM_SAMPLE_COUNT } from "./voiceInputMetering";
 
@@ -556,8 +556,9 @@ export function ComposerDictationSendAction(props: {
 }) {
   const settings = useAtomValue(voiceInputSettingsAtom);
   const audio = useAudioDevices();
+  const recordingInputs = useAtomValue(recordingInputsAtom);
   if (props.presentation.trailingAction !== "confirm") return null;
-  const readsAloud = readsRepliesAloud(settings, audio);
+  const readsAloud = readsRepliesAloud(settings, audio, recordingInputs);
   return (
     <VoiceActionButton
       accessibilityLabel={

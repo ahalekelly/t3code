@@ -450,9 +450,7 @@ export function SettingsVoiceRouteScreen() {
                 onStep={(direction) => move(key, direction === "up" ? -1 : 1)}
                 onForget={isMicrophoneDevice(entry) ? () => forget(key) : undefined}
                 onReadAloudChange={
-                  voice.voiceReplies === "selectedDevices" &&
-                  (entry.kind === "carPlay" ||
-                    (isMicrophoneDevice(entry) && entry.kind === "bluetooth"))
+                  voice.voiceReplies === "selectedDevices"
                     ? (readAloud) => setReadAloud(key, readAloud)
                     : undefined
                 }
@@ -521,7 +519,7 @@ export function SettingsVoiceRouteScreen() {
           <Text className="px-4 pb-4 text-sm text-foreground-muted">
             Read the reply after using voice auto-send, and announce approvals and questions.
             {voice.voiceReplies === "selectedDevices"
-              ? " Replies are read only while a device with Read aloud on, in Devices above, is connected."
+              ? " Replies are read only while a device with Read aloud on, in Devices above, is connected. Built-in counts when nothing else is."
               : ""}
           </Text>
           <SettingsSwitchRow
@@ -563,7 +561,7 @@ function MicrophoneRow(props: {
   readonly onDragEnd: (translation: number, cancelled: boolean) => void;
   readonly onStep: (direction: "up" | "down") => void;
   readonly onForget: (() => void) | undefined;
-  /** Set only on rows that can turn on reading replies aloud. */
+  /** Set while voice replies are read on selected devices. */
   readonly onReadAloudChange: ((readAloud: boolean) => void) | undefined;
 }) {
   const gt = useGT();

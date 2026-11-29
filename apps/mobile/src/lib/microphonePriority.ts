@@ -13,7 +13,7 @@ export type MicrophoneEntry =
   | { readonly kind: MicrophoneKind; readonly readAloud?: boolean }
   | MicrophoneDevice;
 
-interface MicrophoneInput {
+export interface MicrophoneInput {
   readonly uid: string;
   readonly name: string;
   readonly type: string;
@@ -85,12 +85,37 @@ export function microphoneOrder(
   return order;
 }
 
-export function microphoneDevices(
+/** Every input of a known kind; built-in and CarPlay are kept for matching but never listed. */
+export function connectedDevices(
   inputs: ReadonlyArray<MicrophoneInput>,
 ): ReadonlyArray<MicrophoneDevice> {
   return inputs.flatMap((input) => {
     const kind = KIND_BY_PORT_TYPE[input.type];
-    return kind && DEVICE_KINDS.has(kind) ? [{ kind, uid: input.uid, name: input.name }] : [];
+    return kind ? [{ kind, uid: input.uid, name: input.name }] : [];
+  });
+}
+
+export const microphoneDevices = (inputs: ReadonlyArray<MicrophoneInput>) =>
+  connectedDevices(inputs).filter((device) => DEVICE_KINDS.has(device.kind));
+
+/**
+ * A named row matches its device, a kind row any unnamed device of that kind, and built-in
+ * matches only while nothing else is connected.
+ */
+export function readAloudConnected(
+  order: ReadonlyArray<MicrophoneEntry>,
+  connected: ReadonlyArray<MicrophoneDevice>,
+): boolean {
+  const listed = new Set(order.filter(isMicrophoneDevice).map(microphoneEntryKey));
+  const keys = new Set(connected.map(microphoneEntryKey));
+  const external = connected.some((device) => device.kind !== "builtIn");
+  return order.some((entry) => {
+    if (entry.readAloud !== true) return false;
+    if (isMicrophoneDevice(entry)) return keys.has(microphoneEntryKey(entry));
+    if (entry.kind === "builtIn") return !external;
+    return connected.some(
+      (device) => device.kind === entry.kind && !listed.has(microphoneEntryKey(device)),
+    );
   });
 }
 
