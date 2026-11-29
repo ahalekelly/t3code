@@ -106,6 +106,26 @@ export function resolveThreadListV2SnoozePresets(
     : [];
 }
 
+/** Each environment's snooze menu at the list's minute, built once for every row of the list. */
+export function resolveThreadListV2SnoozeMenus(
+  now: string,
+  presetsByEnvironmentId: ReadonlyMap<
+    EnvironmentId,
+    ReadonlyArray<SnoozePresetSetting> | undefined
+  >,
+  resolve: MessageResolver,
+): (environmentId: EnvironmentId) => ReadonlyArray<SnoozePreset> {
+  const minute = new Date(`${now.slice(0, 16)}:00.000Z`);
+  const defaultMenu = resolveSnoozePresets(minute, {}, resolve);
+  const menus = new Map(
+    Array.from(presetsByEnvironmentId, ([environmentId, presets]) => [
+      environmentId,
+      presets ? resolveSnoozePresets(minute, { presets }, resolve) : defaultMenu,
+    ]),
+  );
+  return (environmentId) => menus.get(environmentId) ?? defaultMenu;
+}
+
 function presetOptions(presets: ReadonlyArray<SnoozePresetSetting> | undefined) {
   return presets ? { presets } : {};
 }
