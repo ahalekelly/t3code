@@ -1,0 +1,76 @@
+diff --git a/dist/index.cjs b/dist/index.cjs
+index 1d257228877aeab6a04ee143c0aad5a209d3e6a5..76737faa05fd991a53e8fff9c21a286f9e72e43c 100644
+--- a/dist/index.cjs
++++ b/dist/index.cjs
+@@ -750,11 +750,31 @@ const TIME_STYLES = {
+ 	long: LONG_TIME_STYLE,
+ 	full: LONG_TIME_STYLE
+ };
++// T3 patch: resolving the locale, parsing, and building number and plural formatters dominate each
++// call, and depend only on the locales and message, so keep them across calls. Date formatters stay
++// per call because they capture the time zone. The AST cache is cleared when full because
++// messages can be dynamic text.
++const localeCaches = /* @__PURE__ */ new Map();
+ function formatMessage(message, locales = "en", variables = {}) {
+-	const parts = formatElements(parse(message, { locale: resolveLocale(locales) }), {
++	const localeKey = typeof locales === "string" ? locales : JSON.stringify(locales);
++	let cache = localeCaches.get(localeKey);
++	if (!cache) localeCaches.set(localeKey, cache = {
++		locale: resolveLocale(locales),
++		asts: /* @__PURE__ */ new Map(),
++		numberFormats: /* @__PURE__ */ new Map(),
++		pluralRules: /* @__PURE__ */ new Map()
++	});
++	let ast = cache.asts.get(message);
++	if (!ast) {
++		if (cache.asts.size >= 1e3) cache.asts.clear();
++		cache.asts.set(message, ast = parse(message, { locale: cache.locale }));
++	}
++	const parts = formatElements(ast, {
+ 		message,
+ 		locales,
+-		variables
++		variables,
++		numberFormats: cache.numberFormats,
++		pluralRules: cache.pluralRules
+ 	});
+ 	if (parts.length === 1) return parts[0];
+ 	return parts.length ? parts : "";
+diff --git a/dist/index.mjs b/dist/index.mjs
+index a54f2235227290efe761215b30da542562b2e77f..50a182c39b527687823911f56870b0d854cbd4da 100644
+--- a/dist/index.mjs
++++ b/dist/index.mjs
+@@ -749,11 +749,31 @@ const TIME_STYLES = {
+ 	long: LONG_TIME_STYLE,
+ 	full: LONG_TIME_STYLE
+ };
++// T3 patch: resolving the locale, parsing, and building number and plural formatters dominate each
++// call, and depend only on the locales and message, so keep them across calls. Date formatters stay
++// per call because they capture the time zone. The AST cache is cleared when full because
++// messages can be dynamic text.
++const localeCaches = /* @__PURE__ */ new Map();
+ function formatMessage(message, locales = "en", variables = {}) {
+-	const parts = formatElements(parse(message, { locale: resolveLocale(locales) }), {
++	const localeKey = typeof locales === "string" ? locales : JSON.stringify(locales);
++	let cache = localeCaches.get(localeKey);
++	if (!cache) localeCaches.set(localeKey, cache = {
++		locale: resolveLocale(locales),
++		asts: /* @__PURE__ */ new Map(),
++		numberFormats: /* @__PURE__ */ new Map(),
++		pluralRules: /* @__PURE__ */ new Map()
++	});
++	let ast = cache.asts.get(message);
++	if (!ast) {
++		if (cache.asts.size >= 1e3) cache.asts.clear();
++		cache.asts.set(message, ast = parse(message, { locale: cache.locale }));
++	}
++	const parts = formatElements(ast, {
+ 		message,
+ 		locales,
+-		variables
++		variables,
++		numberFormats: cache.numberFormats,
++		pluralRules: cache.pluralRules
+ 	});
+ 	if (parts.length === 1) return parts[0];
+ 	return parts.length ? parts : "";
