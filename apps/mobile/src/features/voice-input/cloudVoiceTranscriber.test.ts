@@ -7,6 +7,8 @@ const mocks = vi.hoisted(() => ({
   upload: vi.fn<(url: string, options: UploadOptions) => Promise<UploadResult>>(),
 }));
 
+vi.mock("./voiceInputLog", () => ({ logVoiceInput: vi.fn() }));
+
 vi.mock("expo-file-system", () => ({
   File: class {
     constructor(readonly uri: string) {}
@@ -19,6 +21,17 @@ import { createCloudVoiceTranscriber } from "./cloudVoiceTranscriber";
 
 function response(status: number, body: unknown): UploadResult {
   return { status, body: JSON.stringify(body), headers: {} };
+}
+
+function hangingUpload(onStart?: (options: UploadOptions) => void) {
+  return (_url: string, options: UploadOptions) =>
+    new Promise<UploadResult>((_, reject) => {
+      options.signal?.addEventListener("abort", () => reject(new Error("cancelled")));
+      if (onStart) {
+        onStart(options);
+        options.onProgress?.({ bytesSent: 10, totalBytes: 10 });
+      }
+    });
 }
 
 function deferred<T>() {
@@ -101,6 +114,31 @@ describe("createCloudVoiceTranscriber", () => {
       { "Ocp-Apim-Subscription-Key": "free" },
       { "Ocp-Apim-Subscription-Key": "paid" },
     ]);
+  });
+
+  it("abandons an upload that stops progressing, then one the provider never answers", async () => {
+    vi.useFakeTimers();
+    try {
+      const sendAll = vi.fn<(options: UploadOptions) => void>();
+      mocks.upload
+        .mockImplementationOnce(hangingUpload())
+        .mockImplementationOnce(hangingUpload(sendAll));
+      const stalled = expect(transcribe(new AbortController().signal, "azure")).rejects.toThrow(
+        "stopped making progress",
+      );
+      await vi.advanceTimersByTimeAsync(60 * 1000);
+      await stalled;
+
+      const unanswered = expect(transcribe(new AbortController().signal, "azure")).rejects.toThrow(
+        "did not answer within 3 minutes",
+      );
+      await vi.advanceTimersByTimeAsync(3 * 60 * 1000 - 1);
+      expect(sendAll).toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      await unanswered;
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("skips a free key whose quota ran out until Azure says it refills", async () => {
