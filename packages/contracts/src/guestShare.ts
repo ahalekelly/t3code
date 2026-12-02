@@ -13,11 +13,11 @@ import {
 
 /**
  * A guest share lets unauthenticated browsers watch a thread over T3 Connect and propose messages
- * the owner must send or dismiss. A one-time link admits one guest for a day; an open link admits
+ * the owner must send or dismiss. A one-time link admits one guest for a week; an open link admits
  * anyone who has it until the owner closes it. The thread projection holds this public state; the
  * credentials are derived from the share id with a server key and never stored.
  */
-export const GUEST_SHARE_TTL_MS = 24 * 60 * 60 * 1000;
+export const GUEST_SHARE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 /** Browsers cap cookie lifetimes at 400 days; the guest page renews the cookie on each visit. */
 export const GUEST_SESSION_COOKIE_MAX_AGE_MS = 400 * 24 * 60 * 60 * 1000;
 export const GUEST_MESSAGE_MAX_LENGTH = 4_000;
