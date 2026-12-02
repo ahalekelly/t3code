@@ -1,0 +1,148 @@
+diff --git a/dist/index.cjs b/dist/index.cjs
+index 1d257228877aeab6a04ee143c0aad5a209d3e6a5..c23d6f6059307afda71ab29ed89ed254d210a660 100644
+--- a/dist/index.cjs
++++ b/dist/index.cjs
+@@ -750,11 +750,29 @@ const TIME_STYLES = {
+ 	long: LONG_TIME_STYLE,
+ 	full: LONG_TIME_STYLE
+ };
++// T3 patch: port of generaltranslation/gt#3044. Resolving the locale, parsing, and building number
++// and plural formatters dominate each call, so keep them across calls. Date formatters stay per
++// call because they capture the time zone. Caches are cleared when full since inputs can vary.
++const MAX_CACHED_LOCALES = 64;
++const MAX_CACHED_MESSAGES = 1e3;
++const localeCaches = /* @__PURE__ */ new Map();
+ function formatMessage(message, locales = "en", variables = {}) {
+-	const parts = formatElements(parse(message, { locale: resolveLocale(locales) }), {
++	const cache = getLocaleCache(locales);
++	let ast = cache.asts.get(message);
++	if (!ast) {
++		if (cache.asts.size >= MAX_CACHED_MESSAGES) {
++			cache.asts.clear();
++			cache.numberFormats.clear();
++		}
++		ast = parse(message, { locale: cache.locale });
++		cache.asts.set(message, ast);
++	}
++	const parts = formatElements(ast, {
+ 		message,
+-		locales,
+-		variables
++		locales: cache.locales,
++		variables,
++		numberFormats: cache.numberFormats,
++		pluralRules: cache.pluralRules
+ 	});
+ 	if (parts.length === 1) return parts[0];
+ 	return parts.length ? parts : "";
+@@ -879,6 +897,36 @@ function ownOption(options, key) {
+ function invalidSelection(name, value, options) {
+ 	return /* @__PURE__ */ new RangeError(`The ICU variable "${name}" value ${JSON.stringify(String(value))} did not match any of: ${Object.keys(options).join(", ")}.`);
+ }
++function getLocaleCache(locales) {
++	const owned = ownedLocales(locales);
++	const key = owned === void 0 ? void 0 : JSON.stringify(owned);
++	const cached = key === void 0 ? void 0 : localeCaches.get(key);
++	if (cached) return cached;
++	const cacheLocales = owned ?? locales;
++	const cache = {
++		locales: cacheLocales,
++		locale: resolveLocale(cacheLocales),
++		asts: /* @__PURE__ */ new Map(),
++		numberFormats: /* @__PURE__ */ new Map(),
++		pluralRules: /* @__PURE__ */ new Map()
++	};
++	if (key !== void 0 && cache.locale) {
++		if (localeCaches.size >= MAX_CACHED_LOCALES) localeCaches.clear();
++		localeCaches.set(key, cache);
++	}
++	return cache;
++}
++function ownedLocales(locales) {
++	if (typeof locales === "string") return locales;
++	if (!Array.isArray(locales)) return void 0;
++	const owned = [];
++	for (let i = 0; i < locales.length; i++) {
++		const locale = locales[i];
++		if (typeof locale !== "string") return void 0;
++		owned.push(locale);
++	}
++	return owned;
++}
+ function resolveLocale(locales) {
+ 	if (typeof Intl.Locale === "undefined") return void 0;
+ 	const supported = Intl.NumberFormat.supportedLocalesOf(locales)[0];
+diff --git a/dist/index.mjs b/dist/index.mjs
+index a54f2235227290efe761215b30da542562b2e77f..627f9da778fb7c034fa32a6545ca9e3f66027c85 100644
+--- a/dist/index.mjs
++++ b/dist/index.mjs
+@@ -749,11 +749,29 @@ const TIME_STYLES = {
+ 	long: LONG_TIME_STYLE,
+ 	full: LONG_TIME_STYLE
+ };
++// T3 patch: port of generaltranslation/gt#3044. Resolving the locale, parsing, and building number
++// and plural formatters dominate each call, so keep them across calls. Date formatters stay per
++// call because they capture the time zone. Caches are cleared when full since inputs can vary.
++const MAX_CACHED_LOCALES = 64;
++const MAX_CACHED_MESSAGES = 1e3;
++const localeCaches = /* @__PURE__ */ new Map();
+ function formatMessage(message, locales = "en", variables = {}) {
+-	const parts = formatElements(parse(message, { locale: resolveLocale(locales) }), {
++	const cache = getLocaleCache(locales);
++	let ast = cache.asts.get(message);
++	if (!ast) {
++		if (cache.asts.size >= MAX_CACHED_MESSAGES) {
++			cache.asts.clear();
++			cache.numberFormats.clear();
++		}
++		ast = parse(message, { locale: cache.locale });
++		cache.asts.set(message, ast);
++	}
++	const parts = formatElements(ast, {
+ 		message,
+-		locales,
+-		variables
++		locales: cache.locales,
++		variables,
++		numberFormats: cache.numberFormats,
++		pluralRules: cache.pluralRules
+ 	});
+ 	if (parts.length === 1) return parts[0];
+ 	return parts.length ? parts : "";
+@@ -878,6 +896,36 @@ function ownOption(options, key) {
+ function invalidSelection(name, value, options) {
+ 	return /* @__PURE__ */ new RangeError(`The ICU variable "${name}" value ${JSON.stringify(String(value))} did not match any of: ${Object.keys(options).join(", ")}.`);
+ }
++function getLocaleCache(locales) {
++	const owned = ownedLocales(locales);
++	const key = owned === void 0 ? void 0 : JSON.stringify(owned);
++	const cached = key === void 0 ? void 0 : localeCaches.get(key);
++	if (cached) return cached;
++	const cacheLocales = owned ?? locales;
++	const cache = {
++		locales: cacheLocales,
++		locale: resolveLocale(cacheLocales),
++		asts: /* @__PURE__ */ new Map(),
++		numberFormats: /* @__PURE__ */ new Map(),
++		pluralRules: /* @__PURE__ */ new Map()
++	};
++	if (key !== void 0 && cache.locale) {
++		if (localeCaches.size >= MAX_CACHED_LOCALES) localeCaches.clear();
++		localeCaches.set(key, cache);
++	}
++	return cache;
++}
++function ownedLocales(locales) {
++	if (typeof locales === "string") return locales;
++	if (!Array.isArray(locales)) return void 0;
++	const owned = [];
++	for (let i = 0; i < locales.length; i++) {
++		const locale = locales[i];
++		if (typeof locale !== "string") return void 0;
++		owned.push(locale);
++	}
++	return owned;
++}
+ function resolveLocale(locales) {
+ 	if (typeof Intl.Locale === "undefined") return void 0;
+ 	const supported = Intl.NumberFormat.supportedLocalesOf(locales)[0];
