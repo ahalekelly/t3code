@@ -1,3 +1,4 @@
+// @effect-diagnostics globalTimers:off globalDate:off - Step deadlines race native promises outside an Effect runtime.
 import { errorDisplayMessage } from "../errors/translatable.ts";
 import * as Schema from "effect/Schema";
 import { replaceTextRange } from "@t3tools/shared/composerTrigger";
@@ -13,6 +14,11 @@ import type { M } from "gt-i18n";
 const isVoiceTranscriptionError = Schema.is(VoiceTranscriptionError);
 
 export const VOICE_RECORDING_LIMIT_SECONDS = 5 * 60;
+
+/** Native audio calls after recording answer in well under a second; a hang would spin forever. */
+export const VOICE_DEVICE_STEP_TIMEOUT_MS = 10_000;
+
+export type VoiceInputLogFields = Readonly<Record<string, string | number | boolean | null>>;
 
 export const MICROPHONE_PERMISSION_ERROR = msg(
   "Microphone access is required for voice input. Allow access in your browser or system settings and try again.",
@@ -126,6 +132,8 @@ export type VoiceInputControllerDependencies = {
   readonly onRecordingInterrupted?: () => void;
   /** Keeps a backgrounded app running until the transcript lands; returns the release. */
   readonly holdBackgroundTime?: () => Promise<() => void>;
+  /** Records each step and state change, without transcript text, for diagnosing stuck input. */
+  readonly log?: (event: string, fields?: VoiceInputLogFields) => void;
 };
 
 type TranscriptCommitResult =
@@ -267,6 +275,12 @@ function errorCode(error: unknown): string | null {
   return typeof error.code === "string" ? error.code : null;
 }
 
+function describeError(error: unknown): string {
+  const code = errorCode(error);
+  const text = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+  return code ? `${code} ${text}` : text;
+}
+
 function preparationFailure(error: unknown, resolve: M): VoiceInputFailure {
   if (error instanceof Error && error.message === "voice-operation-busy") {
     return {
@@ -361,6 +375,7 @@ export class VoiceInputController {
     }
     let sessionToken: VoiceInputSession | null = null;
     const operationToken = ++this.operationToken;
+    this.log("start", { retry: this.retryRecording !== null });
     this.setState({ phase: "preparing", error: null, errorAction: null });
 
     try {
@@ -410,11 +425,13 @@ export class VoiceInputController {
 
       // A retry prepares again so it uses the transcription source chosen since the failure.
       try {
-        this.transcription = await runTranscriptionOperation(() =>
-          transcriber.prepare({
-            signal: abortController.signal,
-            audio: this.retryRecording ? "kept" : "live",
-          }),
+        this.transcription = await this.step("prepare", null, () =>
+          runTranscriptionOperation(() =>
+            transcriber.prepare({
+              signal: abortController.signal,
+              audio: this.retryRecording ? "kept" : "live",
+            }),
+          ),
         );
       } catch (error) {
         if (this.isCurrent(operationToken))
@@ -431,10 +448,12 @@ export class VoiceInputController {
         return;
       }
 
-      await this.dependencies.configureRecording();
+      await this.step("configure-audio", null, () => this.dependencies.configureRecording());
       this.recordingConfigured = true;
       if (!this.isCurrent(operationToken)) return;
-      await this.dependencies.recorder.prepareToRecordAsync(abortController.signal);
+      await this.step("prepare-recorder", null, () =>
+        this.dependencies.recorder.prepareToRecordAsync(abortController.signal),
+      );
       if (!this.isCurrent(operationToken)) return;
       this.recordingUri = this.dependencies.recorder.uri;
       this.rememberRecordingUri(this.recordingUri);
@@ -597,8 +616,20 @@ export class VoiceInputController {
     try {
       // Held before the microphone is released, which would otherwise let iOS
       // suspend a backgrounded app before the transcript lands.
-      releaseBackgroundTime = (await this.dependencies.holdBackgroundTime?.()) ?? null;
-      if (ending === "stopped") await this.dependencies.recorder.stop();
+      const hold = this.dependencies.holdBackgroundTime?.();
+      releaseBackgroundTime = hold
+        ? await this.step("hold-background-time", VOICE_DEVICE_STEP_TIMEOUT_MS, () => hold).catch(
+            () => {
+              // Transcription goes on without it; a late grant must still be returned.
+              void hold.then((release) => release()).catch(() => {});
+              return null;
+            },
+          )
+        : null;
+      if (ending === "stopped")
+        await this.step("stop-recorder", VOICE_DEVICE_STEP_TIMEOUT_MS, () =>
+          this.dependencies.recorder.stop(),
+        );
       await this.releaseAudioSession();
       if (interrupted) this.dependencies.onRecordingInterrupted?.();
       // A status without a URL means the recorder kept no audio, as after a media services reset.
@@ -621,7 +652,10 @@ export class VoiceInputController {
             ? status.error
               ? { message: status.error }
               : { message: this.text(msg("Voice recording was interrupted.")), code: "interrupted" }
-            : { message: this.text(msg("Could not finish voice recording.")), code: "finish-failed" },
+            : {
+                message: this.text(msg("Could not finish voice recording.")),
+                code: "finish-failed",
+              },
           "retry",
         );
         return;
@@ -635,11 +669,14 @@ export class VoiceInputController {
         if (live && "error" in live) throw live.error;
         transcript =
           live?.text ??
-          (await runTranscriptionOperation(() =>
-            streaming
-              ? streaming.finish({ signal })
-              : transcription.transcribe(recordingUri!, { signal }),
+          (await this.step("transcribe", null, () =>
+            runTranscriptionOperation(() =>
+              streaming
+                ? streaming.finish({ signal })
+                : transcription.transcribe(recordingUri!, { signal }),
+            ),
           ));
+        this.log("transcript", { characters: transcript.length });
       } catch (error) {
         if (this.isCurrent(operationToken)) {
           if (
@@ -763,7 +800,9 @@ export class VoiceInputController {
     } catch {}
     if (this.recordingConfigured) {
       try {
-        await this.dependencies.recorder.stop();
+        await this.step("release-recorder", VOICE_DEVICE_STEP_TIMEOUT_MS, () =>
+          this.dependencies.recorder.stop(),
+        );
       } catch {}
     }
     await this.liveTranscription;
@@ -798,7 +837,9 @@ export class VoiceInputController {
   private async releaseAudioSession(): Promise<void> {
     if (!this.recordingConfigured) return;
     try {
-      await this.dependencies.releaseRecording();
+      await this.step("release-audio", VOICE_DEVICE_STEP_TIMEOUT_MS, () =>
+        this.dependencies.releaseRecording(),
+      );
       this.recordingConfigured = false;
     } catch {}
   }
@@ -830,7 +871,43 @@ export class VoiceInputController {
     this.setError(failure.message, errorAction, failure.code);
   }
 
+  private log(event: string, fields?: VoiceInputLogFields): void {
+    this.dependencies.log?.(event, fields);
+  }
+
+  /**
+   * Logs the step's outcome and duration. `timeoutMs` null leaves the limit to the step itself,
+   * as for steps that wait on the user, like a browser's microphone prompt.
+   */
+  private async step<T>(name: string, timeoutMs: number | null, run: () => Promise<T>): Promise<T> {
+    const started = Date.now();
+    const elapsed = () => Date.now() - started;
+    this.log(`${name}:start`);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const result = await (timeoutMs === null
+        ? run()
+        : Promise.race([
+            run(),
+            new Promise<never>((_, reject) => {
+              timer = setTimeout(
+                () => reject(new Error(`${name} did not finish within ${timeoutMs} ms`)),
+                timeoutMs,
+              );
+            }),
+          ]));
+      this.log(`${name}:done`, { ms: elapsed() });
+      return result;
+    } catch (error) {
+      this.log(`${name}:failed`, { ms: elapsed(), error: describeError(error) });
+      throw error;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   private setState(state: VoiceInputState): void {
+    this.log(`phase:${state.phase}`, { error: state.error, errorCode: state.errorCode ?? null });
     this.state = state;
     this.dependencies.onStateChange(state);
   }
