@@ -347,7 +347,7 @@ it.effect("ends an open guest stream when the link expires", () =>
     const collecting = yield* Stream.runCollect(yield* guestShares.stream(session)).pipe(
       Effect.forkChild,
     );
-    yield* TestClock.adjust("25 hours");
+    yield* TestClock.adjust("8 days");
     const received = Array.from(yield* Fiber.join(collecting));
     assert.equal(received.at(-1)?.type, "ended");
   }).pipe(Effect.provide(layerTest)),

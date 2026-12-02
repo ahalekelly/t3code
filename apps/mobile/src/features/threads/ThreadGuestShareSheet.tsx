@@ -158,7 +158,7 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
             <Text className="px-1 text-xs text-foreground-muted">
               {createdLink.share.expiresAt === null
                 ? gt`Anyone with the link can join until you stop sharing.`
-                : gt`Send it to one person. It works once and expires in 24 hours.`}
+                : gt`Send it to one person. It works once and expires in 7 days.`}
             </Text>
           </View>
           <View className="flex-row gap-3">
@@ -223,7 +223,7 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
           </View>
           <ListSection title={gt`Who can join`}>
             <ListChoiceRow
-              label={gt`One person, for 24 hours`}
+              label={gt`One person only, for 7 days`}
               selected={!open}
               onPress={() => setOpen(false)}
             />
