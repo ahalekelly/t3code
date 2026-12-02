@@ -9,7 +9,7 @@ Share a single thread with others in their browser—no account required. Guests
 
 1. Open the thread's menu (or command palette / mobile long-press) and choose **Share with guest**.
 2. Choose who can join, then send the copied link:
-   - **One person, for 24 hours**: works in one browser.
+   - **One person only, for 7 days**: the first person to open it gets in, in one browser.
    - **Anyone with the link, until you stop sharing**: any number of people can join, and the link never expires.
 3. Guest messages appear at the end of the thread (**Request** in the sidebar). Choose **Send** to run as a normal turn (in the thread's current permission mode—review text and files first) or **Dismiss**.
 
