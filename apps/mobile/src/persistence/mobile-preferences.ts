@@ -626,6 +626,8 @@ const make = Effect.fn("MobilePreferencesStore.make")(function* () {
       }
     }
 
+    // Empty preferences here would make the next update save over the unread database copy.
+    if (parsed === null && databaseResult._tag === "Failure") return yield* databaseResult.failure;
     return parsed === null ? {} : sanitizePreferences(parsed);
   });
 
