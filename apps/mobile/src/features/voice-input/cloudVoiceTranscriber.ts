@@ -11,6 +11,7 @@ import {
 
 import { VOICE_API_PROVIDERS } from "../../lib/speechSettings";
 import type { CloudTranscriptionSource } from "../../lib/voiceTranscriptionSources";
+import { logVoiceInput } from "./voiceInputLog";
 
 const isVoiceTranscriptionError = Schema.is(VoiceTranscriptionError);
 
@@ -59,6 +60,11 @@ const PROVIDERS = {
  * tier answers 403 once its monthly quota is spent and 429 while over its rate limit.
  */
 const spentKeys = new Map<string, number>();
+
+// iOS background sessions retry a stalled request instead of failing it, so the upload
+// is abandoned when it stops progressing, or when the provider sits on a finished upload.
+const UPLOAD_STALL_TIMEOUT_MS = 60 * 1000;
+const RESPONSE_TIMEOUT_MS = 3 * 60 * 1000;
 
 /**
  * Azure's 403 says when the quota refills in `Retry-After` seconds. Without it, wait for the
@@ -112,6 +118,17 @@ async function transcribe(
   let response: UploadResult | undefined;
   for (const [position, apiKey] of keys.entries()) {
     throwIfVoiceTranscriptionAborted(signal);
+    const upload = new AbortController();
+    const abortUpload = () => upload.abort();
+    signal?.addEventListener("abort", abortUpload, { once: true });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const abortAfter = (ms: number) => {
+      clearTimeout(timer);
+      timer = setTimeout(abortUpload, ms);
+    };
+    let sent = false;
+    const started = Date.now();
+    abortAfter(UPLOAD_STALL_TIMEOUT_MS);
     try {
       response = await new File(uri).upload(provider.url, {
         httpMethod: "POST",
@@ -120,16 +137,32 @@ async function transcribe(
         mimeType,
         headers: provider.headers(apiKey),
         parameters: provider.parameters(locale),
-        signal,
+        signal: upload.signal,
+        // Native events carry Int64 counts, which expo-modules-jsi delivers as BigInt.
+        onProgress: ({ bytesSent, totalBytes }) => {
+          if (sent) return;
+          sent = Number(bytesSent) >= Number(totalBytes);
+          if (sent)
+            logVoiceInput("upload-sent", { bytes: Number(totalBytes), ms: Date.now() - started });
+          abortAfter(sent ? RESPONSE_TIMEOUT_MS : UPLOAD_STALL_TIMEOUT_MS);
+        },
       });
+      logVoiceInput("upload-response", { status: response.status, ms: Date.now() - started });
     } catch (error) {
       throwIfVoiceTranscriptionAborted(signal);
       if (isVoiceTranscriptionError(error)) throw error;
       throw new VoiceTranscriptionError({
         code: "transcription-failed",
-        message: `The recording could not be uploaded to ${label}.`,
+        message: !upload.signal.aborted
+          ? `The recording could not be uploaded to ${label}.`
+          : sent
+            ? `${label} did not answer within ${RESPONSE_TIMEOUT_MS / 60_000} minutes of receiving the recording.`
+            : `The upload to ${label} stopped making progress.`,
         cause: error,
       });
+    } finally {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", abortUpload);
     }
     throwIfVoiceTranscriptionAborted(signal);
     if (![403, 429].includes(response.status) || position === keys.length - 1) break;
