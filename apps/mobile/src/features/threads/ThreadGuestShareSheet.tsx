@@ -17,6 +17,8 @@ import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
+import { ListChoiceRow } from "../../components/ui/ListChoiceRow";
+import { ListSection } from "../../components/ui/ListSection";
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import { SheetHeader } from "../../components/ui/SheetHeader";
 import { useDeadlinePassed } from "../../lib/clock";
@@ -53,7 +55,7 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
   );
   const guestShare = useThreadGuestShare(threadRef);
   const shareExpired = useDeadlinePassed(
-    guestShare === null ? null : Date.parse(guestShare.expiresAt),
+    guestShare?.expiresAt == null ? null : Date.parse(guestShare.expiresAt),
   );
   const activeShare = shareExpired ? null : guestShare;
   const hasPendingMessages =
@@ -72,6 +74,7 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
     reportFailure: false,
   });
   const [state, setState] = useState<CreateState>({ status: "idle" });
+  const [open, setOpen] = useState(false);
   const [copiedAtMs, setCopiedAtMs] = useState<number | null>(null);
   const copyFeedbackEnded = useDeadlinePassed(
     copiedAtMs === null ? null : copiedAtMs + COPY_FEEDBACK_DURATION_MS,
@@ -88,7 +91,7 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
       return;
     }
     setState({ status: "creating" });
-    const result = await createGuestShare({ environmentId, input: { threadId } });
+    const result = await createGuestShare({ environmentId, input: { threadId, open } });
     if (result._tag === "Success") {
       setState({ status: "created", url: result.value.url, share: result.value.share });
       return;
@@ -121,7 +124,9 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
   };
 
   const createdShareExpired = useDeadlinePassed(
-    state.status === "created" ? Date.parse(state.share.expiresAt) : null,
+    state.status === "created" && state.share.expiresAt !== null
+      ? Date.parse(state.share.expiresAt)
+      : null,
   );
   const createdLink =
     state.status === "created" &&
@@ -151,7 +156,9 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
               </Text>
             </View>
             <Text className="px-1 text-xs text-foreground-muted">
-              <T>Send it to one person. It works once and expires in 24 hours.</T>
+              {createdLink.share.expiresAt === null
+                ? gt`Anyone with the link can join until you stop sharing.`
+                : gt`Send it to one person. It works once and expires in 24 hours.`}
             </Text>
           </View>
           <View className="flex-row gap-3">
@@ -186,8 +193,8 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
             </View>
             <Text className="min-w-0 flex-1 text-sm leading-normal text-foreground-secondary">
               <T>
-                The guest sees the thread as you do, including command output and the agent's
-                reasoning. Each message they send waits for you.
+                Guests see the thread as you do, including command output and the agent's reasoning.
+                Each message they send waits for you.
               </T>
             </Text>
           </View>
@@ -204,11 +211,7 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
                   ? gt`${{ name: activeShare.guestName }} is a guest. A new link ends their access.`
                   : gt`A guest link is active. A new link ends the current one.`}
               </Text>
-            ) : (
-              <Text className="text-sm text-foreground">
-                <T>The link works once and expires in 24 hours.</T>
-              </Text>
-            )}
+            ) : null}
             {hasPendingMessages ? (
               <Text className="text-sm text-foreground-muted">{m(PENDING_MESSAGES_NOTICE)}</Text>
             ) : null}
@@ -218,6 +221,19 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
               </Text>
             ) : null}
           </View>
+          <ListSection title={gt`Who can join`}>
+            <ListChoiceRow
+              label={gt`One person, for 24 hours`}
+              selected={!open}
+              onPress={() => setOpen(false)}
+            />
+            <ListChoiceRow
+              label={gt`Anyone with the link, until you stop sharing`}
+              selected={open}
+              separated
+              onPress={() => setOpen(true)}
+            />
+          </ListSection>
           <Button
             label={
               creating

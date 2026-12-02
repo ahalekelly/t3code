@@ -35,6 +35,7 @@ import {
   DialogTitle,
 } from "../ui/dialog";
 import { Input } from "../ui/input";
+import { Radio, RadioGroup } from "../ui/radio-group";
 import { useAssetUrls } from "~/assets/assetUrls";
 import { type ChatFileAttachment, isImageAttachment } from "../../types";
 import { buildExpandedImagePreview, type ExpandedImagePreview } from "./ExpandedImagePreview";
@@ -86,12 +87,13 @@ function GuestShareDialog({
     },
   });
   const [state, setState] = useState<CreateState>({ status: "idle" });
+  const [open, setOpen] = useState(false);
 
   const create = async () => {
     setState({ status: "creating" });
     const result = await createGuestShare({
       environmentId: threadRef.environmentId,
-      input: { threadId: threadRef.threadId },
+      input: { threadId: threadRef.threadId, open },
     });
     if (result._tag === "Success") {
       setState({ status: "created", url: result.value.url });
@@ -122,7 +124,7 @@ function GuestShareDialog({
           </DialogTitle>
           <DialogDescription>
             <T>
-              The guest sees the thread as you do, including command output and the agent&apos;s
+              Guests see the thread as you do, including command output and the agent&apos;s
               reasoning. Each message they send waits for you.
             </T>
           </DialogDescription>
@@ -142,11 +144,27 @@ function GuestShareDialog({
               </Button>
             </div>
           ) : (
-            <p className="text-muted-foreground text-sm">
-              {activeShare !== null
-                ? gt`A new link ends the current one.`
-                : gt`The link works once and expires in 24 hours.`}
-            </p>
+            <div className="flex flex-col gap-3">
+              <RadioGroup
+                aria-label={gt`Who can join`}
+                value={open ? "open" : "once"}
+                onValueChange={(value) => setOpen(value === "open")}
+              >
+                <label className="flex items-center gap-2 text-sm">
+                  <Radio value="once" />
+                  <T>One person, for 24 hours</T>
+                </label>
+                <label className="flex items-center gap-2 text-sm">
+                  <Radio value="open" />
+                  <T>Anyone with the link, until you stop sharing</T>
+                </label>
+              </RadioGroup>
+              {activeShare !== null ? (
+                <p className="text-muted-foreground text-sm">
+                  {gt`A new link ends the current one.`}
+                </p>
+              ) : null}
+            </div>
           )}
           {state.status === "failed" ? (
             <p role="alert" className="text-destructive text-xs">
@@ -217,7 +235,7 @@ export function GuestShareIndicator({ threadRef }: { readonly threadRef: ScopedT
 
 function GuestShareStatus({ share }: { readonly share: ThreadGuestShare }) {
   const gt = useGT();
-  const expired = useDeadlinePassed(Date.parse(share.expiresAt));
+  const expired = useDeadlinePassed(share.expiresAt === null ? null : Date.parse(share.expiresAt));
   // The share stays on the thread after it expires, until the owner clears it.
   if (expired) {
     return (
@@ -228,9 +246,11 @@ function GuestShareStatus({ share }: { readonly share: ThreadGuestShare }) {
   }
   return (
     <span>
-      {share.guestName !== null
-        ? gt`${{ guestName: share.guestName }} is a guest`
-        : gt`Guest link active`}
+      {share.expiresAt === null
+        ? gt`Open guest link active`
+        : share.guestName !== null
+          ? gt`${{ guestName: share.guestName }} is a guest`
+          : gt`Guest link active`}
     </span>
   );
 }
@@ -269,7 +289,6 @@ export function GuestPendingMessages({
     }),
   );
   if (share === null || pending.length === 0) return null;
-  const guestName = share.guestName ?? gt`Guest`;
   const openImage = (attachment: ChatAttachment) => {
     const preview = buildExpandedImagePreview(
       images.map((image) => ({ ...image, previewUrl: imageUrlById.get(image.id) ?? "" })),
@@ -305,6 +324,7 @@ export function GuestPendingMessages({
     >
       {pending.map((message) => {
         const busy = busyIds.has(message.id);
+        const { guestName } = message;
         return (
           <li key={message.id} className="flex flex-col items-end gap-1">
             <GuestMessageName name={guestName} />
