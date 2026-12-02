@@ -3664,17 +3664,14 @@
   "0c7f0973f205c143": "Gastlink",
   "d26395a743d1d094": "Kopieren",
   "f1ad2149da98d87b": "Ein neuer Link beendet den aktuellen.",
-  "16e29e57dc2931ee": "Der Link funktioniert einmal und läuft in 24 Stunden ab.",
   "4b397764b5592274": "Wird erstellt...",
   "adb486dabb4bfe2c": "Link erstellen",
   "841768cdf6a3e423": "{guestName} ist Gast",
   "44edab03bdd834b0": "Gastlink aktiv",
-  "af2057b5701fe49e": "Gast",
   "50ddfa242f74c4b1": "{count, plural, one {{count} Gastnachricht wartet} other {{count} Gastnachrichten warten}}",
   "ed5eb75060e6513f": "Nachricht von {guestName} verwerfen",
   "438efc8205a48969": "Nachricht von {guestName} senden",
   "1b8e5125412bfefb": "Mit Gast teilen",
-  "356ec2ce33231586": "Der Gast sieht den Thread wie du, einschließlich Befehlsausgabe und Überlegungen des Agenten. Jede Nachricht, die er sendet, wartet auf dich.",
   "abd89e9eefedf11b": "Fertig",
   "18d166056c1ab6ff": "Freigabe beenden",
   "7a2d510eac9e4587": "Gastlink abgelaufen",
@@ -13018,5 +13015,13 @@
       "v": "v"
     },
     " weitere unter Verknüpfte Elemente"
-  ]
+  ],
+  "7ddab4ad4df699c7": "Wer beitreten kann",
+  "48b3a5ca4de4ee95": "Offener Gastlink aktiv",
+  "57681f8bda3a0bf6": "Alle mit dem Link, bis du die Freigabe beendest",
+  "ef2504b3f981ebe6": "Gäste sehen den Thread wie du, einschließlich Befehlsausgabe und Überlegungen des Agenten. Jede Nachricht, die sie senden, wartet auf dich.",
+  "225b62811934b7a9": "Alle mit dem Link können beitreten, bis du die Freigabe beendest.",
+  "7eb20ae69bfc7dd6": "Sende ihn an eine Person. Er kann einmal verwendet werden und läuft nach 7 Tagen ab.",
+  "c53bdf897b0647c7": "Nur eine Person, für 7 Tage",
+  "af96d13065c3b2ce": "Noch {days} T."
 }
