@@ -6,6 +6,7 @@ export {
   type VoiceDraftSnapshot,
   type VoiceInputControllerDependencies,
   type VoiceInputErrorCode,
+  type VoiceInputLogFields,
   type VoiceInputPhase,
   type VoiceInputState,
   type VoiceRecorder,
@@ -40,5 +41,6 @@ export {
   type VoiceStreamingSession,
   type VoiceTranscriber,
   type VoiceTranscriptionErrorCode,
+  type VoicePreparationOptions,
   type VoiceTranscriptionOptions,
 } from "./transcription.ts";
