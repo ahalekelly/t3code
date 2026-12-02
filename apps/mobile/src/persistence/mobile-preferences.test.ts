@@ -1,6 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import { vi } from "vite-plus/test";
 
@@ -51,24 +50,28 @@ function makeStores() {
     Layer.provide(Layer.succeed(MobileDatabase.MobileDatabase, database)),
     Layer.provide(Layer.succeed(MobileSecureStorage.MobileSecureStorage, secureStorage)),
   );
-  return { state, layer };
+  return { state, layer, secure };
 }
 
 describe("MobilePreferencesStore", () => {
   it.effect(
-    "refuses to save while the database cannot be read, keeping the saved preferences",
+    "keeps changes made while the database is unreadable without losing its settings",
     () => {
-      const { state, layer } = makeStores();
+      const { state, layer, secure } = makeStores();
       return Effect.gen(function* () {
         const store = yield* MobilePreferences.MobilePreferencesStore;
         state.databaseReadable = false;
-        const update = yield* Effect.exit(
-          store.savePatch({ threadListWorkingShelfExpanded: true }),
-        );
-        expect(Exit.isFailure(update)).toBe(true);
+        yield* store.savePatch({ threadListWorkingShelfExpanded: true });
+        expect(JSON.parse(state.stored.payload)).toEqual({ threadListSettledShelfExpanded: true });
 
         state.databaseReadable = true;
-        expect(yield* store.load).toEqual({ threadListSettledShelfExpanded: true });
+        const merged = {
+          threadListSettledShelfExpanded: true,
+          threadListWorkingShelfExpanded: true,
+        };
+        expect(yield* store.load).toEqual(merged);
+        expect(JSON.parse(state.stored.payload)).toEqual(merged);
+        expect(secure.size).toBe(0);
       }).pipe(Effect.provide(layer));
     },
   );
