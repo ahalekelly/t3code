@@ -3663,17 +3663,14 @@
   "0c7f0973f205c143": "Enlace de invitado",
   "d26395a743d1d094": "Copiar",
   "f1ad2149da98d87b": "Un enlace nuevo invalida el actual.",
-  "16e29e57dc2931ee": "El enlace funciona una vez y caduca en 24 horas.",
   "4b397764b5592274": "Creando...",
   "adb486dabb4bfe2c": "Crear enlace",
   "841768cdf6a3e423": "{guestName} es un invitado",
   "44edab03bdd834b0": "Enlace de invitado activo",
-  "af2057b5701fe49e": "Invitado",
   "50ddfa242f74c4b1": "{count, plural, one {{count} mensaje de invitado en espera} other {{count} mensajes de invitado en espera}}",
   "ed5eb75060e6513f": "Descartar el mensaje de {guestName}",
   "438efc8205a48969": "Enviar el mensaje de {guestName}",
   "1b8e5125412bfefb": "Compartir con un invitado",
-  "356ec2ce33231586": "El invitado ve el hilo igual que tú, incluida la salida de los comandos y el razonamiento del agente. Cada mensaje que envía espera tu aprobación.",
   "abd89e9eefedf11b": "Listo",
   "18d166056c1ab6ff": "Dejar de compartir",
   "7a2d510eac9e4587": "El enlace de invitado caducó",
@@ -13013,5 +13010,10 @@
       "v": "v"
     },
     " más en Elementos vinculados"
-  ]
+  ],
+  "7ddab4ad4df699c7": "Quién puede unirse",
+  "48b3a5ca4de4ee95": "Enlace de invitado abierto activo",
+  "323dd36b9439532b": "Una persona, durante 24 horas",
+  "57681f8bda3a0bf6": "Cualquiera con el enlace, hasta que dejes de compartir",
+  "ef2504b3f981ebe6": "Los invitados ven el hilo igual que tú, incluida la salida de los comandos y el razonamiento del agente. Cada mensaje que envían espera tu aprobación."
 }
