@@ -774,6 +774,8 @@ const make = Effect.fn("MobilePreferencesStore.make")(function* () {
       }
     }
 
+    // Empty preferences here would make the next update save over the unread database copy.
+    if (parsed === null && databaseResult._tag === "Failure") return yield* databaseResult.failure;
     const preferences = parsed === null ? {} : sanitizePreferences(parsed);
     const fallbackAbsent = fallbackResult._tag === "Success" && fallbackJson === null;
     const freshInstall = databaseAvailable && Option.isNone(storedJson) && legacyAbsent;
