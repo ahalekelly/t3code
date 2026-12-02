@@ -1430,7 +1430,11 @@ it.effect(
           }),
           Effect.provideService(McpSchema.McpServerClient, client),
         );
-      expect(result.structuredContent).toEqual({ matched: ["checks"], unmatched: [] });
+      expect(result.structuredContent).toEqual({
+        matched: ["checks"],
+        finished: [],
+        unmatched: [],
+      });
     }).pipe(
       Effect.provide(
         layerOrchestratorToolkit.pipe(
@@ -1441,7 +1445,7 @@ it.effect(
               getThreadShell: (id) =>
                 Effect.succeed(McpToolAccessTestkit.liveThreadShell(id, { activeRunId: null })),
               awaitBackgroundTasks: ({ taskIds }) =>
-                Effect.succeed({ matched: taskIds, unmatched: [] }),
+                Effect.succeed({ matched: taskIds, finished: [], unmatched: [] }),
             }),
           ),
           Layer.provide(ServerSettings.layerTest()),
