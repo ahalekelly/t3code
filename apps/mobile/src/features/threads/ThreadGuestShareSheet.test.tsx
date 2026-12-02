@@ -72,6 +72,14 @@ vi.mock("../../components/ui/Button", () => ({
   ),
 }));
 vi.mock("../../components/ui/AppSymbol", () => ({ SymbolView: () => null }));
+vi.mock("../../components/ui/ListSection", () => ({ ListSection: Slot }));
+vi.mock("../../components/ui/ListChoiceRow", () => ({
+  ListChoiceRow: ({ label, onPress }: { label: string; onPress: () => void }) => (
+    <span role="radio" onClick={onPress}>
+      {label}
+    </span>
+  ),
+}));
 vi.mock("../../components/ui/AppBar", () => ({ AppBar: () => null }));
 vi.mock("../../components/ui/SheetHeader", () => ({ SheetHeader: () => null }));
 vi.mock("../../components/ui/ScreenContent", () => ({ ScreenContent: Slot }));
@@ -188,3 +196,52 @@ it.each(["expired", "stopped", "replaced", "redeemed"] as const)(
     }
   },
 );
+
+it("creates an open link when the owner picks anyone with the link", async () => {
+  created.share = null;
+  created.updatedAt = "1970-01-01T00:00:00.000Z";
+  sharing.messages = [];
+  const share: ThreadGuestShare = {
+    id: GuestShareId.make("open"),
+    host: "env.t3.test",
+    createdAt: "1970-01-01T00:00:00.100Z",
+    expiresAt: null,
+    guestName: null,
+    messages: [],
+  };
+  const url = "https://env.t3.test/guest#open";
+  created.command.mockResolvedValue({ _tag: "Success", value: { url, share } });
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  try {
+    await act(() =>
+      root.render(
+        <ThreadGuestShareSheet
+          route={{
+            params: {
+              environmentId: EnvironmentId.make("test"),
+              threadId: ThreadId.make("thread"),
+            },
+          }}
+        />,
+      ),
+    );
+    const radios = [...container.querySelectorAll<HTMLElement>("[role=radio]")];
+    await act(async () => radios.find((radio) => radio.textContent?.startsWith("Anyone"))!.click());
+    await act(async () => container.querySelector("button")!.click());
+    expect(created.command).toHaveBeenCalledWith({
+      environmentId: "test",
+      input: { threadId: "thread", open: true },
+    });
+    expect(container.textContent).toContain(url);
+    expect(container.textContent).toContain(
+      "Anyone with the link can join until you stop sharing.",
+    );
+  } finally {
+    act(() => root.unmount());
+    vi.unstubAllGlobals();
+    created.command.mockReset();
+    created.share = undefined;
+  }
+});

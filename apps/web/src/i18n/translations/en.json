@@ -3663,17 +3663,14 @@
   "0c7f0973f205c143": "Guest link",
   "d26395a743d1d094": "Copy",
   "f1ad2149da98d87b": "A new link ends the current one.",
-  "16e29e57dc2931ee": "The link works once and expires in 24 hours.",
   "4b397764b5592274": "Creating...",
   "adb486dabb4bfe2c": "Create link",
   "841768cdf6a3e423": "{guestName} is a guest",
   "44edab03bdd834b0": "Guest link active",
-  "af2057b5701fe49e": "Guest",
   "50ddfa242f74c4b1": "{count, plural, one {{count} guest message waiting} other {{count} guest messages waiting}}",
   "ed5eb75060e6513f": "Dismiss message from {guestName}",
   "438efc8205a48969": "Send message from {guestName}",
   "1b8e5125412bfefb": "Share with guest",
-  "356ec2ce33231586": "The guest sees the thread as you do, including command output and the agent's reasoning. Each message they send waits for you.",
   "abd89e9eefedf11b": "Done",
   "18d166056c1ab6ff": "Stop sharing",
   "7a2d510eac9e4587": "Guest link expired",
@@ -13027,5 +13024,13 @@
       "v": "v"
     },
     " more in Linked items"
-  ]
+  ],
+  "7ddab4ad4df699c7": "Who can join",
+  "48b3a5ca4de4ee95": "Open guest link active",
+  "57681f8bda3a0bf6": "Anyone with the link, until you stop sharing",
+  "ef2504b3f981ebe6": "Guests see the thread as you do, including command output and the agent's reasoning. Each message they send waits for you.",
+  "225b62811934b7a9": "Anyone with the link can join until you stop sharing.",
+  "7eb20ae69bfc7dd6": "Send it to one person. It works once and expires in 7 days.",
+  "c53bdf897b0647c7": "One person only, for 7 days",
+  "af96d13065c3b2ce": "{days}d left"
 }
