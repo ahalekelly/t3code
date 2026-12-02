@@ -2,6 +2,7 @@ import {
   EventId,
   GUEST_COMMAND_OUTPUT_ROUTE,
   GUEST_RENDER_ROUTE,
+  GuestId,
   GuestMessageId,
   GuestShareId,
   GuestStreamEvent,
@@ -344,6 +345,8 @@ describe("GuestPage", () => {
     // The guest sends; their message waits at the end for the owner.
     const waiting = {
       id: GuestMessageId.make("guest-1"),
+      guestId: GuestId.make("guest:sam"),
+      guestName: "Sam",
       text: "Can you also check the logout flow?",
       status: "pending" as const,
       submittedAt: "2026-10-23T10:01:00.000Z",

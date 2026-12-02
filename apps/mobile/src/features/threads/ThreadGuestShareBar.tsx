@@ -76,7 +76,7 @@ export function ThreadGuestShareBar(props: {
   const expiresAt = share?.expiresAt;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- arms a timer that flips the share label when the guest link expires
   useEffect(() => {
-    if (expiresAt === undefined) return;
+    if (expiresAt === undefined || expiresAt === null) return;
     const timer = setTimeout(
       () => setExpiredAt(expiresAt),
       Math.max(0, Date.parse(expiresAt) - Date.now()),
@@ -89,7 +89,7 @@ export function ThreadGuestShareBar(props: {
   const stopSharing = () =>
     Dialog.confirm({
       title: gt("Stop sharing?"),
-      message: gt("The guest loses access and the link stops working."),
+      message: gt("Guests lose access and the link stops working."),
       confirmText: gt("Stop sharing"),
       destructive: true,
       onConfirm: () => {
@@ -109,11 +109,13 @@ export function ThreadGuestShareBar(props: {
     <View className="flex-row items-center gap-2 px-4 pb-2">
       <SymbolView name="person.2" size={12} tintColorClassName="accent-foreground-muted" />
       <Text className="min-w-0 flex-1 text-xs text-foreground-muted" numberOfLines={1}>
-        {expiredAt === share.expiresAt
-          ? gt("Guest link expired")
-          : share.guestName === null
-            ? gt("Guest link active")
-            : gt("{guestName} is a guest", { guestName: share.guestName })}
+        {share.expiresAt === null
+          ? gt("Open guest link active")
+          : expiredAt === share.expiresAt
+            ? gt("Guest link expired")
+            : share.guestName === null
+              ? gt("Guest link active")
+              : gt("{guestName} is a guest", { guestName: share.guestName })}
       </Text>
       <Button label={gt("Stop sharing")} tone="text" disabled={disabled} onPress={stopSharing} />
     </View>
@@ -126,13 +128,13 @@ export function ThreadGuestShareBar(props: {
  */
 export function ThreadGuestPendingMessage(props: {
   readonly threadRef: ScopedThreadRef;
-  readonly guestName: string;
   readonly message: ThreadGuestMessage;
   readonly bubbleMaxWidth: number | `${number}%`;
   /** The feed's own attachment rendering, so the owner sees the files before Send. */
   readonly renderAttachments: (attachments: ReadonlyArray<ChatAttachment>) => ReactNode;
 }) {
-  const { threadRef, guestName, message } = props;
+  const { threadRef, message } = props;
+  const { guestName } = message;
   const gt = useGT();
   const canOperate = useEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope);
   const resolveGuestMessage = useAtomCommand(

@@ -9,7 +9,7 @@ import {
   GUEST_SHARE_PARAM,
   GUEST_MESSAGE_MAX_ATTACHMENT_BYTES,
   GUEST_MESSAGE_MAX_ATTACHMENTS,
-  GUEST_SHARE_TTL_MS,
+  GUEST_SESSION_COOKIE_MAX_AGE_MS,
   GuestRedeemRequest,
   GuestStreamEvent,
   GuestSubmitRequest,
@@ -94,6 +94,15 @@ const itemParam = Effect.map(HttpServerRequest.HttpServerRequest, (request) =>
 
 // Guest JSON bodies are a name or one message; anyone who can reach the tunnel can post them.
 const JSON_MAX_BODY_BYTES = 64 * 1024;
+const withSessionCookie = (shareId: string, token: string) =>
+  HttpServerResponse.setCookie(guestSessionCookieName(shareId), token, {
+    httpOnly: true,
+    secure: true,
+    sameSite: "strict",
+    path: GUEST_ROUTE_PREFIX,
+    maxAge: Duration.millis(GUEST_SESSION_COOKIE_MAX_AGE_MS),
+  });
+
 const readJson = Effect.gen(function* () {
   const request = yield* HttpServerRequest.HttpServerRequest;
   // A declared length over the cap is refused before reading; chunked bodies hit the reader cap.
@@ -115,13 +124,7 @@ const redeemRoute = HttpRouter.add(
     return yield* guestShares.redeem(body.value).pipe(
       Effect.flatMap(({ token, shareId }) =>
         HttpServerResponse.empty({ status: 204, headers: NO_STORE }).pipe(
-          HttpServerResponse.setCookie(guestSessionCookieName(shareId), token, {
-            httpOnly: true,
-            secure: true,
-            sameSite: "strict",
-            path: GUEST_ROUTE_PREFIX,
-            maxAge: Duration.millis(GUEST_SHARE_TTL_MS),
-          }),
+          withSessionCookie(shareId, token),
         ),
       ),
       Effect.catchTags({ GuestShareAccessError: errorResponse }),
@@ -212,18 +215,22 @@ const streamRoute = HttpRouter.add(
   }),
 );
 
-// Lets a returning guest skip the name form when this browser already joined the share.
+// Lets a returning guest skip the name form when this browser already joined the share, and
+// renews the cookie so an open link's guest stays in past the browser's cookie cap.
 const sessionRoute = HttpRouter.add(
   "GET",
   `${GUEST_ROUTE_PREFIX}/session`,
   Effect.gen(function* () {
+    const session = yield* sessionToken;
     const guestShares = yield* GuestShareService;
-    return yield* guestShares
-      .check(yield* sessionToken)
-      .pipe(
-        Effect.as(HttpServerResponse.empty({ status: 204, headers: NO_STORE })),
-        Effect.catchTags({ GuestShareAccessError: errorResponse }),
-      );
+    return yield* guestShares.check(session).pipe(
+      Effect.flatMap((shareId) =>
+        HttpServerResponse.empty({ status: 204, headers: NO_STORE }).pipe(
+          withSessionCookie(shareId, session),
+        ),
+      ),
+      Effect.catchTags({ GuestShareAccessError: errorResponse }),
+    );
   }),
 );
 

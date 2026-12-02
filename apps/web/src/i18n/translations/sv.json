@@ -3663,17 +3663,14 @@
   "0c7f0973f205c143": "Gästlänk",
   "d26395a743d1d094": "Kopiera",
   "f1ad2149da98d87b": "En ny länk avslutar den nuvarande.",
-  "16e29e57dc2931ee": "Länken fungerar en gång och går ut om 24 timmar.",
   "4b397764b5592274": "Skapar...",
   "adb486dabb4bfe2c": "Skapa länk",
   "841768cdf6a3e423": "{guestName} är gäst",
   "44edab03bdd834b0": "Gästlänken är aktiv",
-  "af2057b5701fe49e": "Gäst",
   "50ddfa242f74c4b1": "{count, plural, one {{count} gästmeddelande väntar} other {{count} gästmeddelanden väntar}}",
   "ed5eb75060e6513f": "Avvisa meddelande från {guestName}",
   "438efc8205a48969": "Skicka meddelande från {guestName}",
   "1b8e5125412bfefb": "Dela med gäst",
-  "356ec2ce33231586": "Gästen ser tråden som du gör, inklusive kommandoutdata och agentens resonemang. Varje meddelande gästen skickar väntar på dig.",
   "abd89e9eefedf11b": "Klar",
   "18d166056c1ab6ff": "Sluta dela",
   "7a2d510eac9e4587": "Gästlänken har gått ut",
@@ -13025,5 +13022,10 @@
       "v": "v"
     },
     " till i Länkade objekt"
-  ]
+  ],
+  "7ddab4ad4df699c7": "Vem kan gå med",
+  "48b3a5ca4de4ee95": "Den öppna gästlänken är aktiv",
+  "323dd36b9439532b": "En person, i 24 timmar",
+  "57681f8bda3a0bf6": "Alla med länken, tills du slutar dela",
+  "ef2504b3f981ebe6": "Gäster ser tråden som du gör, inklusive kommandoutdata och agentens resonemang. Varje meddelande de skickar väntar på dig."
 }

@@ -3,6 +3,7 @@ import {
   CommandId,
   EnvironmentId,
   EventId,
+  GuestId,
   GuestMessageId,
   GuestShareId,
   MessageId,
@@ -174,6 +175,8 @@ it.effect("tells each thread transition once, with its lineage", () =>
     const shareId = GuestShareId.make("share:milestone");
     const guestMessage = (id: string, status: ThreadGuestMessage["status"]) => ({
       id: GuestMessageId.make(id),
+      guestId: GuestId.make("guest:sam"),
+      guestName: "Sam",
       text: "Can you also check the docs?",
       status,
       submittedAt: DateTime.formatIso(now),

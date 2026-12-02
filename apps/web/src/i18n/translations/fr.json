@@ -3663,17 +3663,14 @@
   "0c7f0973f205c143": "Lien invité",
   "d26395a743d1d094": "Copier",
   "f1ad2149da98d87b": "Un nouveau lien remplace le lien actuel.",
-  "16e29e57dc2931ee": "Le lien fonctionne une seule fois et expire dans 24 heures.",
   "4b397764b5592274": "Création...",
   "adb486dabb4bfe2c": "Créer un lien",
   "841768cdf6a3e423": "{guestName} est invité",
   "44edab03bdd834b0": "Lien invité actif",
-  "af2057b5701fe49e": "Invité",
   "50ddfa242f74c4b1": "{count, plural, one {{count} message d’invité en attente} other {{count} messages d’invité en attente}}",
   "ed5eb75060e6513f": "Ignorer le message de {guestName}",
   "438efc8205a48969": "Envoyer le message de {guestName}",
   "1b8e5125412bfefb": "Partager avec un invité",
-  "356ec2ce33231586": "L’invité voit le fil comme vous, y compris la sortie des commandes et le raisonnement de l’agent. Chaque message qu’il envoie attend votre validation.",
   "abd89e9eefedf11b": "Terminé",
   "18d166056c1ab6ff": "Arrêter le partage",
   "7a2d510eac9e4587": "Lien invité expiré",
@@ -13018,5 +13015,10 @@
       "v": "v"
     },
     " de plus dans Éléments associés"
-  ]
+  ],
+  "7ddab4ad4df699c7": "Qui peut rejoindre",
+  "48b3a5ca4de4ee95": "Lien invité ouvert actif",
+  "323dd36b9439532b": "Une personne, pendant 24 heures",
+  "57681f8bda3a0bf6": "Toute personne ayant le lien, jusqu’à l’arrêt du partage",
+  "ef2504b3f981ebe6": "Les invités voient le fil comme vous, y compris la sortie des commandes et le raisonnement de l’agent. Chaque message qu’ils envoient attend votre validation."
 }
