@@ -13018,7 +13018,10 @@
   ],
   "7ddab4ad4df699c7": "Qui peut rejoindre",
   "48b3a5ca4de4ee95": "Lien invité ouvert actif",
-  "323dd36b9439532b": "Une personne, pendant 24 heures",
   "57681f8bda3a0bf6": "Toute personne ayant le lien, jusqu’à l’arrêt du partage",
-  "ef2504b3f981ebe6": "Les invités voient le fil comme vous, y compris la sortie des commandes et le raisonnement de l’agent. Chaque message qu’ils envoient attend votre validation."
+  "ef2504b3f981ebe6": "Les invités voient le fil comme vous, y compris la sortie des commandes et le raisonnement de l’agent. Chaque message qu’ils envoient attend votre validation.",
+  "225b62811934b7a9": "Toute personne ayant le lien peut rejoindre jusqu’à l’arrêt du partage.",
+  "7eb20ae69bfc7dd6": "Envoyez-le à une personne. Il est à usage unique et expire dans 7 jours.",
+  "c53bdf897b0647c7": "Une seule personne, pendant 7 jours",
+  "af96d13065c3b2ce": "Encore {days} j"
 }

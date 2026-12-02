@@ -13013,7 +13013,10 @@
   ],
   "7ddab4ad4df699c7": "Quién puede unirse",
   "48b3a5ca4de4ee95": "Enlace de invitado abierto activo",
-  "323dd36b9439532b": "Una persona, durante 24 horas",
   "57681f8bda3a0bf6": "Cualquiera con el enlace, hasta que dejes de compartir",
-  "ef2504b3f981ebe6": "Los invitados ven el hilo igual que tú, incluida la salida de los comandos y el razonamiento del agente. Cada mensaje que envían espera tu aprobación."
+  "ef2504b3f981ebe6": "Los invitados ven el hilo igual que tú, incluida la salida de los comandos y el razonamiento del agente. Cada mensaje que envían espera tu aprobación.",
+  "225b62811934b7a9": "Cualquiera con el enlace puede unirse hasta que dejes de compartir.",
+  "7eb20ae69bfc7dd6": "Envíalo a una persona. Solo se puede usar una vez y caduca en 7 días.",
+  "c53bdf897b0647c7": "Solo una persona, durante 7 días",
+  "af96d13065c3b2ce": "Quedan {days} d"
 }

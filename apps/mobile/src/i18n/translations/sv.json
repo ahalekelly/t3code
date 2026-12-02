@@ -5705,9 +5705,9 @@
   "0bc875f257a89851": "Gästerna förlorar åtkomsten och länken slutar fungera.",
   "48b3a5ca4de4ee95": "Den öppna gästlänken är aktiv",
   "225b62811934b7a9": "Alla med länken kan gå med tills du slutar dela.",
-  "9a2ad428e09b74ba": "Skicka den till en person. Länken kan användas en gång och går ut om 24 timmar.",
   "7ddab4ad4df699c7": "Vem kan gå med",
-  "ae1d2c98dc79892a": "En person, i 24 timmar",
   "7ded2b3e6c1cc73d": "Alla med länken, tills du slutar dela",
-  "ef2504b3f981ebe6": "Gäster ser tråden som du gör, inklusive kommandoutdata och agentens resonemang. Varje meddelande de skickar väntar på dig."
+  "ef2504b3f981ebe6": "Gäster ser tråden som du gör, inklusive kommandoutdata och agentens resonemang. Varje meddelande de skickar väntar på dig.",
+  "7eb20ae69bfc7dd6": "Skicka den till en person. Länken kan användas en gång och går ut om 7 dagar.",
+  "678451d69e140f37": "Endast en person, i 7 dagar"
 }

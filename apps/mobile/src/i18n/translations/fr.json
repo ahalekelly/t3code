@@ -5699,9 +5699,9 @@
   "0bc875f257a89851": "Les invités perdent l’accès et le lien cesse de fonctionner.",
   "48b3a5ca4de4ee95": "Lien invité ouvert actif",
   "225b62811934b7a9": "Toute personne ayant le lien peut rejoindre jusqu’à l’arrêt du partage.",
-  "9a2ad428e09b74ba": "Envoyez-le à une personne. Il est à usage unique et expire dans 24 heures.",
   "7ddab4ad4df699c7": "Qui peut rejoindre",
-  "ae1d2c98dc79892a": "Une personne, pendant 24 heures",
   "7ded2b3e6c1cc73d": "Toute personne ayant le lien, jusqu’à l’arrêt du partage",
-  "ef2504b3f981ebe6": "Les invités voient le fil comme vous, y compris la sortie des commandes et le raisonnement de l’agent. Chaque message qu’ils envoient attend votre validation."
+  "ef2504b3f981ebe6": "Les invités voient le fil comme vous, y compris la sortie des commandes et le raisonnement de l’agent. Chaque message qu’ils envoient attend votre validation.",
+  "7eb20ae69bfc7dd6": "Envoyez-le à une personne. Il est à usage unique et expire dans 7 jours.",
+  "678451d69e140f37": "Une seule personne, pendant 7 jours"
 }

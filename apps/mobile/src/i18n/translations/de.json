@@ -5705,9 +5705,9 @@
   "0bc875f257a89851": "Gäste verlieren den Zugriff und der Link funktioniert nicht mehr.",
   "48b3a5ca4de4ee95": "Offener Gastlink aktiv",
   "225b62811934b7a9": "Alle mit dem Link können beitreten, bis du die Freigabe beendest.",
-  "9a2ad428e09b74ba": "Sende ihn an eine Person. Er kann einmal verwendet werden und läuft nach 24 Stunden ab.",
   "7ddab4ad4df699c7": "Wer beitreten kann",
-  "ae1d2c98dc79892a": "Eine Person, für 24 Stunden",
   "7ded2b3e6c1cc73d": "Alle mit dem Link, bis du die Freigabe beendest",
-  "ef2504b3f981ebe6": "Gäste sehen den Thread wie du, einschließlich Befehlsausgabe und Überlegungen des Agenten. Jede Nachricht, die sie senden, wartet auf dich."
+  "ef2504b3f981ebe6": "Gäste sehen den Thread wie du, einschließlich Befehlsausgabe und Überlegungen des Agenten. Jede Nachricht, die sie senden, wartet auf dich.",
+  "7eb20ae69bfc7dd6": "Sende ihn an eine Person. Er kann einmal verwendet werden und läuft nach 7 Tagen ab.",
+  "678451d69e140f37": "Nur eine Person, für 7 Tage"
 }

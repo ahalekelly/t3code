@@ -13018,7 +13018,10 @@
   ],
   "7ddab4ad4df699c7": "Quem pode entrar",
   "48b3a5ca4de4ee95": "Link de convidado aberto ativo",
-  "323dd36b9439532b": "Uma pessoa, por 24 horas",
   "57681f8bda3a0bf6": "Qualquer pessoa com o link, até você parar de compartilhar",
-  "ef2504b3f981ebe6": "Os convidados veem a thread como você, incluindo a saída dos comandos e o raciocínio do agente. Cada mensagem enviada por eles aguarda você."
+  "ef2504b3f981ebe6": "Os convidados veem a thread como você, incluindo a saída dos comandos e o raciocínio do agente. Cada mensagem enviada por eles aguarda você.",
+  "225b62811934b7a9": "Qualquer pessoa com o link pode entrar até você parar de compartilhar.",
+  "7eb20ae69bfc7dd6": "Envie para uma pessoa. O link só pode ser usado uma vez e expira em 7 dias.",
+  "c53bdf897b0647c7": "Apenas uma pessoa, por 7 dias",
+  "af96d13065c3b2ce": "Faltam {days}d"
 }

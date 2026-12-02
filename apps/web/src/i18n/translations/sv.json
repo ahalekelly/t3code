@@ -13025,7 +13025,10 @@
   ],
   "7ddab4ad4df699c7": "Vem kan gå med",
   "48b3a5ca4de4ee95": "Den öppna gästlänken är aktiv",
-  "323dd36b9439532b": "En person, i 24 timmar",
   "57681f8bda3a0bf6": "Alla med länken, tills du slutar dela",
-  "ef2504b3f981ebe6": "Gäster ser tråden som du gör, inklusive kommandoutdata och agentens resonemang. Varje meddelande de skickar väntar på dig."
+  "ef2504b3f981ebe6": "Gäster ser tråden som du gör, inklusive kommandoutdata och agentens resonemang. Varje meddelande de skickar väntar på dig.",
+  "225b62811934b7a9": "Alla med länken kan gå med tills du slutar dela.",
+  "7eb20ae69bfc7dd6": "Skicka den till en person. Länken kan användas en gång och går ut om 7 dagar.",
+  "c53bdf897b0647c7": "Endast en person, i 7 dagar",
+  "af96d13065c3b2ce": "{days} d kvar"
 }

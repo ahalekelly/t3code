@@ -285,7 +285,8 @@ describe("unplacedGuestMessages", () => {
 
 describe("formatGuestExpiry", () => {
   const now = Date.parse("2026-10-23T00:00:00.000Z");
-  it("shows whole hours, then minutes, then expired", () => {
+  it("shows whole days, then hours, then minutes, then expired", () => {
+    expect(formatGuestExpiry("2026-10-29T23:59:00.000Z", now)).toBe("6d left");
     expect(formatGuestExpiry("2026-10-23T23:59:00.000Z", now)).toBe("23h left");
     expect(formatGuestExpiry("2026-10-23T00:45:30.000Z", now)).toBe("45m left");
     expect(formatGuestExpiry("2026-10-23T00:00:30.000Z", now)).toBe("1m left");

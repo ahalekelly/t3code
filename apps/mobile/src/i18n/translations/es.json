@@ -5699,9 +5699,9 @@
   "0bc875f257a89851": "Los invitados pierden el acceso y el enlace deja de funcionar.",
   "48b3a5ca4de4ee95": "Enlace de invitado abierto activo",
   "225b62811934b7a9": "Cualquiera con el enlace puede unirse hasta que dejes de compartir.",
-  "9a2ad428e09b74ba": "Envíalo a una persona. Solo se puede usar una vez y caduca en 24 horas.",
   "7ddab4ad4df699c7": "Quién puede unirse",
-  "ae1d2c98dc79892a": "Una persona, durante 24 horas",
   "7ded2b3e6c1cc73d": "Cualquiera con el enlace, hasta que dejes de compartir",
-  "ef2504b3f981ebe6": "Los invitados ven el hilo igual que tú, incluida la salida de los comandos y el razonamiento del agente. Cada mensaje que envían espera tu aprobación."
+  "ef2504b3f981ebe6": "Los invitados ven el hilo igual que tú, incluida la salida de los comandos y el razonamiento del agente. Cada mensaje que envían espera tu aprobación.",
+  "7eb20ae69bfc7dd6": "Envíalo a una persona. Solo se puede usar una vez y caduca en 7 días.",
+  "678451d69e140f37": "Solo una persona, durante 7 días"
 }

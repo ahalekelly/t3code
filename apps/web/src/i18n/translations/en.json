@@ -13027,7 +13027,10 @@
   ],
   "7ddab4ad4df699c7": "Who can join",
   "48b3a5ca4de4ee95": "Open guest link active",
-  "323dd36b9439532b": "One person, for 24 hours",
   "57681f8bda3a0bf6": "Anyone with the link, until you stop sharing",
-  "ef2504b3f981ebe6": "Guests see the thread as you do, including command output and the agent's reasoning. Each message they send waits for you."
+  "ef2504b3f981ebe6": "Guests see the thread as you do, including command output and the agent's reasoning. Each message they send waits for you.",
+  "225b62811934b7a9": "Anyone with the link can join until you stop sharing.",
+  "7eb20ae69bfc7dd6": "Send it to one person. It works once and expires in 7 days.",
+  "c53bdf897b0647c7": "One person only, for 7 days",
+  "af96d13065c3b2ce": "{days}d left"
 }

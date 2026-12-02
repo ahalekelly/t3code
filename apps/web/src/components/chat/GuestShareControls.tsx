@@ -62,7 +62,7 @@ export function GuestShareDialogHost() {
 type CreateState =
   | { readonly status: "idle" }
   | { readonly status: "creating" }
-  | { readonly status: "created"; readonly url: string }
+  | { readonly status: "created"; readonly url: string; readonly open: boolean }
   | { readonly status: "failed"; readonly message: string };
 
 function GuestShareDialog({
@@ -97,7 +97,11 @@ function GuestShareDialog({
       input: { threadId: threadRef.threadId, open },
     });
     if (result._tag === "Success") {
-      setState({ status: "created", url: result.value.url });
+      setState({
+        status: "created",
+        url: result.value.url,
+        open: result.value.share.expiresAt === null,
+      });
       return;
     }
     if (isAtomCommandInterrupted(result)) {
@@ -132,17 +136,24 @@ function GuestShareDialog({
         </DialogHeader>
         <DialogPanel>
           {state.status === "created" ? (
-            <div className="flex items-center gap-2">
-              <Input
-                readOnly
-                aria-label={gt("Guest link")}
-                value={state.url}
-                onFocus={(event) => event.currentTarget.select()}
-              />
-              <Button size="sm" variant="outline" onClick={() => copyToClipboard(state.url)}>
-                {isCopied ? <CheckIcon /> : <CopyIcon />}
-                {isCopied ? gt("Copied") : gt("Copy", { $context: "verb, copy the link" })}
-              </Button>
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center gap-2">
+                <Input
+                  readOnly
+                  aria-label={gt("Guest link")}
+                  value={state.url}
+                  onFocus={(event) => event.currentTarget.select()}
+                />
+                <Button size="sm" variant="outline" onClick={() => copyToClipboard(state.url)}>
+                  {isCopied ? <CheckIcon /> : <CopyIcon />}
+                  {isCopied ? gt("Copied") : gt("Copy", { $context: "verb, copy the link" })}
+                </Button>
+              </div>
+              <p className="text-muted-foreground text-sm">
+                {state.open
+                  ? gt("Anyone with the link can join until you stop sharing.")
+                  : gt("Send it to one person. It works once and expires in 7 days.")}
+              </p>
             </div>
           ) : (
             <div className="flex flex-col gap-3">
@@ -153,7 +164,7 @@ function GuestShareDialog({
               >
                 <label className="flex items-center gap-2 text-sm">
                   <Radio value="once" />
-                  <T>One person, for 24 hours</T>
+                  <T>One person only, for 7 days</T>
                 </label>
                 <label className="flex items-center gap-2 text-sm">
                   <Radio value="open" />
