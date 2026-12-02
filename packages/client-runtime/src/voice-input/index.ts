@@ -6,6 +6,7 @@ export {
   type VoiceDraftSnapshot,
   type VoiceInputControllerDependencies,
   type VoiceInputErrorCode,
+  type VoiceInputLogFields,
   type VoiceInputPhase,
   type VoiceInputState,
   type VoiceRecorder,

@@ -1,3 +1,4 @@
+import { msg } from "gt-react-native";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { useAtomValue } from "@effect/atom-react";
 import { AudioModule, AudioQuality, type RecordingStatus } from "expo-audio";
@@ -41,6 +42,8 @@ import { VOICE_WAVEFORM_SAMPLE_COUNT } from "./voiceInputMetering";
 import { VoiceInputSession } from "./voiceInputSession";
 import { createVoiceRecordingPermission } from "./voiceRecordingPermission";
 import { voiceRouteAtom } from "./voiceDestination";
+import { logVoiceInput } from "./voiceInputLog";
+import { m } from "../../i18n/messages";
 import { makePermissionStatusAtom } from "../../lib/permissionStatusAtom";
 import {
   acquireAudioSession,
@@ -201,8 +204,9 @@ export const voiceInputAtom = Atom.make((get) => {
     recorder,
     getTranscriber: () => {
       const route = registry.get(voiceRouteAtom);
-      if (route) return route.transcriber;
       const { transcriptionSource, transcriptionKeys } = registry.get(voiceInputSettingsAtom);
+      logVoiceInput("source", { source: route ? "environment" : transcriptionSource });
+      if (route) return route.transcriber;
       if (transcriptionSource === "local") {
         const transcriber = registry.get(localVoiceTranscriberAtom);
         return transcriber === "checking" ? null : transcriber;
@@ -256,6 +260,7 @@ export const voiceInputAtom = Atom.make((get) => {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       playCue("error");
     },
+    log: logVoiceInput,
     holdBackgroundTime: async () => {
       const task = await nativeSpeech().beginBackgroundTask("Voice transcription");
       return () => void nativeSpeech().endBackgroundTask(task);
@@ -267,7 +272,7 @@ export const voiceInputAtom = Atom.make((get) => {
     const { phase, error } = session.getSnapshot().state;
     if (phase !== "error" && phase !== "idle") return;
     if (phase === "error" && sendRequested && readsReplies()) {
-      announce(`The voice message was not sent. ${error ?? ""}`, "error");
+      announce(m(msg("The voice message was not sent. {error}", { error: error ?? "" })), "error");
     }
     sendRequested = false;
   });

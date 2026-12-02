@@ -4,6 +4,7 @@ import {
   resetVoiceInputGlobalsForTests,
   resolveTranscriptCommit,
   VoiceInputController,
+  VOICE_DEVICE_STEP_TIMEOUT_MS,
   VOICE_RECORDING_LIMIT_SECONDS,
   type VoiceDraftSnapshot,
   type VoiceInputControllerDependencies,
@@ -653,6 +654,28 @@ describe("VoiceInputController", () => {
       "transcribed",
       "released background time",
     ]);
+  });
+
+  it("fails a recorder that never stops instead of transcribing forever, and logs the stuck step", async () => {
+    vi.useFakeTimers();
+    try {
+      const events: string[] = [];
+      const harness = createHarness({ log: (event) => events.push(event) });
+      await harness.controller.start();
+      harness.recorder.stop.mockImplementationOnce(() => new Promise(() => {}));
+      const stopped = harness.controller.stop();
+      await vi.advanceTimersByTimeAsync(VOICE_DEVICE_STEP_TIMEOUT_MS);
+      await stopped;
+
+      expect(harness.controller.currentState).toMatchObject({
+        phase: "error",
+        errorCode: "finish-failed",
+      });
+      expect(events).toContain("stop-recorder:failed");
+      expect(events).not.toContain("transcribe:start");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("starts streaming transcription during recording and commits only after stopping", async () => {
