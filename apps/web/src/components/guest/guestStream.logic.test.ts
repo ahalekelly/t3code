@@ -1,5 +1,6 @@
 import {
   EventId,
+  GuestId,
   GuestMessageId,
   GuestShareId,
   MessageId,
@@ -169,6 +170,8 @@ describe("applyGuestStreamEvent", () => {
   it("remembers a waiting message across a reconnect until its row arrives", () => {
     const waiting = {
       id: GuestMessageId.make("m1"),
+      guestId: GuestId.make("guest:sam"),
+      guestName: "Sam",
       text: "Why?",
       status: "pending" as const,
       submittedAt: "2026-10-23T10:00:00.000Z",
@@ -245,6 +248,8 @@ describe("parseGuestStreamEvent", () => {
 describe("unplacedGuestMessages", () => {
   const message = (id: string, status: ThreadGuestMessage["status"], submittedAt: string) => ({
     id: GuestMessageId.make(id),
+    guestId: GuestId.make("guest:sam"),
+    guestName: "Sam",
     text: id,
     status,
     submittedAt,
@@ -280,7 +285,8 @@ describe("unplacedGuestMessages", () => {
 
 describe("formatGuestExpiry", () => {
   const now = Date.parse("2026-10-23T00:00:00.000Z");
-  it("shows whole hours, then minutes, then expired", () => {
+  it("shows whole days, then hours, then minutes, then expired", () => {
+    expect(formatGuestExpiry("2026-10-29T23:59:00.000Z", now)).toBe("6d left");
     expect(formatGuestExpiry("2026-10-23T23:59:00.000Z", now)).toBe("23h left");
     expect(formatGuestExpiry("2026-10-23T00:45:30.000Z", now)).toBe("45m left");
     expect(formatGuestExpiry("2026-10-23T00:00:30.000Z", now)).toBe("1m left");
