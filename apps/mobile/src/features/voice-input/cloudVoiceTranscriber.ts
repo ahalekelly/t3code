@@ -61,8 +61,7 @@ const PROVIDERS = {
  */
 const spentKeys = new Map<string, number>();
 
-// iOS background sessions retry a stalled request instead of failing it, so the upload
-// is abandoned when it stops progressing, or when the provider sits on a finished upload.
+// The upload is abandoned when it stops progressing, or when the provider sits on a finished upload.
 const UPLOAD_STALL_TIMEOUT_MS = 60 * 1000;
 const RESPONSE_TIMEOUT_MS = 3 * 60 * 1000;
 
@@ -138,6 +137,9 @@ async function transcribe(
         headers: provider.headers(apiKey),
         parameters: provider.parameters(locale),
         signal: upload.signal,
+        // iOS background sessions sometimes never start a transfer and wait silently instead of
+        // failing. The controller holds background time, which keeps this upload going after a lock.
+        sessionType: "foreground",
         // Native events carry Int64 counts, which expo-modules-jsi delivers as BigInt.
         onProgress: ({ bytesSent, totalBytes }) => {
           if (sent) return;
