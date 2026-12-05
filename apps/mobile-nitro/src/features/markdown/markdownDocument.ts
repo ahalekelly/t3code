@@ -1,5 +1,6 @@
 import { fileLinkLabel } from "@t3tools/shared/fileLinks";
 import { markdownMathRanges, mayContainMath } from "@t3tools/shared/markdownMath";
+import { fileBasename } from "@t3tools/shared/path";
 import { resolveMarkdownFileIcon } from "@t3tools/shared/markdownFileIcon";
 import {
   decodeMarkdownString,
