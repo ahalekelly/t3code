@@ -509,10 +509,22 @@ export const ThreadListV2SettledShelfHeader = memo(function ThreadListV2SettledS
 });
 
 const FOLDER_DOT = {
-  attention: { className: "bg-adaptive-amber-700-400", label: ", needs you" },
-  failed: { className: "bg-adaptive-rose-600-400", label: ", failed" },
-  unread: { className: "bg-adaptive-emerald-600-400", label: ", done" },
-  working: { className: "bg-adaptive-sky-600-400", label: ", working" },
+  attention: {
+    className: "bg-adaptive-amber-700-400",
+    label: msg({ context: "project folder status" })`needs you`,
+  },
+  failed: {
+    className: "bg-adaptive-rose-600-400",
+    label: msg({ context: "project folder status" })`failed`,
+  },
+  unread: {
+    className: "bg-adaptive-emerald-600-400",
+    label: msg({ context: "project folder status" })`done`,
+  },
+  working: {
+    className: "bg-adaptive-sky-600-400",
+    label: msg({ context: "project folder status" })`working`,
+  },
 } as const satisfies Record<ThreadListV2FolderDot, unknown>;
 
 const FOLDER_ICON_SIZE = 18;
@@ -529,14 +541,29 @@ export const ThreadListV2ProjectFolderHeader = memo(
     readonly pane?: "screen" | "sidebar";
   }) {
     const { folder, hiddenCount, dot } = props;
+    const gt = useGT();
+    const m = useMessages();
     const sidebarPane = props.pane === "sidebar";
+    const hiddenLabel =
+      folder.collapsed && hiddenCount > 0
+        ? gt`${plural(
+            { count: hiddenCount },
+            {
+              one: part`${{ count: hiddenCount }} hidden`,
+              other: part`${{ count: hiddenCount }} hidden`,
+            },
+          )}`
+        : null;
+    const accessibilityLabel = [folder.title, hiddenLabel, dot ? m(FOLDER_DOT[dot].label) : null]
+      .filter((segment) => segment !== null)
+      .join(", ");
     return (
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${folder.title}${
-          folder.collapsed && hiddenCount > 0 ? `, ${hiddenCount} hidden` : ""
-        }${dot ? FOLDER_DOT[dot].label : ""}`}
-        accessibilityHint={`${folder.collapsed ? "Shows" : "Hides"} this project's threads.`}
+        accessibilityLabel={accessibilityLabel}
+        accessibilityHint={
+          folder.collapsed ? gt`Shows this project's threads.` : gt`Hides this project's threads.`
+        }
         accessibilityState={{ expanded: !folder.collapsed }}
         className={cn("mb-1.5 mt-4 flex-row items-center gap-2.5", sidebarPane ? "px-3" : "px-5")}
         onPress={() => props.onToggle(folder.key)}
