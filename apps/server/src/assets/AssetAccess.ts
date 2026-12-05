@@ -1036,7 +1036,10 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
   };
 });
 
-const verifiedClaims = Effect.fn("AssetAccess.verifiedClaims")(function* (token: string) {
+export const resolveAsset = Effect.fn("AssetAccess.resolveAsset")(function* (
+  token: string,
+  relativePath: string,
+) {
   const [encodedPayload, signature] = token.split(".");
   if (!encodedPayload || !signature) return null;
 
@@ -1045,14 +1048,9 @@ const verifiedClaims = Effect.fn("AssetAccess.verifiedClaims")(function* (token:
     Effect.tapError((cause) => Effect.logError("Failed to load the asset signing key.", { cause })),
     Effect.orElseSucceed(() => false),
   );
-  return verified ? decodeClaims(encodedPayload) : null;
-});
+  if (!verified) return null;
 
-export const resolveAsset = Effect.fn("AssetAccess.resolveAsset")(function* (
-  token: string,
-  relativePath: string,
-) {
-  const claims = yield* verifiedClaims(token);
+  const claims = decodeClaims(encodedPayload);
   if (!claims) return null;
   if ("sessionId" in claims) {
     const active = yield* (yield* SessionStore.SessionStore).isActive(claims.sessionId).pipe(
