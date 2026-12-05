@@ -97,7 +97,7 @@ import {
   insertComposerDraftContext,
   clearComposerDraft,
   clearComposerDraftContent,
-  composerContextImportsAtom,
+  composerDraftBusy,
   getComposerDraftSnapshot,
   isFreshSessionPending,
   mergeComposerDraftContent,
@@ -517,7 +517,7 @@ export function useThreadComposerState(input: {
     const edit = getQueuedRunEdit(threadKey);
     if (edit === null) return;
     const draftKey = queuedEditDraftKey(threadKey, edit.runId);
-    if (hasComposerDraftOperations(draftKey)) {
+    if (hasComposerDraftOperations(draftKey) || composerDraftBusy(draftKey)) {
       Dialog.alert(
         m(msg("Could not save the queued message")),
         m(msg("Wait for draft changes to finish before saving.")),
@@ -658,7 +658,7 @@ export function useThreadComposerState(input: {
     if (startingSideChatRef.current) return null;
     const threadKey = scopedThreadKey(selectedThreadShell.environmentId, selectedThreadShell.id);
     const draft = getComposerDraftSnapshot(threadKey);
-    if (appAtomRegistry.get(composerContextImportsAtom)[threadKey]) return null;
+    if (composerDraftBusy(threadKey)) return null;
     const thread = selectedThreadShell;
     const text = draft.text.trim();
     const attachments = draft.attachments;
@@ -858,7 +858,7 @@ export function useThreadComposerState(input: {
       if (!response) return null;
       // A context paste still landing, or any draft or settings change while approvals were
       // declined, means this snapshot is no longer what the user sent.
-      if (appAtomRegistry.get(composerContextImportsAtom)[threadKey]) return null;
+      if (composerDraftBusy(threadKey)) return null;
       const current = getComposerDraftSnapshot(threadKey);
       if (
         current.text !== draft.text ||
