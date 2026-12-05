@@ -94,6 +94,8 @@ import {
   resolveThreadListV2SwipeActions,
   layoutThreadListV2RowMenuActions,
   threadListV2RowAccessibilityLabel,
+  type ThreadListV2FolderDot,
+  type ThreadListV2ProjectFolder,
   type ThreadListV2Status,
 } from "./threadListV2";
 import { QueuedMessageIcon } from "./queued-message-icon";
@@ -506,6 +508,109 @@ export const ThreadListV2SettledShelfHeader = memo(function ThreadListV2SettledS
   return <ThreadListV2ShelfHeader {...props} kind="settled" />;
 });
 
+const FOLDER_DOT = {
+  attention: {
+    className: "bg-adaptive-amber-700-400",
+    label: msg({ context: "project folder status" })`needs you`,
+  },
+  failed: {
+    className: "bg-adaptive-rose-600-400",
+    label: msg({ context: "project folder status" })`failed`,
+  },
+  unread: {
+    className: "bg-adaptive-emerald-600-400",
+    label: msg({ context: "project folder status" })`done`,
+  },
+  working: {
+    className: "bg-adaptive-sky-600-400",
+    label: msg({ context: "project folder status" })`working`,
+  },
+} as const satisfies Record<ThreadListV2FolderDot, unknown>;
+
+const FOLDER_ICON_SIZE = 18;
+/** Folder rows start their title under the folder name, past the header's icon and gap. */
+const FOLDER_ROW_INSET = FOLDER_ICON_SIZE + 10;
+
+/** A closed folder keeps a count and a status dot, so it still says when a hidden thread needs you. */
+export const ThreadListV2ProjectFolderHeader = memo(
+  function ThreadListV2ProjectFolderHeader(props: {
+    readonly folder: ThreadListV2ProjectFolder;
+    readonly hiddenCount: number;
+    readonly dot: ThreadListV2FolderDot | null;
+    readonly onToggle: (key: string) => void;
+    readonly pane?: "screen" | "sidebar";
+  }) {
+    const { folder, hiddenCount, dot } = props;
+    const gt = useGT();
+    const m = useMessages();
+    const sidebarPane = props.pane === "sidebar";
+    const hiddenLabel =
+      folder.collapsed && hiddenCount > 0
+        ? gt`${plural(
+            { count: hiddenCount },
+            {
+              one: part`${{ count: hiddenCount }} hidden`,
+              other: part`${{ count: hiddenCount }} hidden`,
+            },
+          )}`
+        : null;
+    const accessibilityLabel = [folder.title, hiddenLabel, dot ? m(FOLDER_DOT[dot].label) : null]
+      .filter((segment) => segment !== null)
+      .join(", ");
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
+        accessibilityHint={
+          folder.collapsed ? gt`Shows this project's threads.` : gt`Hides this project's threads.`
+        }
+        accessibilityState={{ expanded: !folder.collapsed }}
+        className={cn("mb-1.5 mt-4 flex-row items-center gap-2.5", sidebarPane ? "px-3" : "px-5")}
+        onPress={() => props.onToggle(folder.key)}
+        style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+      >
+        <ProjectFavicon
+          environmentId={folder.project.environmentId}
+          faviconPath={folder.project.faviconPath}
+          projectIcon={folder.project.projectIcon}
+          size={FOLDER_ICON_SIZE}
+          projectTitle={folder.title}
+          workspaceRoot={folder.project.workspaceRoot}
+        />
+        <Text
+          className={cn(
+            "flex-1 text-sm font-t3-medium",
+            sidebarPane ? "text-drawer-foreground" : "text-foreground",
+          )}
+          numberOfLines={1}
+        >
+          {folder.title}
+        </Text>
+        {dot ? <View className={cn("size-1.5 rounded-full", FOLDER_DOT[dot].className)} /> : null}
+        {folder.collapsed && hiddenCount > 0 ? (
+          <Text
+            className={cn(
+              "text-xs tabular-nums",
+              sidebarPane ? "text-drawer-foreground-muted" : "text-foreground-muted",
+            )}
+          >
+            {hiddenCount}
+          </Text>
+        ) : null}
+        <SymbolView
+          name="chevron.down"
+          size={10}
+          tintColorClassName={
+            sidebarPane ? "accent-drawer-foreground-muted" : "accent-foreground-muted"
+          }
+          type="monochrome"
+          style={{ transform: [{ rotate: folder.collapsed ? "-90deg" : "0deg" }] }}
+        />
+      </Pressable>
+    );
+  },
+);
+
 export const ThreadListV2ShowMoreRow = memo(function ThreadListV2ShowMoreRow(props: {
   readonly pane?: "screen" | "sidebar";
   readonly hiddenCount: number;
@@ -884,6 +989,8 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   readonly project: EnvironmentProject | null;
   /** Projects whose icons the row tries, in order, when its own checkout has none. */
   readonly projectIconFallbacks: ReadonlyArray<EnvironmentProject> | undefined;
+  /** Listed under a project folder: one line, title and status only, as web's folder rows. */
+  readonly inFolder?: boolean;
   readonly providers: ReadonlyArray<ThreadListProvider> | undefined;
   readonly providerInstance: ThreadRowProviderInstance | null;
   readonly environmentLabel: string | null;
@@ -1646,12 +1753,13 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   const showsError =
     (rawStatus === "failed" || rawStatus === "limited") && Boolean(thread.runtime?.lastError);
   const hasTopTrailing = Boolean(props.hasQueuedMessages || pinnedRow || hostPressure);
-  const cardContent = (
+  const inFolder = props.inFolder === true;
+  const rowLines = (
     <ThreadRowLines
       content={rowItemContent}
-      layout={rowLayout}
+      layout={inFolder ? folderRowLayout(rowLayout) : rowLayout}
       error={
-        showsError
+        showsError && !inFolder
           ? {
               text: thread.runtime?.lastError ?? "",
               className: selected
@@ -1726,6 +1834,11 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
         ) : null
       }
     />
+  );
+  const cardContent = inFolder ? (
+    <View style={{ paddingLeft: FOLDER_ROW_INSET }}>{rowLines}</View>
+  ) : (
+    rowLines
   );
 
   const fadedCardContent = fadeCard ? (
@@ -1937,7 +2050,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
         dormant={dormant}
         threadKey={`${thread.environmentId}:${thread.id}`}
         backgroundColor={rowAppearance.swipeBackgroundColor}
-        compactActions={variant === "slim"}
+        compactActions={variant === "slim" || props.inFolder === true}
         containerStyle={rowAppearance.swipeContainerStyle}
         enableTrackpadSwipe
         fullSwipeAction="primary"
@@ -2289,6 +2402,20 @@ const isTextItem = (token: SidebarRowToken) =>
   ((token.id === "branch" || token.id === "environment") && token.form !== "compact");
 
 const VISIBLE_ROW_LINES = ["top", "middle", "bottom"] as const;
+
+/** A folder row is one line, as on web: its title, then its time or status. */
+function folderRowLayout(layout: SidebarRowLayout): SidebarRowLayout {
+  const tokens = VISIBLE_ROW_LINES.flatMap((line) => layout[line]);
+  const title = tokens.find((token) => token.id === "title");
+  const time = tokens.find((token) => token.id === "time");
+  return {
+    top: [...(title ? [{ ...title, form: "truncate" as const }] : []), ...(time ? [time] : [])],
+    middle: [],
+    bottom: [],
+    hidden: layout.hidden,
+    keepLines: [],
+  };
+}
 
 /** The lines of a thread card, laid out as `layout` says. */
 export function ThreadRowLines(props: {
