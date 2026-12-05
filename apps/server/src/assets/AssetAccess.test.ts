@@ -983,6 +983,7 @@ describe("AssetAccess", () => {
 
         const tokenFor = Effect.fn(function* (entry: string) {
           const result = yield* issueAssetUrl({
+            sessionId: sessionId1,
             resource: {
               _tag: "workspace-file",
               threadId: ThreadId.make("thread-1"),
@@ -1179,6 +1180,7 @@ describe("AssetAccess", () => {
       yield* write("b.html", "<h1>b</h1>");
       const mint = (name: string) =>
         issueAssetUrl({
+          sessionId: sessionId1,
           resource: {
             _tag: "workspace-file",
             threadId: ThreadId.make("thread-1"),
@@ -1447,6 +1449,7 @@ describe("AssetAccess", () => {
           if (renderIntent === "mcp-app") {
             expect(result.mcpAppDocumentProof).toBeTruthy();
             const other = yield* issueAssetUrl({
+              sessionId: sessionId1,
               resource: {
                 _tag: "attachment",
                 attachmentId,
@@ -1561,6 +1564,7 @@ describe("AssetAccess", () => {
       yield* fileSystem.writeFile(attachmentPath, screenshotPng);
 
       const result = yield* issueAssetUrl({
+        sessionId: sessionId1,
         resource: { _tag: "attachment", attachmentId, mimeType: "text/html" },
       });
       const suffix = result.relativeUrl.slice(`${ASSET_ROUTE_PREFIX}/`.length);
