@@ -257,6 +257,9 @@ export function IssueCommentComposer(props: {
               <ComposerDictationError
                 error={voiceInput.state.phase === "error" ? voiceInput.state.error : null}
                 onDismiss={voiceInput.cancel}
+                onTranscribeAgain={
+                  voiceInput.canTranscribeAgain ? voiceInput.transcribeAgain : null
+                }
               />
               {props.audiences ? (
                 <ComposerDictationDraftContent compact hidden={dictating}>
