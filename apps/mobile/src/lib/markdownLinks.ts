@@ -5,6 +5,7 @@ import {
   parseMarkdownFileLink,
 } from "@t3tools/shared/markdownLinks";
 import { resolveMarkdownFileIcon } from "@t3tools/shared/markdownFileIcon";
+import { fileBasename } from "@t3tools/shared/path";
 import { parseThreadLinkHref } from "@t3tools/shared/threadLinks";
 
 import type { MARKDOWN_FILE_ICON_SOURCES } from "./markdownFileIcons.generated";
@@ -57,7 +58,7 @@ export function resolveMarkdownLinkPresentation(href: string): MarkdownLinkPrese
       kind: "file",
       href: normalized,
       icon: resolveMarkdownFileIcon(target.path),
-      label: fileLinkLabel(target, new Map()),
+      label: fileLinkLabel({ ...target, path: fileBasename(target.path) }),
       path: target.path,
       ...(target.line ? { line: target.line } : {}),
       ...(target.column ? { column: target.column } : {}),
