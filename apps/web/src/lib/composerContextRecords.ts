@@ -25,6 +25,7 @@ import {
   type ReviewCommentContextRecord,
   type TerminalContextRecord,
   type ThreadContextRecord,
+  withMessageDictation,
 } from "@t3tools/contracts/composerContext";
 import type { PreviewAnnotationPayload } from "@t3tools/contracts/ipc";
 import { mSource, msg, plural as gtPlural, part, select } from "gt-react";
@@ -628,6 +629,7 @@ export function buildMessageContext(input: {
   threadContexts?: ReadonlyArray<ThreadContextRecord>;
   environmentContexts?: ReadonlyArray<EnvironmentContextRecord>;
   replyTo?: ResponseContextRecord | null;
+  dictated?: true | null;
   attachments?: ReadonlyArray<BoundComposerAttachment>;
 }): OrchestrationMessageContext | undefined {
   const screenshotAttachmentIds = new Set(
@@ -648,7 +650,10 @@ export function buildMessageContext(input: {
     ),
     ...(input.attachments ?? []).map(attachmentContextRecord),
   ];
-  return records.length === 0 ? undefined : { version: 1, records };
+  return withMessageDictation(
+    records.length === 0 ? undefined : { version: 1, records },
+    input.dictated ?? undefined,
+  );
 }
 
 export function asKnownContextRecord(

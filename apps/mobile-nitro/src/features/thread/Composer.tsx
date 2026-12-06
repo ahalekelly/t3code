@@ -124,9 +124,11 @@ import { discardAttachmentFiles } from "../../state/attachmentCache.ts";
 import {
   clearComposerDraft,
   composerDraftContext,
+  composerDraftMessageContext,
   flushComposerDrafts,
   freshSessionAtom,
   keepUnsentMessage,
+  markComposerDraftDictated,
   queuedEditDraftKey,
   readComposerDraft,
   restoreComposerDraft,
@@ -810,11 +812,12 @@ export const Composer = memo(function Composer(props: {
   const restoreDraft = (
     text: string,
     records: ReadonlyArray<ComposerContextRecord>,
+    dictated: true | undefined,
     attachmentsToRestore: ReadonlyArray<DraftAttachment> = [],
     restoreReviewComments?: () => void,
   ) => {
     Atom.batch(() => {
-      restoreComposerDraft(draftKey, text, records);
+      restoreComposerDraft(draftKey, text, records, dictated);
       if (attachmentsToRestore.length > 0) {
         restoreDraftAttachments(draftKey, environmentId, attachmentsToRestore);
       }
@@ -1054,6 +1057,7 @@ export const Composer = memo(function Composer(props: {
       } else {
         setComposerDraftText(composerDraftKey(props.threadRef), text);
       }
+      markComposerDraftDictated(composerDraftKey(props.threadRef));
     },
   });
   const editable = canEdit && !dictation.sendQueued && !savingPaste;
@@ -1238,6 +1242,8 @@ export const Composer = memo(function Composer(props: {
     sendingReviewCommentIds: NonNullable<Parameters<typeof takeReviewComments>[2]>,
   ) => {
     setError(null);
+    const { dictated } = readComposerDraft(draftKey);
+    const context = composerDraftMessageContext({ records, dictated });
     const approvals = props.run?.approvals ?? [];
     // A redirect's text answers its approval, so a command there is that text.
     const threadCommand =
@@ -1345,7 +1351,7 @@ export const Composer = memo(function Composer(props: {
     const releaseAttachments = takeDraftAttachments(draftKey, environmentId, sending);
     // Only a message can wait. The outbox keeps a new chat, and a side chat fails at once.
     let messageSent =
-      props.onSend || sideChat ? () => {} : keepUnsentMessage(draftKey, text, records);
+      props.onSend || sideChat ? () => {} : keepUnsentMessage(draftKey, text, records, dictated);
     const release = () => {
       messageSent();
       releaseAttachments();
@@ -1362,10 +1368,8 @@ export const Composer = memo(function Composer(props: {
         return;
       }
       setError(failure);
-      restoreDraft(text, records, sending, restoreReviewComments);
+      restoreDraft(text, records, dictated, sending, restoreReviewComments);
     };
-    const context: OrchestrationMessageContext | undefined =
-      records.length > 0 ? { version: 1, records } : undefined;
     if (props.onSend) {
       // The text stays until the receiver leaves this screen; the thread's composer reads the
       // stored draft, so only that clears. Held until it answers, so a running upload finishes.
@@ -1403,7 +1407,7 @@ export const Composer = memo(function Composer(props: {
         prompt: restoreAttachmentOnlyBootstrapPrompt(reviewComments.text, references.length > 0),
         attachments: references,
         draftAttachments: sending,
-        context: sideRecords.length > 0 ? { version: 1, records: sideRecords } : undefined,
+        context: composerDraftMessageContext({ records: sideRecords, dictated }),
         modelSelection: picks.selection,
         runtimeMode: picks.runtimeMode,
       });
@@ -1430,7 +1434,7 @@ export const Composer = memo(function Composer(props: {
       }
       if (!declined) {
         release();
-        restoreDraft(text, records, sending);
+        restoreDraft(text, records, dictated, sending);
         return;
       }
     }
@@ -1444,7 +1448,7 @@ export const Composer = memo(function Composer(props: {
     const mergedRecords = [...records, ...(reviewComments.context?.records ?? [])];
     // The comments just left their own file, so the saved message carries them from here.
     messageSent();
-    messageSent = keepUnsentMessage(draftKey, reviewComments.text, mergedRecords);
+    messageSent = keepUnsentMessage(draftKey, reviewComments.text, mergedRecords, dictated);
     if (reviewComments.context !== undefined) void flushComposerDrafts();
     if (reviewComments.text.length === 0 && references.length === 0) {
       settle(null);
@@ -1464,7 +1468,7 @@ export const Composer = memo(function Composer(props: {
       ...props.threadRef,
       text: reviewComments.text,
       attachments: references,
-      ...(mergedRecords.length > 0 ? { context: { version: 1, records: mergedRecords } } : {}),
+      context: composerDraftMessageContext({ records: mergedRecords, dictated }),
       ...(approvals.length > 0 ? { followUp: "steer" as const } : followUp ? { followUp } : {}),
       ...(controls ? { canSteer: controls.canSteer } : {}),
       ...(freshContext ? { freshContext: true } : {}),

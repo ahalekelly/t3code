@@ -68,6 +68,7 @@ import {
   insertComposerDraftText,
   getComposerDraftSnapshot,
   rememberComposerDraftSelection,
+  setComposerDraftDictation,
   setComposerDraftText,
   composerContextImportsAtom,
   getComposerDraftAfterSelection,
@@ -595,6 +596,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     onChangeDraftMessage: (text, selection) => {
       setComposerDraftText(composerDraftKey, text);
       rememberComposerDraftSelection(composerDraftKey, text, selection);
+      setComposerDraftDictation(composerDraftKey, true);
     },
     onChangeSelection: composerMenu.onSelectionChange,
   });
