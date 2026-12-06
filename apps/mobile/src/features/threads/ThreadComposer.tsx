@@ -587,6 +587,8 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
             })
         : null,
     label: props.selectedThread.title || gt`Untitled thread`,
+    project:
+      project && props.serverConfig ? { ...project, settings: props.serverConfig.settings } : null,
     readDraftMessage: () => getComposerDraftSnapshot(composerDraftKey).text,
     waitForDraft: (signal) => waitForComposerContextImport(composerDraftKey, signal),
     readResetGeneration,

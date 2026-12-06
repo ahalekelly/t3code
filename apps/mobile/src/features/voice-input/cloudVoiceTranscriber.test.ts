@@ -18,6 +18,7 @@ vi.mock("expo-file-system", () => ({
 }));
 
 import { createCloudVoiceTranscriber } from "./cloudVoiceTranscriber";
+import type { SpeechVocabulary } from "./voiceInputSession";
 
 function response(status: number, body: unknown): UploadResult {
   return { status, body: JSON.stringify(body), headers: {} };
@@ -42,8 +43,12 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
-async function transcribe(signal: AbortSignal, source: "openai" | "azure" = "openai") {
-  const transcriber = createCloudVoiceTranscriber(source, ["sk-test"]);
+async function transcribe(
+  signal: AbortSignal,
+  source: "openai" | "azure" = "openai",
+  vocabulary?: SpeechVocabulary,
+) {
+  const transcriber = createCloudVoiceTranscriber(source, ["sk-test"], vocabulary);
   const prepared = await transcriber.prepare({ signal, audio: "live" });
   return prepared.transcribe("file:///voice.ogg", { signal });
 }
@@ -78,12 +83,17 @@ describe("createCloudVoiceTranscriber", () => {
     );
   });
 
-  it("uploads to Azure with MAI-Transcribe-2 and reads the combined transcript", async () => {
+  it("uploads to Azure with MAI-Transcribe-2, project hints first, and reads the combined transcript", async () => {
     mocks.upload.mockResolvedValue(
       response(200, { combinedPhrases: [{ text: "Hej världen." }], phrases: [] }),
     );
 
-    await expect(transcribe(new AbortController().signal, "azure")).resolves.toBe("Hej världen.");
+    await expect(
+      transcribe(new AbortController().signal, "azure", {
+        speechHints: ["T3 Code"],
+        speechCustomWords: [{ term: "Effect", aliases: ["affect"] }],
+      }),
+    ).resolves.toBe("Hej världen.");
     const [url, options] = mocks.upload.mock.calls[0]!;
     expect(url).toBe(
       "https://westus2.api.cognitive.microsoft.com/speechtotext/transcriptions:transcribe?api-version=2025-10-15",
@@ -98,6 +108,7 @@ describe("createCloudVoiceTranscriber", () => {
         model: "MAI-Transcribe-2",
         modelOptions: { transcribeStyle: "clean" },
       },
+      phraseList: { phrases: ["T3 Code", "Effect"] },
     });
   });
 
@@ -105,7 +116,7 @@ describe("createCloudVoiceTranscriber", () => {
     mocks.upload
       .mockResolvedValueOnce(response(403, { error: { message: "Out of call volume quota." } }))
       .mockResolvedValueOnce(response(200, { combinedPhrases: [{ text: "Hej." }] }));
-    const transcriber = createCloudVoiceTranscriber("azure", ["free", "paid"]);
+    const transcriber = createCloudVoiceTranscriber("azure", ["free", "paid"], undefined);
     const { signal } = new AbortController();
     const prepared = await transcriber.prepare({ signal, audio: "live" });
 
@@ -147,7 +158,7 @@ describe("createCloudVoiceTranscriber", () => {
       mocks.upload
         .mockResolvedValueOnce({ status: 403, body: "{}", headers: { "Retry-After": "3600" } })
         .mockResolvedValue(response(200, { combinedPhrases: [{ text: "Hej." }] }));
-      const transcriber = createCloudVoiceTranscriber("azure", ["spent", "paid"]);
+      const transcriber = createCloudVoiceTranscriber("azure", ["spent", "paid"], undefined);
       const { signal } = new AbortController();
       const transcribeOnce = async () =>
         (await transcriber.prepare({ signal, audio: "live" })).transcribe("file:///voice.ogg", {
@@ -176,7 +187,7 @@ describe("createCloudVoiceTranscriber", () => {
       mocks.upload
         .mockResolvedValueOnce({ status: 403, body: "{}", headers: {} })
         .mockResolvedValue(response(200, { combinedPhrases: [{ text: "Hej." }] }));
-      const transcriber = createCloudVoiceTranscriber("azure", ["early", "paid"]);
+      const transcriber = createCloudVoiceTranscriber("azure", ["early", "paid"], undefined);
       const { signal } = new AbortController();
       const transcribeOnce = async () =>
         (await transcriber.prepare({ signal, audio: "live" })).transcribe("file:///voice.ogg", {

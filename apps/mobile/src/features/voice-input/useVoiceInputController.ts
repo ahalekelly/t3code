@@ -1,6 +1,7 @@
 import { StackActions, useFocusEffect, useRoute } from "@react-navigation/native";
 import { useAtomValue } from "@effect/atom-react";
 import { useCallback, useEffect, useRef } from "react";
+import type { ProjectId, ServerSettings } from "@t3tools/contracts";
 import {
   voiceInputBlocksSubmission,
   type VoiceInputState,
@@ -13,13 +14,23 @@ import { selectedIssueKeyOf } from "../issues/issueParams";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { useGlobalVoiceInput, voiceInputAvailableAtom } from "./VoiceInputProvider";
 import { prewarmVoiceDestination, voicePrewarmConnectionAtom } from "./voiceDestination";
-import { createVoiceInputTarget, type VoiceInputTarget } from "./voiceInputSession";
+import {
+  createVoiceInputTarget,
+  projectSpeechVocabulary,
+  type VoiceInputTarget,
+} from "./voiceInputSession";
 
 const IDLE_STATE: VoiceInputState = { phase: "idle", error: null, errorAction: null };
 
 export function useVoiceInputController(input: {
   readonly ownerKey: string | null;
   readonly label: string;
+  /** The project the draft belongs to; its dictionary biases recognition. */
+  readonly project: {
+    readonly settings: ServerSettings;
+    readonly id: ProjectId;
+    readonly title: string;
+  } | null;
   readonly readDraftMessage: () => string | null;
   readonly waitForDraft?: VoiceInputTarget["waitForDraft"];
   readonly readResetGeneration?: () => number;
@@ -85,6 +96,7 @@ export function useVoiceInputController(input: {
       waitForDraft: captured.waitForDraft,
       label: captured.label,
       recordingHandler: captured.recordingHandler ?? null,
+      ...(captured.project ? { vocabulary: projectSpeechVocabulary(captured.project) } : {}),
       open: () => {
         // The inspector's private stack can still report its thread after the pane closes.
         const root = rootNavigationRef.getRootState();
