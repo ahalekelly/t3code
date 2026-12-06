@@ -220,6 +220,7 @@ type NewTaskFlowContextValue = {
     metadata: TurnCommandMetadata,
     options?: {
       readonly currentCheckoutBranch?: string | null;
+      readonly readAloud?: boolean;
     },
   ) => QueuedThreadMessage | null;
   readonly setPrompt: (value: string) => void;
@@ -797,7 +798,7 @@ export function NewTaskFlowProvider(
 
   const buildPendingTaskMessage = (
     metadata: TurnCommandMetadata,
-    options?: { readonly currentCheckoutBranch?: string | null },
+    options?: { readonly currentCheckoutBranch?: string | null; readonly readAloud?: boolean },
   ): QueuedThreadMessage | null => {
     if (!selectedProject || !selectedProjectDraftKey) {
       return null;
@@ -832,7 +833,10 @@ export function NewTaskFlowProvider(
       commandId: CommandId.make(metadata.commandId),
       text,
       attachments: draft.attachments,
-      context: withMessageDictation(draft.context, draft.dictation),
+      context: withMessageDictation(
+        draft.context,
+        draft.dictated ? (options?.readAloud ? "read-aloud" : "plain") : undefined,
+      ),
       modelSelection: draftModelSelection,
       runtimeMode: resolveNewThreadRuntimeMode(
         draft.runtimeMode,

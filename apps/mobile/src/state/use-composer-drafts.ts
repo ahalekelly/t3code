@@ -8,7 +8,6 @@ import {
   ComposerContextRecord,
   COMPOSER_CONTEXT_MAX_RECORDS,
   ForwardCompatibleArray,
-  MessageDictation,
   OrchestrationMessageContext,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   ProjectId as ProjectIdSchema,
@@ -451,7 +450,7 @@ export interface ComposerDraft {
   readonly text: string;
   readonly context?: OrchestrationMessageContext;
   /** Dictation wrote into this draft, so its message tells the agent the text may hold errors. */
-  readonly dictation?: MessageDictation;
+  readonly dictated?: boolean;
   readonly attachments: ReadonlyArray<DraftComposerAttachment>;
   readonly importedShareIds?: ReadonlyArray<string>;
   readonly modelSelection?: ModelSelection;
@@ -530,7 +529,7 @@ const PersistedComposerContextSchema = Schema.Struct({
 const ComposerDraftSchema = Schema.Struct({
   text: Schema.String,
   context: Schema.optional(PersistedComposerContextSchema),
-  dictation: Schema.optional(MessageDictation),
+  dictated: Schema.optional(Schema.Boolean),
   attachments: Schema.Array(DraftComposerAttachmentSchema),
   importedShareIds: Schema.optional(Schema.Array(Schema.String)),
   modelSelection: Schema.optional(ModelSelectionSchema),
@@ -1419,20 +1418,16 @@ export function setComposerDraftText(draftKey: string, value: string): void {
     const context = referencedComposerContext(value, existing.context);
     const draft = withReferencedContextFiles(existing, value, context);
     removed = existing.attachments.filter((attachment) => !draft.attachments.includes(attachment));
-    const { dictation: _dictation, ...undictated } = draft;
+    const { dictated: _dictated, ...undictated } = draft;
     return withComposerDraft(current, draftKey, value === "" ? undictated : draft);
   });
   scheduleUnusedComposerAttachmentCleanup(removed);
 }
 
-export function setComposerDraftDictation(
-  draftKey: string,
-  dictation: MessageDictation | undefined,
-): void {
-  updateComposerDrafts((current) => {
-    const { dictation: _dictation, ...draft } = normalizeDraft(current[draftKey]);
-    return withComposerDraft(current, draftKey, dictation ? { ...draft, dictation } : draft);
-  });
+export function markComposerDraftDictated(draftKey: string): void {
+  updateComposerDrafts((current) =>
+    withComposerDraft(current, draftKey, { ...normalizeDraft(current[draftKey]), dictated: true }),
+  );
 }
 
 export function insertComposerDraftText(
@@ -1783,7 +1778,7 @@ export function clearComposerDraftContentState(
   const {
     importedShareIds: _importedShareIds,
     context: _context,
-    dictation: _dictation,
+    dictated: _dictated,
     modelSelection,
     workspaceSelection,
     project: _project,
@@ -1877,7 +1872,7 @@ export function mergeComposerDraftContentState(
   );
   const text = mergeComposerDraftText(existing.text, content.text);
   const context = mergeReferencedComposerContext(text, existing.context, content.context);
-  const dictation = existing.dictation ?? content.context?.dictation;
+  const dictated = existing.dictated === true || content.context?.dictation !== undefined;
   const importedShareIds = content.sourceShareId
     ? [...(existing.importedShareIds ?? []), content.sourceShareId]
     : existing.importedShareIds;
@@ -1901,7 +1896,7 @@ export function mergeComposerDraftContentState(
         text,
         attachments,
         context,
-        ...(dictation ? { dictation } : {}),
+        ...(dictated ? { dictated } : {}),
         ...(importedShareIds ? { importedShareIds } : {}),
       },
       content.sourceShareId ? attachments.slice(existing.attachments.length) : [],
@@ -1984,7 +1979,8 @@ export function undoComposerDraftMergeState(
       | "runtimeMode"
       | "interactionMode"
       | "freshContext"
-      | "workspaceSelection",
+      | "workspaceSelection"
+      | "dictated",
   >(
     key: K,
   ): ComposerDraft[K] => (existing[key] === merged[key] ? snapshot[key] : existing[key]);
@@ -2006,6 +2002,7 @@ export function undoComposerDraftMergeState(
     interactionMode: undoSetting("interactionMode"),
     freshContext: undoSetting("freshContext"),
     workspaceSelection: undoSetting("workspaceSelection"),
+    dictated: undoSetting("dictated"),
   };
   return withComposerDraft(current, draftKey, draft);
 }

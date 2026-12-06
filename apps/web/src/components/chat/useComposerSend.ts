@@ -683,7 +683,7 @@ export function useComposerSend(input: ComposerSendInput) {
         prompt,
         sendableTerminalContexts,
         replyTo,
-        dictation: draft?.dictation ?? null,
+        dictated: draft?.dictated === true,
       });
       const capabilities = liveAttachmentCapabilities(environmentId, snapshot.files);
       if (capabilities.fileBlockReason !== null) {
@@ -874,7 +874,7 @@ export function useComposerSend(input: ComposerSendInput) {
           threadContexts: composerThreadContexts,
           environmentContexts: composerEnvironmentContexts,
           replyTo,
-          dictation: draftAtSend?.dictation ?? null,
+          dictated: draftAtSend?.dictated === true,
         },
         setThreadError,
         { dispatchMode, submissionIntent },
@@ -1018,7 +1018,7 @@ export function useComposerSend(input: ComposerSendInput) {
       threadContexts: composerThreadContexts,
       environmentContexts: composerEnvironmentContexts,
       replyTo,
-      dictation: draftAtSend?.dictation ?? null,
+      dictated: draftAtSend?.dictated === true,
     });
     const {
       files: composerFilesSnapshot,
@@ -1150,7 +1150,7 @@ export function useComposerSend(input: ComposerSendInput) {
         threadContexts: composerThreadContextsSnapshot,
         environmentContexts: composerEnvironmentContextsSnapshot,
         replyTo,
-        dictation: sendSnapshot.dictation,
+        dictated: sendSnapshot.dictated,
         attachments: composerAttachmentsSnapshot.map((attachment, index) => ({
           attachment,
           attachmentId: attachmentIds[index] ?? attachment.id,

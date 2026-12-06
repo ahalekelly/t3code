@@ -1,5 +1,5 @@
 import { useFocusEffect } from "@react-navigation/native";
-import type { MessageDictation, ProjectId, ServerSettings } from "@t3tools/contracts";
+import type { ProjectId, ServerSettings } from "@t3tools/contracts";
 import { msg } from "gt-react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as Dialog from "../../components/ui/Dialog";
@@ -30,9 +30,9 @@ export function useVoiceInputController(input: {
   readonly selection: ComposerEditorSelection;
   readonly disabled?: boolean;
   readonly hidden?: boolean;
-  readonly onChangeDraftMessage: (value: string, dictation: MessageDictation) => void;
+  readonly onChangeDraftMessage: (value: string) => void;
   readonly onChangeSelection: (selection: ComposerEditorSelection) => void;
-  readonly onSubmit?: () => Promise<SpokenResponse | undefined>;
+  readonly onSubmit?: (readAloud: boolean) => Promise<SpokenResponse | undefined>;
 }) {
   const global = useGlobalVoiceInput();
   const { session, prepareCommit } = global;
@@ -70,7 +70,7 @@ export function useVoiceInputController(input: {
         captured.readDraftMessage,
         (text, selection) => {
           const { send, readAloud } = prepareCommit();
-          captured.onChangeDraftMessage(text, readAloud ? "read-aloud" : "plain");
+          captured.onChangeDraftMessage(text);
           if (mounted.current && latestInput.current.ownerKey === captured.ownerKey) {
             latestInput.current.onChangeSelection(selection);
             if (send) setPendingSend({ text, readAloud });
@@ -97,7 +97,7 @@ export function useVoiceInputController(input: {
     setPendingSend(null);
     const submit = latestInput.current.onSubmit;
     if (!submit) return;
-    void submit()
+    void submit(readAloud)
       .then((prompt) => {
         if (!readAloud) return;
         if (!prompt) {

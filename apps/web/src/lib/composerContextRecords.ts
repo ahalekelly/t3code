@@ -19,7 +19,6 @@ import type {
   FileContextRecord,
   ImageContextRecord,
   KnownComposerContextRecord,
-  MessageDictation,
   MessageId,
   OrchestrationMessageContext,
   PreviewAnnotationContextRecord,
@@ -607,7 +606,7 @@ export function buildMessageContext(input: {
   threadContexts?: ReadonlyArray<ThreadContextRecord>;
   environmentContexts?: ReadonlyArray<EnvironmentContextRecord>;
   replyTo?: ResponseContextRecord | null;
-  dictation?: MessageDictation | null;
+  dictated?: boolean;
   attachments?: ReadonlyArray<BoundComposerAttachment>;
 }): OrchestrationMessageContext | undefined {
   const screenshotAttachmentIds = new Set(
@@ -630,7 +629,7 @@ export function buildMessageContext(input: {
   ];
   return withMessageDictation(
     records.length === 0 ? undefined : { version: 1, records },
-    input.dictation ?? undefined,
+    input.dictated ? "plain" : undefined,
   );
 }
 

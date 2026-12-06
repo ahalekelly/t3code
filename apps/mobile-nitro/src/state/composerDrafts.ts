@@ -2,7 +2,6 @@ import { useAtomValue } from "@effect/atom-react";
 import {
   COMPOSER_CONTEXT_MAX_RECORDS,
   type ComposerContextRecord,
-  type MessageDictation,
   OrchestrationMessageContext,
   withMessageDictation,
 } from "@t3tools/contracts";
@@ -25,7 +24,7 @@ export interface ComposerDraft {
   readonly text: string;
   readonly records: ReadonlyArray<ComposerContextRecord>;
   /** Dictation wrote into this draft, so its message tells the agent the text may hold errors. */
-  readonly dictation?: MessageDictation;
+  readonly dictated?: boolean;
 }
 
 const EMPTY_DRAFT: ComposerDraft = { text: "", records: [] };
@@ -59,7 +58,7 @@ function load() {
       if (document?._tag === "Some") {
         for (const [key, draft] of Object.entries(document.value.drafts)) {
           const { records = [], dictation } = draft.context ?? {};
-          saved[key] = { text: draft.text, records, ...(dictation ? { dictation } : {}) };
+          saved[key] = { text: draft.text, records, dictated: dictation !== undefined };
         }
       }
       // Edits made before the file was read win over what it holds.
@@ -120,17 +119,17 @@ export function setComposerDraftText(key: string, text: string): void {
   update(key, (draft) => (text === "" ? { text, records: draft.records } : { ...draft, text }));
 }
 
-export function markComposerDraftDictated(key: string): void {
-  update(key, (draft) => ({ ...draft, dictation: "plain" }));
+export function setComposerDraftDictated(key: string, dictated: boolean): void {
+  update(key, (draft) => ({ ...draft, dictated }));
 }
 
 /** The context a message sent from `draft` carries. */
 export function composerDraftMessageContext(
-  draft: Pick<ComposerDraft, "records" | "dictation">,
+  draft: Pick<ComposerDraft, "records" | "dictated">,
 ): OrchestrationMessageContext | undefined {
   return withMessageDictation(
     draft.records.length > 0 ? { version: 1, records: draft.records } : undefined,
-    draft.dictation,
+    draft.dictated ? "plain" : undefined,
   );
 }
 
@@ -167,11 +166,11 @@ export function restoreComposerDraft(
   key: string,
   text: string,
   records: ReadonlyArray<ComposerContextRecord>,
-  dictation: MessageDictation | undefined,
+  dictated: boolean | undefined,
 ): void {
   update(key, (draft) => ({
     text,
-    ...(dictation ? { dictation } : {}),
+    dictated,
     records: [
       ...records,
       ...draft.records.filter(

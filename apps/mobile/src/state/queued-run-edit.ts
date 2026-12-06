@@ -6,6 +6,7 @@ import type {
   RunId,
   UploadChatAttachment,
 } from "@t3tools/contracts";
+import { withMessageDictation } from "@t3tools/contracts";
 import * as Equal from "effect/Equal";
 import { useAtomValue } from "@effect/atom-react";
 import { msg } from "gt-react-native";
@@ -37,7 +38,7 @@ import {
   mergeComposerDraftContent,
   removeComposerDraftAttachment,
   setComposerDraftContext,
-  setComposerDraftDictation,
+  markComposerDraftDictated,
   setComposerDraftText,
   updateComposerDraftSettings,
 } from "./use-composer-drafts";
@@ -132,10 +133,14 @@ function exitQueuedRunEdit(threadKey: string, edit: QueuedRunEdit): void {
     if (modelChanged)
       updateComposerDraftSettings(threadKey, { modelSelection: editDraft.modelSelection });
     // The merge publishes the draft before writing it, so a failed write only delays persistence to the next one.
+    const context = withMessageDictation(
+      editDraft.context,
+      editDraft.dictated ? "plain" : undefined,
+    );
     mergeComposerDraftContent(threadKey, {
       text: recoveredText,
       attachments: editDraft.attachments,
-      ...(editDraft.context ? { context: editDraft.context } : {}),
+      ...(context ? { context } : {}),
     }).catch((error: unknown) => {
       console.warn("[queued-run-edit] could not persist the recovered edit", error);
     });
@@ -177,7 +182,7 @@ export function beginQueuedRunEdit(
   if (edit.modelSelection && !edit.followsThreadSelection)
     updateComposerDraftSettings(draftKey, { modelSelection: edit.modelSelection });
   setComposerDraftContext(draftKey, edit.context);
-  setComposerDraftDictation(draftKey, edit.context?.dictation);
+  if (edit.context?.dictation) markComposerDraftDictated(draftKey);
   queuedRunEdits.begin(
     threadKey,
     { ...edit, originalText },

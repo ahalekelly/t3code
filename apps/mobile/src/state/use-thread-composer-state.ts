@@ -586,7 +586,11 @@ export function useThreadComposerState(input: {
     }
     const payload = resolveQueuedEditPayload({
       edit,
-      draftContext: withMessageDictation(draft.context, draft.dictation),
+      // A message dictated with its reply read aloud stays so while it is still dictated.
+      draftContext: withMessageDictation(
+        draft.context,
+        draft.dictated ? (edit.context?.dictation ?? "plain") : undefined,
+      ),
       draftAttachments: draft.attachments,
       uploaded: prepared.value.attachments,
     });
@@ -633,6 +637,7 @@ export function useThreadComposerState(input: {
       hasAttachmentsOrContext: boolean,
     ) => Promise<boolean | "responded">,
     onWillEnqueue?: () => void,
+    readAloud?: boolean,
   ) => {
     if (
       selectedThreadShell &&
@@ -660,7 +665,10 @@ export function useThreadComposerState(input: {
     const threadKey = scopedThreadKey(selectedThreadShell.environmentId, selectedThreadShell.id);
     const draft = getComposerDraftSnapshot(threadKey);
     if (appAtomRegistry.get(composerContextImportsAtom)[threadKey]) return null;
-    const context = withMessageDictation(draft.context, draft.dictation);
+    const context = withMessageDictation(
+      draft.context,
+      draft.dictated ? (readAloud ? "read-aloud" : "plain") : undefined,
+    );
     const thread = selectedThreadShell;
     const text = draft.text.trim();
     const attachments = draft.attachments;
