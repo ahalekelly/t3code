@@ -117,7 +117,7 @@ import {
   composerDraftContext,
   composerDraftMessageContext,
   freshSessionAtom,
-  markComposerDraftDictated,
+  setComposerDraftDictated,
   queuedEditDraftKey,
   readComposerDraft,
   restoreComposerDraft,
@@ -752,7 +752,7 @@ export const Composer = memo(function Composer(props: {
   const restoreDraft = (
     text: string,
     records: ReadonlyArray<ComposerContextRecord>,
-    dictated: true | undefined,
+    dictated: boolean | undefined,
   ) => {
     restoreComposerDraft(draftKey, text, records, dictated);
     replaceDraft(readComposerDraft(draftKey).text);
@@ -880,7 +880,7 @@ export const Composer = memo(function Composer(props: {
       } else {
         setComposerDraftText(composerDraftKey(props.threadRef), text);
       }
-      markComposerDraftDictated(composerDraftKey(props.threadRef));
+      setComposerDraftDictated(composerDraftKey(props.threadRef), true);
     },
   });
   const editable = canEdit && !dictation.sendQueued;
@@ -1180,7 +1180,13 @@ export const Composer = memo(function Composer(props: {
     if (queuedEdit !== null) {
       // The edit's draft keeps its text and attachments until the save lands, so an edit whose
       // message started meanwhile still has them to hand back to the thread's draft.
-      const failure = await saveQueuedRunEdit(props.threadRef, text, references, records);
+      const failure = await saveQueuedRunEdit(
+        props.threadRef,
+        text,
+        dictated === true,
+        references,
+        records,
+      );
       if (failure !== null) setError(failure);
       return;
     }

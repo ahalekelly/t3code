@@ -58,7 +58,7 @@ export interface ComposerDraft {
   readonly text: string;
   readonly records: ReadonlyArray<ComposerContextRecord>;
   /** Dictation wrote into this draft, so its message tells the agent the text may hold errors. */
-  readonly dictated?: true;
+  readonly dictated?: boolean;
 }
 
 const EMPTY_DRAFT: ComposerDraft = { text: "", records: [] };
@@ -112,7 +112,7 @@ function load() {
           saved[key] = {
             text: draft.text,
             records,
-            ...(dictated ? { dictated } : {}),
+            dictated: dictated === true,
             ...(draft.newChat ? { newChat: draft.newChat, newChatFromCache: true } : {}),
             ...(draft.newChatPicks ? { newChatPicks: draft.newChatPicks } : {}),
           };
@@ -240,8 +240,8 @@ export function setComposerDraftText(key: string, text: string): void {
   }));
 }
 
-export function markComposerDraftDictated(key: string): void {
-  update(key, (draft) => ({ ...draft, dictated: true }));
+export function setComposerDraftDictated(key: string, dictated: boolean): void {
+  update(key, (draft) => ({ ...draft, dictated }));
 }
 
 /** The context a message sent from `draft` carries. */
@@ -250,7 +250,7 @@ export function composerDraftMessageContext(
 ): OrchestrationMessageContext | undefined {
   return withMessageDictation(
     draft.records.length > 0 ? { version: 1, records: draft.records } : undefined,
-    draft.dictated,
+    draft.dictated === true,
   );
 }
 
@@ -318,7 +318,7 @@ export function restoreComposerDraft(
   key: string,
   text: string,
   records: ReadonlyArray<ComposerContextRecord>,
-  dictated: true | undefined,
+  dictated: boolean | undefined,
 ): void {
   update(key, (draft) => ({
     ...draft,
@@ -328,7 +328,7 @@ export function restoreComposerDraft(
         : draft.text === ""
           ? text
           : `${text}\n\n${draft.text}`,
-    ...((dictated ?? draft.dictated) ? { dictated: true as const } : {}),
+    dictated: dictated || draft.dictated === true,
     records: [
       ...records,
       ...draft.records.filter(
