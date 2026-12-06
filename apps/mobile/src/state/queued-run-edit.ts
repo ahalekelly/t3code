@@ -278,6 +278,7 @@ export function resolveQueuedEditPayload(input: {
   );
   return {
     attachments,
-    context: records.length > 0 || rebound.dictated ? { ...rebound, records } : undefined,
+    // Sent even when empty: an edit without a context keeps the message's old one.
+    context: { ...rebound, records },
   };
 }
