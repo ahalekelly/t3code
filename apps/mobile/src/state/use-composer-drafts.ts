@@ -450,7 +450,7 @@ export interface ComposerDraft {
   readonly text: string;
   readonly context?: OrchestrationMessageContext;
   /** Dictation wrote into this draft, so its message tells the agent the text may hold errors. */
-  readonly dictated?: boolean;
+  readonly dictated?: true;
   readonly attachments: ReadonlyArray<DraftComposerAttachment>;
   readonly importedShareIds?: ReadonlyArray<string>;
   readonly modelSelection?: ModelSelection;
@@ -529,7 +529,7 @@ const PersistedComposerContextSchema = Schema.Struct({
 const ComposerDraftSchema = Schema.Struct({
   text: Schema.String,
   context: Schema.optional(PersistedComposerContextSchema),
-  dictated: Schema.optional(Schema.Boolean),
+  dictated: Schema.optional(Schema.Literal(true)),
   attachments: Schema.Array(DraftComposerAttachmentSchema),
   importedShareIds: Schema.optional(Schema.Array(Schema.String)),
   modelSelection: Schema.optional(ModelSelectionSchema),
@@ -1872,7 +1872,7 @@ export function mergeComposerDraftContentState(
   );
   const text = mergeComposerDraftText(existing.text, content.text);
   const context = mergeReferencedComposerContext(text, existing.context, content.context);
-  const dictated = existing.dictated === true || content.context?.dictation !== undefined;
+  const dictated = existing.dictated || content.context?.dictation !== undefined;
   const importedShareIds = content.sourceShareId
     ? [...(existing.importedShareIds ?? []), content.sourceShareId]
     : existing.importedShareIds;
@@ -1896,7 +1896,7 @@ export function mergeComposerDraftContentState(
         text,
         attachments,
         context,
-        ...(dictated ? { dictated } : {}),
+        ...(dictated ? { dictated: true as const } : {}),
         ...(importedShareIds ? { importedShareIds } : {}),
       },
       content.sourceShareId ? attachments.slice(existing.attachments.length) : [],

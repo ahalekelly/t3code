@@ -393,11 +393,12 @@ export function loadComposerDraft(ref: ScopedThreadRef, text: string, dictated: 
   setComposerDraftDictated(draftKeyOf(ref), dictated);
 }
 
-/** Puts `text` in the thread's composer now if it is on screen, else its saved draft. */
-export function queueComposerDraft(ref: ScopedThreadRef, text: string): void {
+/** Puts `text`, dictated or not, in the thread's composer now if on screen, else its saved draft. */
+export function queueComposerDraft(ref: ScopedThreadRef, text: string, dictated: boolean): void {
   const loader = draftLoaders.get(draftKeyOf(ref));
   if (loader) loader(text);
   else setComposerDraftText(draftKeyOf(ref), text);
+  setComposerDraftDictated(draftKeyOf(ref), dictated);
 }
 
 /** Inserts an assistant citation chip into the thread's composer and focuses it. */
@@ -790,7 +791,7 @@ export function Composer(props: {
       restoreDraftAttachments(composerKey, environmentId, sending);
     };
     if (queuedEdit !== null) {
-      const failure = await saveQueuedRunEdit(props.threadRef, text, dictated === true, references);
+      const failure = await saveQueuedRunEdit(props.threadRef, text, dictated, references);
       if (failure === null) clearDraft();
       settle(failure, false);
       return;

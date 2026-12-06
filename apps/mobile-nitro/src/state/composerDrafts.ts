@@ -24,10 +24,10 @@ export interface ComposerDraft {
   readonly text: string;
   readonly records: ReadonlyArray<ComposerContextRecord>;
   /** Dictation wrote into this draft, so its message tells the agent the text may hold errors. */
-  readonly dictated?: boolean;
+  readonly dictated: boolean;
 }
 
-const EMPTY_DRAFT: ComposerDraft = { text: "", records: [] };
+const EMPTY_DRAFT: ComposerDraft = { text: "", records: [], dictated: false };
 
 const DraftsDocument = Schema.Struct({
   version: Schema.Literal(1),
@@ -116,7 +116,7 @@ export function useComposerDraftsReady(): boolean {
 
 export function setComposerDraftText(key: string, text: string): void {
   if (readComposerDraft(key).text === text) return;
-  update(key, (draft) => (text === "" ? { text, records: draft.records } : { ...draft, text }));
+  update(key, (draft) => ({ ...draft, text, dictated: text !== "" && draft.dictated }));
 }
 
 export function setComposerDraftDictated(key: string, dictated: boolean): void {
@@ -166,7 +166,7 @@ export function restoreComposerDraft(
   key: string,
   text: string,
   records: ReadonlyArray<ComposerContextRecord>,
-  dictated: boolean | undefined,
+  dictated: boolean,
 ): void {
   update(key, (draft) => ({
     text,
