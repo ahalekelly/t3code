@@ -26,7 +26,7 @@ export function useVoiceInputController(input: {
   readonly onSubmit?: () => Promise<unknown>;
 }) {
   const global = useGlobalVoiceInput();
-  const { session, prepareCommit } = global;
+  const { session, takeSendRequest } = global;
   const latestInput = useRef(input);
   // oxlint-disable-next-line react/refs -- Transcription finishes asynchronously and must reach the composer's current selection setter, not the one captured at start.
   latestInput.current = input;
@@ -56,8 +56,8 @@ export function useVoiceInputController(input: {
       ...createVoiceInputTarget(
         captured.ownerKey,
         captured.readDraftMessage,
-        (transcript, selection) => {
-          const { text, send } = prepareCommit(transcript);
+        (text, selection) => {
+          const send = takeSendRequest();
           captured.onChangeDraftMessage(text);
           if (mounted.current && latestInput.current.ownerKey === captured.ownerKey) {
             latestInput.current.onChangeSelection(selection);
@@ -68,7 +68,7 @@ export function useVoiceInputController(input: {
       ),
       label: captured.label,
     });
-  }, [prepareCommit, session]);
+  }, [takeSendRequest, session]);
   const state = global.ownerKey === input.ownerKey ? global.state : IDLE_STATE;
 
   // The transcript lands and the controller goes idle in one update, so the send

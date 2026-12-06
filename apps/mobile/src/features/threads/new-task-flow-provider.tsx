@@ -23,6 +23,7 @@ import {
   MessageId,
   repositoryGroupingKeyOf,
   ThreadId,
+  withMessageDictation,
 } from "@t3tools/contracts";
 import { threadContextsOutsideEnvironment } from "@t3tools/shared/composerContextReferences";
 import { isTriagePrompt, replaceTriagePlaybookLink } from "@t3tools/shared/triagePrompt";
@@ -836,7 +837,7 @@ export function NewTaskFlowProvider(
       commandId: CommandId.make(metadata.commandId),
       text,
       attachments: draft.attachments,
-      context: draft.context,
+      context: withMessageDictation(draft.context, draft.dictated),
       modelSelection: draftModelSelection,
       runtimeMode: resolveNewThreadRuntimeMode(
         draft.runtimeMode,

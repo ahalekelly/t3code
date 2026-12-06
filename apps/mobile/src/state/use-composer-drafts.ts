@@ -472,6 +472,8 @@ const isComposerDraftPersistenceError = Schema.is(ComposerDraftPersistenceError)
 export interface ComposerDraft {
   readonly text: string;
   readonly context?: OrchestrationMessageContext;
+  /** Dictation wrote into this draft, so its message tells the agent the text may hold errors. */
+  readonly dictated?: true;
   readonly attachments: ReadonlyArray<DraftComposerAttachment>;
   readonly importedShareIds?: ReadonlyArray<string>;
   readonly modelSelection?: ModelSelection;
@@ -550,6 +552,7 @@ const PersistedComposerContextSchema = Schema.Struct({
 const ComposerDraftSchema = Schema.Struct({
   text: Schema.String,
   context: Schema.optional(PersistedComposerContextSchema),
+  dictated: Schema.optional(Schema.Literal(true)),
   attachments: Schema.Array(DraftComposerAttachmentSchema),
   importedShareIds: Schema.optional(Schema.Array(Schema.String)),
   modelSelection: Schema.optional(ModelSelectionSchema),
@@ -1438,9 +1441,17 @@ export function setComposerDraftText(draftKey: string, value: string): void {
     const context = referencedComposerContext(value, existing.context);
     const draft = withReferencedContextFiles(existing, value, context);
     removed = existing.attachments.filter((attachment) => !draft.attachments.includes(attachment));
-    return withComposerDraft(current, draftKey, draft);
+    const { dictated: _dictation, ...undictated } = draft;
+    return withComposerDraft(current, draftKey, value === "" ? undictated : draft);
   });
   scheduleUnusedComposerAttachmentCleanup(removed);
+}
+
+export function setComposerDraftDictation(draftKey: string, dictated: true | undefined): void {
+  updateComposerDrafts((current) => {
+    const { dictated: _dictation, ...draft } = normalizeDraft(current[draftKey]);
+    return withComposerDraft(current, draftKey, dictated ? { ...draft, dictated } : draft);
+  });
 }
 
 export function insertComposerDraftText(
@@ -1793,6 +1804,7 @@ export function clearComposerDraftContentState(
   const {
     importedShareIds: _importedShareIds,
     context: _context,
+    dictated: _dictation,
     modelSelection,
     workspaceSelection,
     project: _project,
@@ -1886,6 +1898,7 @@ export function mergeComposerDraftContentState(
   );
   const text = mergeComposerDraftText(existing.text, content.text);
   const context = mergeReferencedComposerContext(text, existing.context, content.context);
+  const dictated = existing.dictated ?? content.context?.dictated;
   const importedShareIds = content.sourceShareId
     ? [...(existing.importedShareIds ?? []), content.sourceShareId]
     : existing.importedShareIds;
@@ -1909,6 +1922,7 @@ export function mergeComposerDraftContentState(
         text,
         attachments,
         context,
+        ...(dictated ? { dictated } : {}),
         ...(importedShareIds ? { importedShareIds } : {}),
       },
       content.sourceShareId ? attachments.slice(existing.attachments.length) : [],

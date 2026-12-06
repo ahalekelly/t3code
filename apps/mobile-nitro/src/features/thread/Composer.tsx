@@ -83,7 +83,9 @@ import {
 import {
   clearComposerDraft,
   composerDraftContext,
+  composerDraftMessageContext,
   freshSessionAtom,
+  markComposerDraftDictated,
   readComposerDraft,
   restoreComposerDraft,
   setComposerDraftText,
@@ -564,8 +566,12 @@ export function Composer(props: {
     clearComposerDraft(composerKey);
   };
   // Restore records before replacing the draft so chip sync resolves them instead of marking them unavailable.
-  const restoreDraft = (text: string, records: ReadonlyArray<ComposerContextRecord>) => {
-    restoreComposerDraft(composerKey, text, records);
+  const restoreDraft = (
+    text: string,
+    records: ReadonlyArray<ComposerContextRecord>,
+    dictated: true | undefined,
+  ) => {
+    restoreComposerDraft(composerKey, text, records, dictated);
     replaceDraft(text);
   };
 
@@ -634,6 +640,7 @@ export function Composer(props: {
       } else {
         setComposerDraftText(composerKey, text);
       }
+      markComposerDraftDictated(composerKey);
     },
   });
   const phase = dictation.state.phase;
@@ -710,6 +717,8 @@ export function Composer(props: {
     const sending = attachments;
     const text = trimMessageText(draftRef.current);
     const records = composerDraftContext(composerKey, text);
+    const { dictated } = readComposerDraft(composerKey);
+    const context = composerDraftMessageContext({ records, dictated });
     const approvals = props.run?.approvals ?? [];
     // A redirect's text answers its approval, so a command there is that text.
     const threadCommand =
@@ -789,7 +798,7 @@ export function Composer(props: {
       }
       setError(failure);
       if (restoreText) {
-        restoreDraft(text, records);
+        restoreDraft(text, records, dictated);
       }
       restoreDraftAttachments(composerKey, environmentId, sending);
     };
@@ -801,8 +810,6 @@ export function Composer(props: {
     }
     clearDraft();
     editor.current?.blur();
-    const context: OrchestrationMessageContext | undefined =
-      records.length > 0 ? { version: 1, records } : undefined;
     if (sideChat) {
       const started = await startSideChat({
         source: props.threadRef,
@@ -841,7 +848,7 @@ export function Composer(props: {
       }
       if (!declined) {
         release();
-        restoreDraft(text, records);
+        restoreDraft(text, records, dictated);
         restoreDraftAttachments(composerKey, environmentId, sending);
         return;
       }
@@ -861,7 +868,7 @@ export function Composer(props: {
       ...props.threadRef,
       text: reviewComments.text,
       attachments: references,
-      ...(mergedRecords.length > 0 ? { context: { version: 1, records: mergedRecords } } : {}),
+      context: composerDraftMessageContext({ records: mergedRecords, dictated }),
       ...(approvals.length > 0 ? { followUp: "steer" as const } : followUp ? { followUp } : {}),
       ...(controls ? { canSteer: controls.canSteer } : {}),
       ...(freshContext ? { freshContext: true } : {}),

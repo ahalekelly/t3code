@@ -32,7 +32,6 @@ import {
   type VoiceTranscriber,
 } from "@t3tools/client-runtime/voice-input";
 import { createCloudVoiceTranscriber } from "./cloudVoiceTranscriber";
-import { withDictationDisclaimer } from "./dictationDisclaimer";
 import { createLazyVoiceRecorder } from "./lazyVoiceRecorder";
 import { VOICE_WAVEFORM_SAMPLE_COUNT } from "./voiceInputMetering";
 import { VoiceInputSession } from "./voiceInputSession";
@@ -228,10 +227,10 @@ export const voiceInputAtom = Atom.make((get) => {
     sendRequested = true;
     return session.controller.stop();
   };
-  const prepareCommit = (text: string) => {
+  const takeSendRequest = () => {
     const send = sendRequested;
     sendRequested = false;
-    return { text: withDictationDisclaimer(text), send };
+    return send;
   };
   get.subscribe(voiceRouteAtom, () => session.controller.cancel());
   get.addFinalizer(() => {
@@ -240,11 +239,11 @@ export const voiceInputAtom = Atom.make((get) => {
     session.dispose();
     recorder.release();
   });
-  return { session, audioLevels, stopAndSend, prepareCommit };
+  return { session, audioLevels, stopAndSend, takeSendRequest };
 }).pipe(Atom.keepAlive, Atom.withLabel("mobile:voice-input"));
 
 export function useGlobalVoiceInput() {
-  const { session, audioLevels, stopAndSend, prepareCommit } = useAtomValue(voiceInputAtom);
+  const { session, audioLevels, stopAndSend, takeSendRequest } = useAtomValue(voiceInputAtom);
   const isTranscriberAvailable = useAtomValue(voiceInputAvailableAtom);
   const snapshot = useSyncExternalStore(session.subscribe, session.getSnapshot);
   return {
@@ -256,7 +255,7 @@ export function useGlobalVoiceInput() {
     stop: () => session.controller.stop(),
     stopAndSend,
     transcribeAgain: () => void session.retry(),
-    prepareCommit,
+    takeSendRequest,
     cancel: () => session.controller.cancel(),
   };
 }
