@@ -2,6 +2,7 @@ import * as Schema from "effect/Schema";
 
 import { ChatAttachment } from "./chatAttachment.ts";
 import {
+  GuestId,
   GuestMessageId,
   GuestShareId,
   IsoDateTime,
@@ -11,14 +12,20 @@ import {
 } from "./baseSchemas.ts";
 
 /**
- * A guest share lets one unauthenticated browser watch a thread over T3 Connect and propose
- * messages the owner must send or dismiss. The thread projection holds this public state; the
+ * A guest share lets unauthenticated browsers watch a thread over T3 Connect and propose messages
+ * the owner must send or dismiss. A one-time link admits one guest for a week; an open link admits
+ * anyone who has it until the owner closes it. The thread projection holds this public state; the
  * credentials are derived from the share id with a server key and never stored.
  */
-export const GUEST_SHARE_TTL_MS = 24 * 60 * 60 * 1000;
+export const GUEST_SHARE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+/** Browsers cap cookie lifetimes at 400 days; the guest page renews the cookie on each visit. */
+export const GUEST_SESSION_COOKIE_MAX_AGE_MS = 400 * 24 * 60 * 60 * 1000;
 export const GUEST_MESSAGE_MAX_LENGTH = 4_000;
 export const GUEST_NAME_MAX_LENGTH = 40;
+/** Waiting messages per guest. */
 export const GUEST_PENDING_MESSAGE_LIMIT = 3;
+/** Waiting messages across every guest of an open link. */
+export const GUEST_SHARE_PENDING_MESSAGE_LIMIT = 20;
 /** Resolved messages kept so the guest can see what happened to what they sent. */
 export const GUEST_RESOLVED_MESSAGE_LIMIT = 20;
 /** Files a guest can attach to one message, and their total size. */
@@ -32,6 +39,9 @@ export type ThreadGuestMessageStatus = typeof ThreadGuestMessageStatus.Type;
 
 export const ThreadGuestMessage = Schema.Struct({
   id: GuestMessageId,
+  /** The guest's session; each guest sees only their own messages. */
+  guestId: GuestId,
+  guestName: TrimmedNonEmptyString,
   text: Schema.String,
   status: ThreadGuestMessageStatus,
   submittedAt: IsoDateTime,
@@ -45,8 +55,9 @@ export const ThreadGuestShare = Schema.Struct({
   /** The T3 Connect tunnel hostname the link points at. Guest routes require it to still serve. */
   host: TrimmedNonEmptyString,
   createdAt: IsoDateTime,
-  expiresAt: IsoDateTime,
-  /** Set once, when the guest redeems the link. */
+  /** Null for an open link, which lasts until the owner closes or replaces it. */
+  expiresAt: Schema.NullOr(IsoDateTime),
+  /** Set once, when the guest redeems a one-time link. Always null for an open link. */
   guestName: Schema.NullOr(TrimmedNonEmptyString),
   messages: Schema.Array(ThreadGuestMessage),
 });
@@ -55,7 +66,11 @@ export type ThreadGuestShare = typeof ThreadGuestShare.Type;
 export const pendingGuestMessageCount = (share: ThreadGuestShare | null | undefined): number =>
   share?.messages.filter((message) => message.status === "pending").length ?? 0;
 
-export const GuestShareCreateInput = Schema.Struct({ threadId: ThreadId });
+export const GuestShareCreateInput = Schema.Struct({
+  threadId: ThreadId,
+  /** An open link admits any number of guests and never expires. */
+  open: Schema.Boolean,
+});
 export type GuestShareCreateInput = typeof GuestShareCreateInput.Type;
 
 export const GuestShareCreateResult = Schema.Struct({
