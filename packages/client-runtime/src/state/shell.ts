@@ -35,7 +35,7 @@ import * as ConnectionWakeups from "../connection/wakeups.ts";
 import { safeErrorLogAttributes } from "../errors/safeLog.ts";
 import * as Persistence from "../platform/persistence.ts";
 import { runCachePersistence } from "./cachePersistence.ts";
-import { subscribeDynamicWithSession, subscriptionRetryDelay } from "../rpc/client.ts";
+import { subscribeDynamicWithInput, subscriptionRetryDelay } from "../rpc/client.ts";
 import type { RpcSession } from "../rpc/session.ts";
 import * as ShellSnapshotLoader from "./shellSnapshotHttp.ts";
 import type { DeferredShellSnapshot } from "./shellPullRequests.ts";
@@ -162,6 +162,8 @@ const pollOpeningVerification = (verification: Deferred.Deferred<OpeningVerifica
 
 interface ShellSubscription {
   readonly session: RpcSession;
+  /** The attempt's subscribe input, which tags its stream items; null while makeInput runs. */
+  readonly input: unknown;
   /** What a snapshot from this subscription descends from; null when the server did not say. */
   readonly identity: ShellOriginIdentity | null;
   /** Set on pipelined opening sessions until initialConfig validates environmentId and flags. */
@@ -596,28 +598,26 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
   });
 
   const applyItems = Effect.fn("EnvironmentShellState.applyItems")(function* (
-    entries: ReadonlyArray<readonly [RpcSession, OrchestrationV2ShellStreamItem]>,
+    entries: ReadonlyArray<readonly [input: unknown, item: OrchestrationV2ShellStreamItem]>,
   ) {
     // Buffer opening-session items until initialConfig validates environmentId and shell flags
     // so an unverified or wrong-environment socket cannot publish or cache rows under environmentId.
     const pending = yield* Ref.get(activeSubscription);
-    if (
-      pending?.verification !== undefined &&
-      entries.some(([session]) => session === pending.session)
-    ) {
+    if (pending?.verification !== undefined && entries.some(([input]) => input === pending.input)) {
       yield* Deferred.await(pending.verification);
     }
     yield* snapshotWriteLock.withPermit(
       Effect.gen(function* () {
-        // Read under the lock: items buffered across a session change must not land on the
-        // rows the next session loaded.
+        // Read under the lock: Stream.switchMap can still deliver a replaced attempt's buffered
+        // items, even on the same session, which must not land on the rows the next attempt
+        // loaded. Its cursor replays them.
         const subscription = yield* Ref.get(activeSubscription);
         if (subscription?.verification !== undefined) {
           const settled = yield* pollOpeningVerification(subscription.verification);
           if (Option.isNone(settled) || settled.value.kind !== "matched") return;
         }
-        const matchedItems = entries.flatMap(([session, item]) =>
-          session === subscription?.session ? [item] : [],
+        const matchedItems = entries.flatMap(([input, item]) =>
+          input === subscription?.input ? [item] : [],
         );
         yield* applyLocked(
           matchedItems,
@@ -859,7 +859,7 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
 
   yield* setSynchronizing;
   yield* Effect.forkScoped(
-    subscribeDynamicWithSession(
+    subscribeDynamicWithInput(
       ORCHESTRATION_V2_WS_METHODS.subscribeShell,
       Effect.fn("EnvironmentShellState.makeSubscribeInput")(function* (session) {
         const previousSubscription = yield* Ref.get(activeSubscription);
@@ -997,11 +997,14 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
               ? earlyExit.value
               : ({ kind: "failed" } satisfies HttpShellOutcome)
             : null;
-        yield* replaceActiveSubscription({
+        const subscription: ShellSubscription = {
           session,
+          input: null,
           identity,
           ...(verification === undefined ? {} : { verification }),
-        });
+        };
+        // Under the lock, so a batch lands wholly before or after the attempt starts.
+        yield* snapshotWriteLock.withPermit(replaceActiveSubscription(subscription));
         if (verification !== undefined) {
           const settled = yield* pollOpeningVerification(verification);
           if (Option.isSome(settled) && settled.value.kind === "mismatched") {
@@ -1044,21 +1047,27 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
           ...(omitIdleSubagents ? { omitIdleSubagents: true as const } : {}),
           ...(omitOlderSettled ? { omitOlderSettled: true as const } : {}),
         };
-        if (Option.isNone(current.snapshot) || !(resumingHeldRows || loaded?.kind === "snapshot")) {
-          return { ...omission, requestCompletionMarker: true as const };
-        }
-        return {
-          afterSequence: current.snapshot.value.snapshotSequence,
-          // Only rows the client already held may be refused; a cursor from the snapshot just
-          // loaded falls back to the socket snapshot, so a refusal cannot loop.
-          ...(resumingHeldRows ? { httpSnapshotFallback: true as const } : {}),
-          // No stream item has touched the snapshot just loaded, so its identities still hold.
-          ...(loaded?.kind === "snapshot" && loaded.projectIdentities !== undefined
-            ? { knownProjectIdentities: loaded.projectIdentities }
-            : {}),
-          ...omission,
-          requestCompletionMarker: true as const,
-        };
+        const input =
+          Option.isNone(current.snapshot) || !(resumingHeldRows || loaded?.kind === "snapshot")
+            ? { ...omission, requestCompletionMarker: true as const }
+            : {
+                afterSequence: current.snapshot.value.snapshotSequence,
+                // Only rows the client already held may be refused; a cursor from the snapshot
+                // just loaded falls back to the socket snapshot, so a refusal cannot loop.
+                ...(resumingHeldRows ? { httpSnapshotFallback: true as const } : {}),
+                // No stream item has touched the snapshot just loaded, so its identities still hold.
+                ...(loaded?.kind === "snapshot" && loaded.projectIdentities !== undefined
+                  ? { knownProjectIdentities: loaded.projectIdentities }
+                  : {}),
+                ...omission,
+                requestCompletionMarker: true as const,
+              };
+        yield* snapshotWriteLock.withPermit(
+          Ref.update(activeSubscription, (active) =>
+            active === subscription ? { ...subscription, input } : active,
+          ),
+        );
+        return input;
       }),
       {
         // A defect parks the stream, so resubscribe after a backoff rather than wait for a wakeup.
