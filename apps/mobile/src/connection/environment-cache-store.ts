@@ -181,7 +181,10 @@ export const make = Effect.fn("MobileEnvironmentCacheStore.make")(function* () {
           environmentId,
           snapshot,
           ...(origin === undefined ? {} : { origin }),
-        }).pipe(Effect.mapError((cause) => persistenceError("save-shell", cause)));
+        }).pipe(
+          Effect.mapError((cause) => persistenceError("save-shell", cause)),
+          Effect.withSpan("cache.encode"),
+        );
         yield* waitUntilScrollIdle;
         yield* database
           .saveCache(
@@ -217,7 +220,10 @@ export const make = Effect.fn("MobileEnvironmentCacheStore.make")(function* () {
         environmentId,
         threadId,
         snapshot,
-      }).pipe(Effect.mapError((cause) => persistenceError("save-thread", cause)));
+      }).pipe(
+        Effect.mapError((cause) => persistenceError("save-thread", cause)),
+        Effect.withSpan("cache.encode"),
+      );
       if (!isLatest()) return;
       yield* waitUntilScrollIdle;
       if (!isLatest()) return;
