@@ -2,8 +2,11 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   type MicrophoneEntry,
+  microphoneDevices,
+  microphoneEntryKey,
   microphoneOrder,
   preferredMicrophoneInput,
+  rememberMicrophones,
 } from "./microphonePriority";
 
 const iPhone = { uid: "Built-In Microphone", name: "iPhone Microphone", type: "MicrophoneBuiltIn" };
@@ -12,6 +15,27 @@ const bose = { uid: "bose", name: "Julius’s Bose QC", type: "BluetoothHFP" };
 const civic = { uid: "civic", name: "Honda Civic", type: "BluetoothHFP" };
 const carPlay = { uid: "carplay", name: "CarPlay", type: "CarAudio" };
 const usb = { uid: "usb", name: "Shure MV7", type: "USBAudio" };
+
+describe("rememberMicrophones", () => {
+  it("treats a Bluetooth device's speaker and microphone as one device", () => {
+    const civicSpeaker = { kind: "bluetooth" as const, uid: "AA:BB:CC:DD:EE:FF", name: "Civic" };
+    const order = rememberMicrophones(microphoneOrder(), [{ ...civicSpeaker, readAloud: true }]);
+    const civicMic = { uid: "AA:BB:CC:DD:EE:FF-tsco", name: "Civic", type: "BluetoothHFP" };
+    expect(rememberMicrophones(order, microphoneDevices([civicMic]))).toBe(order);
+    expect(preferredMicrophoneInput([civicMic], order)).toBe(civicMic);
+
+    const androidMic = { uid: "android:7:AA:BB:CC:DD:EE:FF", name: "Civic", type: "BluetoothSCO" };
+    const renamed = rememberMicrophones(
+      order,
+      microphoneDevices([{ ...androidMic, name: "Honda" }]),
+    );
+    expect(renamed.find((entry) => microphoneEntryKey(entry) === "AA:BB:CC:DD:EE:FF")).toEqual({
+      ...civicSpeaker,
+      name: "Honda",
+      readAloud: true,
+    });
+  });
+});
 
 describe("preferredMicrophoneInput", () => {
   const order: MicrophoneEntry[] = [
