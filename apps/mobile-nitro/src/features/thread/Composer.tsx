@@ -85,7 +85,7 @@ import {
   composerDraftContext,
   composerDraftMessageContext,
   freshSessionAtom,
-  markComposerDraftDictated,
+  setComposerDraftDictated,
   readComposerDraft,
   restoreComposerDraft,
   setComposerDraftText,
@@ -516,9 +516,12 @@ const citationInserters = new Map<string, (citation: AssistantCitation) => void>
 
 const draftKeyOf = (ref: ScopedThreadRef) => `${ref.environmentId}:${ref.threadId}`;
 
-/** Puts `text` in the thread's composer, if it is on screen. */
-export function loadComposerDraft(ref: ScopedThreadRef, text: string): void {
-  draftLoaders.get(draftKeyOf(ref))?.(text);
+/** Puts `text`, dictated or not, in the thread's composer, if it is on screen. */
+export function loadComposerDraft(ref: ScopedThreadRef, text: string, dictated: boolean): void {
+  const loader = draftLoaders.get(draftKeyOf(ref));
+  if (!loader) return;
+  loader(text);
+  setComposerDraftDictated(draftKeyOf(ref), dictated);
 }
 
 /** Puts `text` in the thread's composer now if it is on screen, else its saved draft. */
@@ -699,7 +702,7 @@ export function Composer(props: {
   const restoreDraft = (
     text: string,
     records: ReadonlyArray<ComposerContextRecord>,
-    dictated: true | undefined,
+    dictated: boolean | undefined,
   ) => {
     restoreComposerDraft(composerKey, text, records, dictated);
     replaceDraft(readComposerDraft(composerKey).text);
@@ -770,7 +773,7 @@ export function Composer(props: {
       } else {
         setComposerDraftText(composerKey, text);
       }
-      markComposerDraftDictated(composerKey);
+      setComposerDraftDictated(composerKey, true);
     },
   });
   const phase = dictation.state.phase;
@@ -941,7 +944,13 @@ export function Composer(props: {
       restoreDraftAttachments(composerKey, environmentId, sending);
     };
     if (queuedEdit !== null) {
-      const failure = await saveQueuedRunEdit(props.threadRef, text, references, records);
+      const failure = await saveQueuedRunEdit(
+        props.threadRef,
+        text,
+        dictated === true,
+        references,
+        records,
+      );
       if (failure === null) clearDraft();
       settle(failure, false);
       return;

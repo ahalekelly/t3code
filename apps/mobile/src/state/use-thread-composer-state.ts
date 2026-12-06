@@ -618,7 +618,7 @@ export function useThreadComposerState(input: {
     }
     const payload = resolveQueuedEditPayload({
       edit,
-      draftContext: withMessageDictation(draft.context, draft.dictated),
+      draftContext: withMessageDictation(draft.context, draft.dictated === true),
       draftAttachments: draft.attachments,
       uploaded: prepared.value.attachments,
     });
@@ -692,7 +692,7 @@ export function useThreadComposerState(input: {
     const threadKey = scopedThreadKey(selectedThreadShell.environmentId, selectedThreadShell.id);
     const draft = getComposerDraftSnapshot(threadKey);
     if (appAtomRegistry.get(composerContextImportsAtom)[threadKey]) return null;
-    const context = withMessageDictation(draft.context, draft.dictated);
+    const context = withMessageDictation(draft.context, draft.dictated === true);
     const thread = selectedThreadShell;
     const text = trimMessageText(draft.text);
     const attachments = draft.attachments;

@@ -1073,7 +1073,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           : null
       : null);
   const setComposerDraftPrompt = useComposerDraftStore((store) => store.setPrompt);
-  const setComposerDraftDictation = useComposerDraftStore((store) => store.setDictation);
+  const setComposerDraftDictated = useComposerDraftStore((store) => store.setDictated);
   const addComposerDraftImages = useComposerDraftStore((store) => store.addImages);
   const removeComposerDraftImage = useComposerDraftStore((store) => store.removeImage);
   const replaceComposerDraftImageFile = useComposerDraftStore((store) => store.replaceImageFile);
@@ -2262,7 +2262,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             const live = resolveLiveComposerDraftTarget(composerDraftTarget);
             if (live === null) return;
             setComposerDraftPrompt(live, text);
-            setComposerDraftDictation(live, true);
+            setComposerDraftDictated(live, true);
           },
           // The route, not the draft target: a queued-message edit has a draft id but no route.
           open: openDraftRoute,
@@ -2284,7 +2284,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         focusEditorAfterReplace: false,
       });
       if (!applied) return;
-      if (!questionAttachmentTarget) setComposerDraftDictation(composerDraftTarget, true);
+      if (!questionAttachmentTarget) setComposerDraftDictated(composerDraftTarget, true);
       const cursor = collapseExpandedComposerCursor(text, selection.start, isLiteralPendingAnswer);
       setComposerCursor(cursor);
       if (!hiddenThreadRef.current) {

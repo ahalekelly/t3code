@@ -646,7 +646,7 @@ export function buildMessageContext(input: {
   threadContexts?: ReadonlyArray<ThreadContextRecord>;
   environmentContexts?: ReadonlyArray<EnvironmentContextRecord>;
   replyTo?: ResponseContextRecord | null;
-  dictated?: true | null;
+  dictated?: boolean;
   attachments?: ReadonlyArray<BoundComposerAttachment>;
 }): OrchestrationMessageContext | undefined {
   const screenshotAttachmentIds = new Set(
@@ -669,7 +669,7 @@ export function buildMessageContext(input: {
   ];
   return withMessageDictation(
     records.length === 0 ? undefined : { version: 1, records },
-    input.dictated ?? undefined,
+    input.dictated === true,
   );
 }
 

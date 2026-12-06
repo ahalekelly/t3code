@@ -864,7 +864,7 @@ export function NewTaskFlowProvider(
       commandId: CommandId.make(metadata.commandId),
       text,
       attachments: draft.attachments,
-      context: withMessageDictation(draft.context, draft.dictated),
+      context: withMessageDictation(draft.context, draft.dictated === true),
       modelSelection: draftModelSelection,
       runtimeMode: resolveNewThreadRuntimeMode(
         draft.runtimeMode,
