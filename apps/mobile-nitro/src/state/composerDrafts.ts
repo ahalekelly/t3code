@@ -3,6 +3,7 @@ import {
   COMPOSER_CONTEXT_MAX_RECORDS,
   type ComposerContextRecord,
   OrchestrationMessageContext,
+  withMessageDictation,
 } from "@t3tools/contracts";
 import { formatComposerContextReference } from "@t3tools/shared/composerContextReferences";
 import { Atom } from "effect/reactivity";
@@ -22,9 +23,11 @@ const SAVE_DELAY_MS = 300;
 export interface ComposerDraft {
   readonly text: string;
   readonly records: ReadonlyArray<ComposerContextRecord>;
+  /** Dictation wrote into this draft, so its message tells the agent the text may hold errors. */
+  readonly dictated: boolean;
 }
 
-const EMPTY_DRAFT: ComposerDraft = { text: "", records: [] };
+const EMPTY_DRAFT: ComposerDraft = { text: "", records: [], dictated: false };
 
 const DraftsDocument = Schema.Struct({
   version: Schema.Literal(1),
@@ -54,7 +57,8 @@ function load() {
       const saved: Record<string, ComposerDraft> = {};
       if (document?._tag === "Some") {
         for (const [key, draft] of Object.entries(document.value.drafts)) {
-          saved[key] = { text: draft.text, records: draft.context?.records ?? [] };
+          const { records = [], dictation } = draft.context ?? {};
+          saved[key] = { text: draft.text, records, dictated: dictation !== undefined };
         }
       }
       // Edits made before the file was read win over what it holds.
@@ -75,17 +79,7 @@ function scheduleSave() {
           Object.entries(appAtomRegistry.get(state).drafts).flatMap(([key, draft]) =>
             draft.text.trim() === "" && draft.records.length === 0
               ? []
-              : [
-                  [
-                    key,
-                    {
-                      text: draft.text,
-                      ...(draft.records.length > 0
-                        ? { context: { version: 1 as const, records: draft.records } }
-                        : {}),
-                    },
-                  ] as const,
-                ],
+              : [[key, { text: draft.text, context: composerDraftMessageContext(draft) }] as const],
           ),
         );
         return t3Platform().writeCacheFile(DRAFTS_FILE, encodeDocument({ version: 1, drafts }));
@@ -122,7 +116,21 @@ export function useComposerDraftsReady(): boolean {
 
 export function setComposerDraftText(key: string, text: string): void {
   if (readComposerDraft(key).text === text) return;
-  update(key, (draft) => ({ ...draft, text }));
+  update(key, (draft) => ({ ...draft, text, dictated: text !== "" && draft.dictated }));
+}
+
+export function setComposerDraftDictated(key: string, dictated: boolean): void {
+  update(key, (draft) => ({ ...draft, dictated }));
+}
+
+/** The context a message sent from `draft` carries. */
+export function composerDraftMessageContext(
+  draft: Pick<ComposerDraft, "records" | "dictated">,
+): OrchestrationMessageContext | undefined {
+  return withMessageDictation(
+    draft.records.length > 0 ? { version: 1, records: draft.records } : undefined,
+    draft.dictated ? "plain" : undefined,
+  );
 }
 
 /**
@@ -153,14 +161,16 @@ export function clearComposerDraft(key: string): void {
   update(key, () => EMPTY_DRAFT);
 }
 
-/** Puts a failed send's text and records back, keeping records added since. */
+/** Puts a failed send's text, records and dictation back, keeping records added since. */
 export function restoreComposerDraft(
   key: string,
   text: string,
   records: ReadonlyArray<ComposerContextRecord>,
+  dictated: boolean,
 ): void {
   update(key, (draft) => ({
     text,
+    dictated,
     records: [
       ...records,
       ...draft.records.filter(

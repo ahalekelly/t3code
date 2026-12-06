@@ -46,6 +46,7 @@ import { armAgentAwarenessLiveActivityForLocalWork } from "../agent-awareness/re
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import {
   getComposerDraftSnapshot,
+  markComposerDraftDictated,
   setComposerDraftText,
   composerContextImportsAtom,
   countComposerDraftAttachmentsAfterSelection,
@@ -119,6 +120,7 @@ import {
   ComposerDictationDraftContent,
   ComposerDictationError,
   ComposerDictationPrimaryAction,
+  ComposerDictationSendAction,
   ComposerDictationStartAction,
   ComposerDictationStatus,
   ComposerDictationToolbar,
@@ -194,6 +196,8 @@ export interface ThreadComposerProps {
   readonly onSendMessage: (
     followUp?: ActiveTurnComposerAction,
     stillSendable?: () => boolean,
+    /** A voice send whose reply will be read aloud. */
+    readAloud?: boolean,
   ) => Promise<MessageId | null>;
   readonly onShowUsageLimits: (report: UsageLimitsReport | null) => void;
   readonly canSwitchProvider: boolean;
@@ -468,11 +472,17 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   const voiceInput = useVoiceInputController({
     ownerKey: composerDraftKey,
     label: props.selectedThread.title || gt`Untitled thread`,
+    project:
+      project && props.serverConfig ? { ...project, settings: props.serverConfig.settings } : null,
     readDraftMessage: () => getComposerDraftSnapshot(composerDraftKey).text,
     selection: composerMenu.selection,
     hidden: props.hidden,
-    onChangeDraftMessage: (text) => setComposerDraftText(composerDraftKey, text),
+    onChangeDraftMessage: (text) => {
+      setComposerDraftText(composerDraftKey, text);
+      markComposerDraftDictated(composerDraftKey);
+    },
     onChangeSelection: composerMenu.onSelectionChange,
+    onSubmit: (readAloud) => handleSend(undefined, readAloud),
   });
   const { isAvailable: canStartDictation, start: startDictation } = voiceInput;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- starts the microphone session a New Chat control link asked for, once per draft
@@ -578,7 +588,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     settingsSheetPresentation.onEditorFocusChange(false);
     onEditorFocusChange?.(false);
   };
-  const handleSend = async (followUp?: ActiveTurnComposerAction) => {
+  const handleSend = async (followUp?: ActiveTurnComposerAction, readAloud?: boolean) => {
     if (isSubmissionLocked || sendBlockedReason !== null) return;
     // Sending now would leave a still-converting pasted image out of the turn, so wait for it.
     if (nativeImageSubmit.deferSend(followUp)) return;
@@ -604,7 +614,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         )
       );
     };
-    const sent = await settlePromise(() => onSendMessage(followUp, stillSendable));
+    const sent = await settlePromise(() => onSendMessage(followUp, stillSendable, readAloud));
     inFlightThreadIdsRef.current.delete(threadKey);
     if (AsyncResult.isFailure(sent)) {
       console.error("[composer] send failed", squashAtomCommandFailure(sent));
@@ -627,6 +637,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       threadTitle: props.selectedThread.title,
       projectTitle: props.environmentLabel ?? "T3 Code",
     });
+    return { scope: threadKey, messageId: sent.value };
   };
 
   const nativeImageSubmit = useSubmitAfterNativeImages({
@@ -846,6 +857,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
           <ComposerDictationError
             error={voiceInput.state.phase === "error" ? voiceInput.state.error : null}
             onDismiss={voiceInput.cancel}
+            onTranscribeAgain={voiceInput.canTranscribeAgain ? voiceInput.transcribeAgain : null}
           />
           {isExpanded ? editingAttachments : null}
           {attachmentBlockReason !== null ? (
@@ -1162,7 +1174,12 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                     onConfirm={voiceInput.stop}
                     onCancel={voiceInput.cancel}
                   />
-                  {showStopAction ? (
+                  {voicePresentation.trailingAction === "confirm" ? (
+                    <ComposerDictationSendAction
+                      presentation={voicePresentation}
+                      onSend={voiceInput.stopAndSend}
+                    />
+                  ) : showStopAction ? (
                     <ComposerActionButton
                       size={usesLargeControls ? "large" : "regular"}
                       accessibilityLabel={gt`Stop agent`}

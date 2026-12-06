@@ -163,6 +163,7 @@ export function useComposerStash(input: {
   const getComposerDraft = useComposerDraftStore((store) => store.getComposerDraft);
   const setComposerDraftPrompt = useComposerDraftStore((store) => store.setPrompt);
   const setComposerDraftReplyTo = useComposerDraftStore((store) => store.setReplyTo);
+  const setComposerDraftDictated = useComposerDraftStore((store) => store.setDictated);
   const addComposerDraftImages = useComposerDraftStore((store) => store.addImages);
   const addComposerDraftFiles = useComposerDraftStore((store) => store.addFiles);
   const removeComposerDraftPreviewAnnotation = useComposerDraftStore(
@@ -316,6 +317,7 @@ export function useComposerStash(input: {
     if (promptChanged) {
       promptRef.current = nextPrompt;
       setComposerDraftPrompt(composerDraftTarget, nextPrompt);
+      if (entry.dictated) setComposerDraftDictated(composerDraftTarget, true);
       setComposerCursor(collapseExpandedComposerCursor(nextPrompt, nextPrompt.length));
       setComposerTrigger(null);
     }
@@ -595,6 +597,7 @@ export function useComposerStash(input: {
       return;
     }
     const replyTo = getComposerDraft(composerDraftTarget)?.replyTo;
+    const dictated = getComposerDraft(composerDraftTarget)?.dictated === true;
     // Leading whitespace can be code indentation, so only trailing whitespace is dropped.
     const trimmedPrompt = promptRef.current.trimEnd();
     // A trailing chip only parses with whitespace after it, so keep one space to restore it.
@@ -706,6 +709,7 @@ export function useComposerStash(input: {
         unreadableImageNames: [],
         pendingImageCount: images.length,
         ...(stashedRecords.length > 0 ? { records: stashedRecords } : {}),
+        ...(dictated ? { dictated: true } : {}),
       });
 
       // A full or rejected write kept nothing, so leave the composer untouched.
