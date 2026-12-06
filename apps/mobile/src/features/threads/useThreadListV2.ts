@@ -7,6 +7,7 @@ import { useMemo, useSyncExternalStore } from "react";
 import { scopedProjectKey } from "../../lib/scopedEntities";
 import { useOlderSettledShelf, useOlderSettledShelfGrowth } from "../../state/olderSettledShelf";
 import type { PendingNewTask } from "../../state/use-pending-new-tasks";
+import type { HomeProjectScope } from "../home/homeThreadList";
 import {
   buildThreadListV2Items,
   buildThreadListV2ListItems,
@@ -88,6 +89,9 @@ export function useThreadListV2(input: {
   readonly snoozedShelfExpanded: boolean;
   readonly settledShelfExpanded: boolean;
   readonly selectedThreadKey: string | null;
+  /** Project scopes to group active threads into, or null for one list. */
+  readonly projectFolderScopes: ReadonlyArray<HomeProjectScope> | null;
+  readonly collapsedProjectFolders: ReadonlySet<string>;
 }) {
   // Rows hold resolved text, so two builds of an unchanged row compare equal; a language switch rebuilds them.
   const messages = useMessages();
@@ -126,7 +130,9 @@ export function useThreadListV2(input: {
       });
     return new Map([
       ...sectionAvailability("pinned"),
-      ...(workingShelfEnabled ? [] : sectionAvailability("active")),
+      ...(workingShelfEnabled || input.projectFolderScopes !== null
+        ? []
+        : sectionAvailability("active")),
     ]);
   }, [
     threads,
@@ -138,6 +144,7 @@ export function useThreadListV2(input: {
     input.snoozeEnvironmentIds,
     input.queuedThreadKeys,
     workingShelfEnabled,
+    input.projectFolderScopes,
   ]);
   // Older settled threads load in pages; the shelf lists them only as far as they are loaded.
   const scopes = useMemo(
@@ -186,6 +193,16 @@ export function useThreadListV2(input: {
         settledShelfExpanded: input.settledShelfExpanded,
         selectedThreadKey: input.selectedThreadKey,
         isListedSettled: isListed,
+        projectFolders:
+          input.projectFolderScopes?.map((scope) => ({
+            key: scope.key,
+            title: scope.title,
+            project: scope.representative,
+            memberProjectRefs: scope.projectRefs,
+            pinned: scope.pinned,
+            archived: scope.archived,
+            collapsed: input.collapsedProjectFolders.has(scope.key),
+          })) ?? null,
         unloadedSettledCount: unloadedCount(
           threads.filter(
             (thread) =>
@@ -220,6 +237,8 @@ export function useThreadListV2(input: {
       input.settledShelfExpanded,
       input.selectedThreadKey,
       isListed,
+      input.projectFolderScopes,
+      input.collapsedProjectFolders,
       unloadedCount,
       scopes,
     ],
@@ -258,6 +277,7 @@ export function useThreadListV2(input: {
         settledCount: layout.settledCount,
         settledShelfExpanded: input.settledShelfExpanded,
         settledShelfHeaderIndex: layout.settledShelfHeaderIndex,
+        folderHeaders: layout.folderHeaders,
         snoozeLabelNow: threadListMinute(input.now),
         snoozeEnvironmentIds: input.snoozeEnvironmentIds,
         queuedThreadKeys: input.queuedThreadKeys,
