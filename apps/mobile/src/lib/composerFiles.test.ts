@@ -9,6 +9,8 @@ const mocks = vi.hoisted(() => ({
   documentUri: "file:///documents",
   pickFile: vi.fn(),
   pickMedia: vi.fn(),
+  takePhoto: vi.fn(),
+  requestCamera: vi.fn(),
   copy: vi.fn(),
   delete: vi.fn(),
   open: vi.fn(),
@@ -85,7 +87,11 @@ vi.mock("expo-file-system", () => {
   };
 });
 
-vi.mock("expo-image-picker", () => ({ launchImageLibraryAsync: mocks.pickMedia }));
+vi.mock("expo-image-picker", () => ({
+  launchImageLibraryAsync: mocks.pickMedia,
+  launchCameraAsync: mocks.takePhoto,
+  requestCameraPermissionsAsync: mocks.requestCamera,
+}));
 vi.mock("expo-document-picker", () => ({ getDocumentAsync: mocks.pickFile }));
 vi.mock("expo-image-manipulator", () => ({
   SaveFormat: { JPEG: "jpeg", PNG: "png", WEBP: "webp" },
@@ -269,6 +275,7 @@ describe("composer file attachments", () => {
 
       const onPicked = vi.fn();
       const result = await pickComposerMedia({
+        source: "library",
         existingCount: 0,
         maxVideoBytes: 50 * 1024 * 1024,
         onPicked,
@@ -305,6 +312,18 @@ describe("composer file attachments", () => {
       expect(mocks.delete).not.toHaveBeenCalled();
     });
 
+    it("does not open the camera without camera permission", async () => {
+      mocks.requestCamera.mockResolvedValue({ granted: false });
+
+      const result = await pickComposerMedia({ source: "camera", existingCount: 0 });
+
+      expect(result).toEqual({
+        attachments: [],
+        error: "Allow camera access in Settings to take photos.",
+      });
+      expect(mocks.takePhoto).not.toHaveBeenCalled();
+    });
+
     it.each([
       {
         reason: "actual size exceeds the server limit",
@@ -322,7 +341,11 @@ describe("composer file attachments", () => {
         });
         mocks.size.mockImplementation((uri: string) => (uri.endsWith("clip.mov") ? stored : 3));
 
-        const result = await pickComposerMedia({ existingCount: 0, maxVideoBytes: limit });
+        const result = await pickComposerMedia({
+          source: "library",
+          existingCount: 0,
+          maxVideoBytes: limit,
+        });
 
         expect(result).toEqual({
           attachments: [expect.objectContaining({ type: "image" })],
