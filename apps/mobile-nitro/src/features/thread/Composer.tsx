@@ -128,7 +128,7 @@ import {
   flushComposerDrafts,
   freshSessionAtom,
   keepUnsentMessage,
-  markComposerDraftDictated,
+  setComposerDraftDictated,
   queuedEditDraftKey,
   readComposerDraft,
   restoreComposerDraft,
@@ -812,7 +812,7 @@ export const Composer = memo(function Composer(props: {
   const restoreDraft = (
     text: string,
     records: ReadonlyArray<ComposerContextRecord>,
-    dictated: true | undefined,
+    dictated: boolean | undefined,
     attachmentsToRestore: ReadonlyArray<DraftAttachment> = [],
     restoreReviewComments?: () => void,
   ) => {
@@ -1057,7 +1057,7 @@ export const Composer = memo(function Composer(props: {
       } else {
         setComposerDraftText(composerDraftKey(props.threadRef), text);
       }
-      markComposerDraftDictated(composerDraftKey(props.threadRef));
+      setComposerDraftDictated(composerDraftKey(props.threadRef), true);
     },
   });
   const editable = canEdit && !dictation.sendQueued && !savingPaste;
@@ -1333,7 +1333,13 @@ export const Composer = memo(function Composer(props: {
     }
     if (queuedEdit !== null) {
       if (!isCurrentQueuedRunEdit(props.threadRef, queuedEdit)) return;
-      const failure = await saveQueuedRunEdit(props.threadRef, text, sending, records);
+      const failure = await saveQueuedRunEdit(
+        props.threadRef,
+        text,
+        dictated === true,
+        sending,
+        records,
+      );
       if (failure !== null) setError(failure);
       return;
     }

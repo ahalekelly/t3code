@@ -353,10 +353,12 @@ export const OrchestrationMessageContext = Schema.Struct({
 });
 export type OrchestrationMessageContext = typeof OrchestrationMessageContext.Type;
 
-/** The context a draft's message carries once dictation wrote into the draft. */
+/** `context` marked dictated or not by the draft alone, whatever mark it carried before. */
 export function withMessageDictation(
   context: OrchestrationMessageContext | undefined,
-  dictated: true | undefined,
+  dictated: boolean,
 ): OrchestrationMessageContext | undefined {
-  return dictated ? { version: 1, records: [], ...context, dictated } : context;
+  if (context === undefined) return dictated ? { version: 1, records: [], dictated } : undefined;
+  const { dictated: _previous, ...rest } = context;
+  return dictated ? { ...rest, dictated } : rest;
 }

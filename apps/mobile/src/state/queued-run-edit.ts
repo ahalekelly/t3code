@@ -1,7 +1,10 @@
 import { withoutVoiceReferences } from "@t3tools/client-runtime/user-message";
 import type { MessageId, RunId } from "@t3tools/contracts/baseSchemas";
 import type { ChatAttachment, UploadChatAttachment } from "@t3tools/contracts/chatAttachment";
-import type { OrchestrationMessageContext } from "@t3tools/contracts/composerContext";
+import {
+  type OrchestrationMessageContext,
+  withMessageDictation,
+} from "@t3tools/contracts/composerContext";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import * as Equal from "effect/Equal";
 import { useAtomValue } from "@effect/atom-react";
@@ -37,7 +40,7 @@ import {
   mergeComposerDraftContent,
   removeComposerDraftAttachment,
   setComposerDraftContext,
-  setComposerDraftDictation,
+  markComposerDraftDictated,
   setComposerDraftText,
   updateComposerDraftSettings,
 } from "./use-composer-drafts";
@@ -141,10 +144,11 @@ function exitQueuedRunEdit(threadKey: string, edit: QueuedRunEdit): void {
     if (modelChanged)
       updateComposerDraftSettings(threadKey, { modelSelection: editDraft.modelSelection });
     // The merge publishes the draft before writing it, so a failed write only delays persistence to the next one.
+    const context = withMessageDictation(editDraft.context, editDraft.dictated === true);
     mergeComposerDraftContent(threadKey, {
       text: recoveredText,
       attachments: editDraft.attachments,
-      ...(editDraft.context ? { context: editDraft.context } : {}),
+      ...(context ? { context } : {}),
     }).catch((error: unknown) => {
       console.warn("[queued-run-edit] could not persist the recovered edit", error);
     });
@@ -190,7 +194,7 @@ export function beginQueuedRunEdit(
       ? edit.context
       : referencedComposerContext(originalText, edit.context),
   );
-  setComposerDraftDictation(draftKey, edit.context?.dictated);
+  if (edit.context?.dictated) markComposerDraftDictated(draftKey);
   queuedRunEdits.begin(
     threadKey,
     { ...edit, originalText },
