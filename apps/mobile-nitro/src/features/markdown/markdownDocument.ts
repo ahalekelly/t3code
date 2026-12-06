@@ -1,4 +1,5 @@
 import { fileLinkLabel } from "@t3tools/shared/fileLinks";
+import { fileBasename } from "@t3tools/shared/path";
 import { resolveMarkdownFileIcon } from "@t3tools/shared/markdownFileIcon";
 import {
   extractInlineCodeSpans,
@@ -163,7 +164,7 @@ export function markdownLinksJson(markdown: string, fileColor: string): string {
           url,
           color: fileColor,
           icon: `file-icons/pierre_${resolveMarkdownFileIcon(target.path)}.png`,
-          pill: { label: fileLinkLabel(target, new Map()), ...PILL },
+          pill: { label: fileLinkLabel({ ...target, path: fileBasename(target.path) }), ...PILL },
         });
       }
       return entries.length === 0 ? "" : JSON.stringify(entries);
