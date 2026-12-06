@@ -112,7 +112,7 @@ it("keeps the follow-up typed while a failed send was pending", () => {
   clearComposerDraft("pending");
   setComposerDraftText("pending", "Also check the logs");
 
-  restoreComposerDraft("pending", "Check the build", [], undefined);
+  restoreComposerDraft("pending", "Check the build", [], false);
 
   expect(readComposerDraft("pending").text).toBe("Check the build\n\nAlso check the logs");
 });
@@ -166,11 +166,11 @@ it("keeps sent messages in the file, ahead of the next text, until they have lef
     return JSON.parse(writeCacheFile.mock.lastCall![1]).drafts["env:sending"].text;
   };
   setComposerDraftText("env:sending", "Fix the login");
-  const firstSent = keepUnsentMessage("env:sending", "Fix the login", []);
+  const firstSent = keepUnsentMessage("env:sending", "Fix the login", [], false);
   clearComposerDraft("env:sending");
   expect(await savedText()).toBe("Fix the login");
 
-  const secondSent = keepUnsentMessage("env:sending", "Fix the logout", []);
+  const secondSent = keepUnsentMessage("env:sending", "Fix the logout", [], false);
   setComposerDraftText("env:sending", "Update the docs");
   expect(await savedText()).toBe("Fix the login\n\nFix the logout\n\nUpdate the docs");
 
@@ -201,7 +201,7 @@ it("drops a removed environment's unsent new chat, picks and files included", as
     thumbnailPath: "composer-attachments/thumbnail.png",
   };
   setNewChatTarget(target, { attachments: [photo] });
-  keepUnsentMessage("removed:waiting", "Fix the login", []);
+  keepUnsentMessage("removed:waiting", "Fix the login", [], false);
   await flushComposerDrafts();
   expect(writeCacheFile.mock.lastCall?.[1]).toContain("removed:unsent");
   expect(writeCacheFile.mock.lastCall?.[1]).toContain("removed:waiting");
@@ -210,7 +210,7 @@ it("drops a removed environment's unsent new chat, picks and files included", as
   await flushComposerDrafts();
   expect(removeCacheFiles).toHaveBeenCalledWith(photo.path);
   expect(removeCacheFiles).toHaveBeenCalledWith(photo.thumbnailPath);
-  expect(readComposerDraft("removed:unsent")).toEqual({ text: "", records: [] });
+  expect(readComposerDraft("removed:unsent")).toEqual({ text: "", records: [], dictated: false });
   expect(writeCacheFile.mock.lastCall?.[1]).not.toContain("removed:");
 });
 

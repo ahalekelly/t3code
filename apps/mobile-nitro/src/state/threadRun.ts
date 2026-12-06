@@ -462,7 +462,7 @@ export function beginQueuedRunEdit(ref: ThreadRef, edit: QueuedRunEdit) {
     (edit.context?.records ?? []).filter(
       (record) => !("attachmentId" in record) && referenced.has(record.contextId),
     ),
-    edit.context?.dictated,
+    edit.context?.dictated === true,
   );
   queuedRunEdits.begin(key, edit, {
     runs: makeQueuedRunsAtom({

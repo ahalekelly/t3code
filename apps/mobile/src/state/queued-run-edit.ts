@@ -291,13 +291,9 @@ export function resolveQueuedEditPayload(input: {
   const records = (rebound?.records ?? []).filter(
     (record) => !("attachmentId" in record) || liveIds.has(record.attachmentId),
   );
-  // An omitted context keeps the message's old records, so clearing the last one is sent explicitly.
-  const clearsRecords = records.length === 0 && (input.edit.context?.records.length ?? 0) > 0;
   return {
     attachments,
-    context:
-      records.length > 0 || clearsRecords || rebound?.dictated
-        ? { version: 1, ...rebound, records }
-        : undefined,
+    // Sent even when empty: an edit without a context keeps the message's old one.
+    context: { version: 1, ...rebound, records },
   };
 }

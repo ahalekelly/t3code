@@ -571,7 +571,10 @@ export function useComposerQuoteLocked(ref: ScopedThreadRef) {
   return useSyncExternalStore(globalVoiceSession.subscribe, () => hasQueuedDictationSend(key));
 }
 
-/** Puts `text` in the thread's composer now if it is on screen, else its saved draft. */
+/**
+ * Puts `text` in the thread's composer now if it is on screen, else its saved draft. Replacing the
+ * draft drops its dictated mark; appending keeps it.
+ */
 export function queueComposerDraft(
   ref: ScopedThreadRef,
   text: string,
@@ -581,9 +584,16 @@ export function queueComposerDraft(
   // Callers build `text` from the thread's draft, which a composer editing a queued message is not showing.
   if (composerDraftKey(ref) !== key) {
     setComposerDraftText(key, text);
-    return;
+  } else {
+    if (mode === "replace") globalVoiceSession.cancel(key);
+    const loader = draftLoaders.get(key);
+    if (loader) loader.replace(text);
+    else setComposerDraftText(key, text);
   }
-  if (mode === "replace") globalVoiceSession.cancel(key);
+  if (mode === "replace") {
+    globalVoiceSession.cancel(key);
+    setComposerDraftDictated(key, false);
+  }
   writeDraft(key, key, text);
 }
 
@@ -812,7 +822,7 @@ export const Composer = memo(function Composer(props: {
   const restoreDraft = (
     text: string,
     records: ReadonlyArray<ComposerContextRecord>,
-    dictated: boolean | undefined,
+    dictated: boolean,
     attachmentsToRestore: ReadonlyArray<DraftAttachment> = [],
     restoreReviewComments?: () => void,
   ) => {
@@ -1336,7 +1346,7 @@ export const Composer = memo(function Composer(props: {
       const failure = await saveQueuedRunEdit(
         props.threadRef,
         text,
-        dictated === true,
+        dictated,
         sending,
         records,
       );

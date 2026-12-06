@@ -69,10 +69,10 @@ export interface ComposerDraft {
   readonly text: string;
   readonly records: ReadonlyArray<ComposerContextRecord>;
   /** Dictation wrote into this draft, so its message tells the agent the text may hold errors. */
-  readonly dictated?: boolean;
+  readonly dictated: boolean;
 }
 
-const EMPTY_DRAFT: ComposerDraft = { text: "", records: [] };
+const EMPTY_DRAFT: ComposerDraft = { text: "", records: [], dictated: false };
 
 const QUEUED_EDIT_MARKER = "~queued-edit~";
 
@@ -122,7 +122,7 @@ const unsentMessages = new Set<{
   readonly key: string;
   readonly text: string;
   readonly records: ReadonlyArray<ComposerContextRecord>;
-  readonly dictated: boolean | undefined;
+  readonly dictated: boolean;
 }>();
 
 // Drafts no composer can show. They are written back as they were read.
@@ -160,7 +160,7 @@ function load() {
           const newChatPicks = mergeNewChatPicks(existing?.newChatPicks, draft.newChatPicks);
           saved[key] = {
             ...(existing
-              ? putAhead(existing, draft.text, records, dictated)
+              ? putAhead(existing, draft.text, records, dictated === true)
               : { text: draft.text, records, dictated: dictated === true }),
             ...(newChat ? { newChat, newChatFromCache: true } : {}),
             ...(newChatPicks ? { newChatPicks } : {}),
@@ -298,11 +298,7 @@ export function forgetNewChatTarget(key: string): void {
 
 export function setComposerDraftText(key: string, text: string): void {
   if (readComposerDraft(key).text === text) return;
-  update(key, ({ dictated, ...draft }) => ({
-    ...draft,
-    text,
-    ...(dictated && text !== "" ? { dictated } : {}),
-  }));
+  update(key, (draft) => ({ ...draft, text, dictated: text !== "" && draft.dictated }));
 }
 
 export function setComposerDraftDictated(key: string, dictated: boolean): void {
@@ -315,7 +311,7 @@ export function composerDraftMessageContext(
 ): OrchestrationMessageContext | undefined {
   return withMessageDictation(
     draft.records.length > 0 ? { version: 1, records: draft.records } : undefined,
-    draft.dictated === true,
+    draft.dictated,
   );
 }
 
@@ -361,7 +357,7 @@ export function keepUnsentMessage(
   key: string,
   text: string,
   records: ReadonlyArray<ComposerContextRecord>,
-  dictated?: boolean,
+  dictated: boolean,
 ): () => void {
   const message = { key, text, records, dictated };
   unsentMessages.add(message);
@@ -406,7 +402,7 @@ function putAhead(
   draft: ComposerDraft,
   text: string,
   records: ReadonlyArray<ComposerContextRecord>,
-  dictated: boolean | undefined,
+  dictated: boolean,
 ): ComposerDraft {
   return {
     ...draft,
@@ -416,7 +412,7 @@ function putAhead(
         : draft.text === ""
           ? text
           : `${text}\n\n${draft.text}`,
-    dictated: dictated || draft.dictated === true,
+    dictated: dictated || draft.dictated,
     records: [
       ...records,
       ...draft.records.filter(
@@ -431,7 +427,7 @@ export function restoreComposerDraft(
   key: string,
   text: string,
   records: ReadonlyArray<ComposerContextRecord>,
-  dictated: boolean | undefined,
+  dictated: boolean,
 ): void {
   update(key, (draft) => putAhead(draft, text, records, dictated));
 }
