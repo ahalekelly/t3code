@@ -46,6 +46,7 @@ import {
   EyeIcon,
   type LucideIcon,
   MessagesSquareIcon,
+  MicIcon,
   MonitorUpIcon,
   Redo2Icon,
   PencilIcon,
@@ -1079,6 +1080,9 @@ function UserTimelineRow({
         >
           <T>Open thread</T>
         </InlineButton>
+      ) : null}
+      {row.message.context?.dictated ? (
+        <MicIcon role="img" aria-label={gt`Dictated`} className="size-3 text-muted-foreground" />
       ) : null}
       <SharedTooltipTrigger
         render={<p className="text-muted-foreground text-xs tabular-nums" />}

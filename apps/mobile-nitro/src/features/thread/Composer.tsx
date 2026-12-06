@@ -115,7 +115,9 @@ import { discardAttachmentFiles } from "../../state/attachmentCache.ts";
 import {
   clearComposerDraft,
   composerDraftContext,
+  composerDraftMessageContext,
   freshSessionAtom,
+  markComposerDraftDictated,
   queuedEditDraftKey,
   readComposerDraft,
   restoreComposerDraft,
@@ -747,8 +749,12 @@ export const Composer = memo(function Composer(props: {
     clearComposerDraft(draftKey);
   };
   // Restore records before replacing the draft so chip sync resolves them instead of marking them unavailable.
-  const restoreDraft = (text: string, records: ReadonlyArray<ComposerContextRecord>) => {
-    restoreComposerDraft(draftKey, text, records);
+  const restoreDraft = (
+    text: string,
+    records: ReadonlyArray<ComposerContextRecord>,
+    dictated: true | undefined,
+  ) => {
+    restoreComposerDraft(draftKey, text, records, dictated);
     replaceDraft(readComposerDraft(draftKey).text);
   };
 
@@ -874,6 +880,7 @@ export const Composer = memo(function Composer(props: {
       } else {
         setComposerDraftText(composerDraftKey(props.threadRef), text);
       }
+      markComposerDraftDictated(composerDraftKey(props.threadRef));
     },
   });
   const editable = canEdit && !dictation.sendQueued;
@@ -1063,6 +1070,8 @@ export const Composer = memo(function Composer(props: {
     const typed = draftRef.current;
     const text = trimMessageText(typed);
     const records = composerDraftContext(draftKey, text);
+    const { dictated } = readComposerDraft(draftKey);
+    const context = composerDraftMessageContext({ records, dictated });
     const sendingReviewCommentIds = new Set(
       appAtomRegistry
         .get(pendingReviewCommentsAtom(props.threadRef))
@@ -1183,11 +1192,9 @@ export const Composer = memo(function Composer(props: {
         return;
       }
       setError(failure);
-      restoreDraft(text, records);
+      restoreDraft(text, records, dictated);
       restoreDraftAttachments(draftKey, environmentId, sending);
     };
-    const context: OrchestrationMessageContext | undefined =
-      records.length > 0 ? { version: 1, records } : undefined;
     if (props.onSend) {
       // The text stays until the receiver leaves this screen; the thread's composer reads the
       // stored draft, so only that clears. Held until it answers, so a running upload finishes.
@@ -1223,7 +1230,7 @@ export const Composer = memo(function Composer(props: {
         source: props.threadRef,
         prompt: restoreAttachmentOnlyBootstrapPrompt(reviewComments.text, references.length > 0),
         attachments: references,
-        context: sideRecords.length > 0 ? { version: 1, records: sideRecords } : undefined,
+        context: composerDraftMessageContext({ records: sideRecords, dictated }),
         modelSelection: picks.selection,
         runtimeMode: picks.runtimeMode,
       });
@@ -1251,7 +1258,7 @@ export const Composer = memo(function Composer(props: {
       }
       if (!declined) {
         release();
-        restoreDraft(text, records);
+        restoreDraft(text, records, dictated);
         restoreDraftAttachments(draftKey, environmentId, sending);
         return;
       }
@@ -1272,7 +1279,7 @@ export const Composer = memo(function Composer(props: {
       ...props.threadRef,
       text: reviewComments.text,
       attachments: references,
-      ...(mergedRecords.length > 0 ? { context: { version: 1, records: mergedRecords } } : {}),
+      context: composerDraftMessageContext({ records: mergedRecords, dictated }),
       ...(approvals.length > 0 ? { followUp: "steer" as const } : followUp ? { followUp } : {}),
       ...(controls ? { canSteer: controls.canSteer } : {}),
       ...(freshContext ? { freshContext: true } : {}),
