@@ -115,6 +115,7 @@ interface QueuedRunEditContent {
   readonly threadContexts: ReadonlyArray<ThreadContextRecord>;
   readonly environmentContexts: ReadonlyArray<EnvironmentContextRecord>;
   readonly replyTo?: ResponseContextRecord | null;
+  readonly dictated?: true | null;
 }
 
 const isDraftOwnedRecord = (record: ComposerContextRecord) =>
@@ -200,6 +201,7 @@ async function submitQueuedRunEdit(input: {
           attachments: uploads,
           context: {
             version: 1,
+            dictated: content.dictated ?? editing.context?.dictated,
             records: [
               ...new Map(
                 [...keptRecords, ...newRecords].map(

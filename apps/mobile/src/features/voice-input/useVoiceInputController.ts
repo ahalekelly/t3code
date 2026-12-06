@@ -10,7 +10,6 @@ import type { ComposerEditorSelection } from "../../components/ComposerEditor";
 import { rootNavigationRef } from "../../lib/rootNavigation";
 import { isNewTaskDraftKey } from "../../state/new-task-draft-key";
 import { selectedIssueKeyOf } from "../issues/issueParams";
-import { withDictationDisclaimer } from "./dictationDisclaimer";
 import { useGlobalVoiceInput } from "./VoiceInputProvider";
 import { prewarmVoiceDestination, voicePrewarmConnectionAtom } from "./voiceDestination";
 import { createVoiceInputTarget } from "./voiceInputSession";
@@ -61,7 +60,7 @@ export function useVoiceInputController(input: {
         ownerKey,
         captured.readDraftMessage,
         (text, selection) => {
-          captured.onChangeDraftMessage(withDictationDisclaimer(text));
+          captured.onChangeDraftMessage(text);
           if (ownsDraft()) {
             latestInput.current.onChangeSelection(selection);
           }

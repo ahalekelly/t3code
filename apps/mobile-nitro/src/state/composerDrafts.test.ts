@@ -46,7 +46,7 @@ it("keeps the follow-up typed while a failed send was pending", () => {
   clearComposerDraft("pending");
   setComposerDraftText("pending", "Also check the logs");
 
-  restoreComposerDraft("pending", "Check the build", []);
+  restoreComposerDraft("pending", "Check the build", [], undefined);
 
   expect(readComposerDraft("pending").text).toBe("Check the build\n\nAlso check the logs");
 });
