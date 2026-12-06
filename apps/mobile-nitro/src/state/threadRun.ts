@@ -65,7 +65,6 @@ import {
   composerDraftsReadyAtom,
   isEmptyComposerDraft,
   moveComposerDraft,
-  setComposerDraftDictated,
   queuedEditDraftKey,
   readComposerDraft,
   restoreComposerDraft,
@@ -574,7 +573,7 @@ export async function saveQueuedRunEdit(
                     ),
                   ).values(),
                 ],
-              },
+              }
             : edit.context,
           dictated,
         ),

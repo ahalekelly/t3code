@@ -1092,9 +1092,6 @@ function UserTimelineRow({
         floatActions ? "flex-wrap" : "shrink-0",
       )}
     >
-      {row.message.context?.dictated ? (
-        <MicIcon role="img" aria-label={gt`Dictated`} className="size-3 text-muted-foreground" />
-      ) : null}
       <SharedTooltipTrigger
         render={<p className="text-muted-foreground text-xs tabular-nums" />}
         label={formatChatTimestampTooltip(row.message.createdAt, ctx.timestampFormat, m)}
@@ -1135,12 +1132,20 @@ function UserTimelineRow({
       </div>
     </div>
   );
+  const dictatedIcon =
+    row.message.context?.dictated && (!folded || expanded) ? (
+      <MicIcon
+        role="img"
+        aria-label={gt`Dictated`}
+        className="size-3 shrink-0 text-muted-foreground"
+      />
+    ) : null;
   const footerActions =
     !folded || expanded ? (
       <div
         className={cn(
           "flex justify-end",
-          note ? "max-w-full shrink-0" : "w-full max-w-[80%] pe-1",
+          note || dictatedIcon ? "max-w-full shrink-0" : "w-full max-w-[80%] pe-1",
           floatActions && "@min-[37rem]:hidden",
           ACTIONS_REVEAL_CLASS_NAME,
         )}
@@ -1386,9 +1391,10 @@ function UserTimelineRow({
           </div>
         ) : null}
       </div>
-      {note ? (
+      {note || dictatedIcon ? (
         <div className="flex w-full max-w-[80%] min-w-0 flex-wrap-reverse items-center justify-end gap-x-2 pe-1">
           {footerActions}
+          {dictatedIcon}
           {note}
         </div>
       ) : (
