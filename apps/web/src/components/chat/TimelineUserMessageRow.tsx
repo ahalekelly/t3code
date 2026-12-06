@@ -919,9 +919,6 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
           <T>Open thread</T>
         </InlineButton>
       ) : null}
-      {row.message.context?.dictated ? (
-        <MicIcon role="img" aria-label={gt`Dictated`} className="size-3 text-muted-foreground" />
-      ) : null}
       <SharedTooltipTrigger
         render={<p className="text-muted-foreground text-xs tabular-nums" />}
         label={formatChatTimestampTooltip(row.message.createdAt, ctx.timestampFormat, m)}
@@ -1183,14 +1180,23 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
       </div>
       <UserMessageProjectedStatus row={row} />
       {!folded || expanded ? (
-        <div
-          className={cn(
-            "flex w-full max-w-[80%] justify-end pe-1",
-            floatActions && "@min-[37rem]:hidden",
-            ACTIONS_REVEAL_CLASS_NAME,
-          )}
-        >
-          {messageActions}
+        <div className="flex w-full max-w-[80%] items-center justify-end gap-2 pe-1">
+          <div
+            className={cn(
+              "flex justify-end",
+              floatActions && "@min-[37rem]:hidden",
+              ACTIONS_REVEAL_CLASS_NAME,
+            )}
+          >
+            {messageActions}
+          </div>
+          {row.message.context?.dictated ? (
+            <MicIcon
+              role="img"
+              aria-label={gt`Dictated`}
+              className="size-3 shrink-0 text-muted-foreground"
+            />
+          ) : null}
         </div>
       ) : null}
     </div>
