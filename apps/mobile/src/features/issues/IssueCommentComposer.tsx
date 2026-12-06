@@ -88,6 +88,7 @@ export function IssueCommentComposer(props: {
     Math.min(bodyText.lineHeight * 4, draft.length === 0 ? 0 : contentHeight),
   );
   const voiceInput = useVoiceInputController({
+    project: null,
     ownerKey: props.ownerKey,
     label: props.label,
     readDraftMessage: () => registry.get(draftAtom).body,

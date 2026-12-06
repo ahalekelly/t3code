@@ -1,4 +1,5 @@
 import { useFocusEffect } from "@react-navigation/native";
+import type { ProjectId, ServerSettings } from "@t3tools/contracts";
 import { msg } from "gt-react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as Dialog from "../../components/ui/Dialog";
@@ -10,13 +11,19 @@ import {
 import type { ComposerEditorSelection } from "../../components/ComposerEditor";
 import { m } from "../../i18n/messages";
 import { useGlobalVoiceInput } from "./VoiceInputProvider";
-import { createVoiceInputTarget } from "./voiceInputSession";
+import { createVoiceInputTarget, projectSpeechVocabulary } from "./voiceInputSession";
 
 const IDLE_STATE: VoiceInputState = { phase: "idle", error: null, errorAction: null };
 
 export function useVoiceInputController(input: {
   readonly ownerKey: string | null;
   readonly label: string;
+  /** The project the draft belongs to; its dictionary biases recognition. */
+  readonly project: {
+    readonly settings: ServerSettings;
+    readonly id: ProjectId;
+    readonly title: string;
+  } | null;
   readonly readDraftMessage: () => string | null;
   readonly selection: ComposerEditorSelection;
   readonly disabled?: boolean;
@@ -67,6 +74,7 @@ export function useVoiceInputController(input: {
         captured.selection,
       ),
       label: captured.label,
+      ...(captured.project ? { vocabulary: projectSpeechVocabulary(captured.project) } : {}),
     });
   }, [takeSendRequest, session]);
   const state = global.ownerKey === input.ownerKey ? global.state : IDLE_STATE;

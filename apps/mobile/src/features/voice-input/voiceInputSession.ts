@@ -7,6 +7,10 @@ import {
   type VoiceInputState,
 } from "@t3tools/client-runtime/voice-input";
 
+import type { ProjectId, ServerSettings } from "@t3tools/contracts";
+import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+import { resolveSpeechVocabulary } from "@t3tools/shared/speech";
+
 import { m } from "../../i18n/messages";
 import { normalizeVoiceInputDecibels, VOICE_WAVEFORM_SAMPLE_COUNT } from "./voiceInputMetering";
 
@@ -14,9 +18,26 @@ const VOICE_METERING_INTERVAL_MS = 80;
 const IDLE_STATE: VoiceInputState = { phase: "idle", error: null, errorAction: null };
 const SILENT_LEVELS: ReadonlyArray<number> = Array<number>(VOICE_WAVEFORM_SAMPLE_COUNT).fill(0);
 
+export type SpeechVocabulary = ReturnType<typeof resolveSpeechVocabulary>;
+
+/** A project's dictionary, with its name as a hint. Mobile has no personal dictionary. */
+export function projectSpeechVocabulary(project: {
+  readonly settings: ServerSettings;
+  readonly id: ProjectId;
+  readonly title: string;
+}): SpeechVocabulary {
+  return resolveSpeechVocabulary({
+    personal: [],
+    project: resolveProjectSettings(project.settings, project.id).settings.speechProjectCustomWords,
+    hints: [project.title],
+  });
+}
+
 export type VoiceInputTarget = {
   readonly ownerKey: string;
   readonly label?: string;
+  /** Recognition hints from the draft's project; a draft without one has none. */
+  readonly vocabulary?: SpeechVocabulary;
   readonly readDraft: () => VoiceDraftSnapshot | null;
   readonly commitDraft: VoiceInputControllerDependencies["commitDraft"];
 };
@@ -108,6 +129,10 @@ export class VoiceInputSession {
 
   get label(): string | null {
     return this.target?.label ?? null;
+  }
+
+  get vocabulary(): SpeechVocabulary | undefined {
+    return this.target?.vocabulary;
   }
 
   readonly subscribe = (listener: () => void): (() => void) => {

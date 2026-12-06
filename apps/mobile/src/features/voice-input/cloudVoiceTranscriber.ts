@@ -14,6 +14,7 @@ import {
   type CloudTranscriptionSource,
 } from "../../lib/voiceTranscriptionSources";
 import { logVoiceInput } from "./voiceInputLog";
+import type { SpeechVocabulary } from "./voiceInputSession";
 
 const isVoiceTranscriptionError = Schema.is(VoiceTranscriptionError);
 
@@ -40,7 +41,7 @@ const PROVIDERS = {
     url: "https://westus2.api.cognitive.microsoft.com/speechtotext/transcriptions:transcribe?api-version=2025-10-15",
     fieldName: "audio",
     headers: (apiKey: string) => ({ "Ocp-Apim-Subscription-Key": apiKey }),
-    parameters: () => ({
+    parameters: (_locale: string, phrases: readonly string[]) => ({
       definition: JSON.stringify({
         enhancedMode: {
           enabled: true,
@@ -48,6 +49,7 @@ const PROVIDERS = {
           // Drops fillers and false starts, as dictation wants.
           modelOptions: { transcribeStyle: "clean" },
         },
+        ...(phrases.length > 0 ? { phraseList: { phrases } } : {}),
       }),
     }),
     readText: (body: Record<string, unknown>) => {
@@ -85,7 +87,15 @@ function quotaRefill(headers: Record<string, string>, now: Date): number {
 export function createCloudVoiceTranscriber(
   source: CloudTranscriptionSource,
   apiKeys: readonly string[],
+  vocabulary: SpeechVocabulary | undefined,
 ): VoiceTranscriber {
+  // Hints first, so they survive the cap, as the server sends them.
+  const phrases = vocabulary
+    ? [...vocabulary.speechHints, ...vocabulary.speechCustomWords.map(({ term }) => term)].slice(
+        0,
+        100,
+      )
+    : [];
   return {
     prepare: async ({ signal }: VoiceTranscriptionOptions): Promise<PreparedVoiceTranscription> => {
       throwIfVoiceTranscriptionAborted(signal);
@@ -94,7 +104,7 @@ export function createCloudVoiceTranscriber(
         locale,
         // OpenAI rejects uploads over about 23 minutes or 25 MB.
         recordingLimitSeconds: 20 * 60,
-        transcribe: (uri, options) => transcribe(source, uri, locale, apiKeys, options),
+        transcribe: (uri, options) => transcribe(source, uri, locale, phrases, apiKeys, options),
       };
     },
   };
@@ -104,6 +114,7 @@ async function transcribe(
   source: CloudTranscriptionSource,
   uri: string,
   locale: string,
+  phrases: readonly string[],
   apiKeys: readonly string[],
   { signal }: VoiceTranscriptionOptions,
 ): Promise<string> {
@@ -137,7 +148,7 @@ async function transcribe(
         fieldName: provider.fieldName,
         mimeType,
         headers: provider.headers(apiKey),
-        parameters: provider.parameters(locale),
+        parameters: provider.parameters(locale, phrases),
         signal: upload.signal,
         // iOS background sessions sometimes never start a transfer and wait silently instead of
         // failing. The controller holds background time, which keeps this upload going after a lock.
