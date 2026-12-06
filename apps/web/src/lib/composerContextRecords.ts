@@ -7,6 +7,7 @@ import {
   COMPOSER_CONTEXT_REVIEW_DIFF_MAX_CHARS,
   COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS,
   COMPOSER_CONTEXT_TERMINAL_TEXT_MAX_CHARS,
+  withMessageDictation,
 } from "@t3tools/contracts";
 import type {
   ChatFileAttachment,
@@ -18,6 +19,7 @@ import type {
   FileContextRecord,
   ImageContextRecord,
   KnownComposerContextRecord,
+  MessageDictation,
   MessageId,
   OrchestrationMessageContext,
   PreviewAnnotationContextRecord,
@@ -605,6 +607,7 @@ export function buildMessageContext(input: {
   threadContexts?: ReadonlyArray<ThreadContextRecord>;
   environmentContexts?: ReadonlyArray<EnvironmentContextRecord>;
   replyTo?: ResponseContextRecord | null;
+  dictation?: MessageDictation | null;
   attachments?: ReadonlyArray<BoundComposerAttachment>;
 }): OrchestrationMessageContext | undefined {
   const screenshotAttachmentIds = new Set(
@@ -625,7 +628,10 @@ export function buildMessageContext(input: {
     ),
     ...(input.attachments ?? []).map(attachmentContextRecord),
   ];
-  return records.length === 0 ? undefined : { version: 1, records };
+  return withMessageDictation(
+    records.length === 0 ? undefined : { version: 1, records },
+    input.dictation ?? undefined,
+  );
 }
 
 export function asKnownContextRecord(

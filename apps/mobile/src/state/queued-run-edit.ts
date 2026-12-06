@@ -37,6 +37,7 @@ import {
   mergeComposerDraftContent,
   removeComposerDraftAttachment,
   setComposerDraftContext,
+  setComposerDraftDictation,
   setComposerDraftText,
   updateComposerDraftSettings,
 } from "./use-composer-drafts";
@@ -176,6 +177,7 @@ export function beginQueuedRunEdit(
   if (edit.modelSelection && !edit.followsThreadSelection)
     updateComposerDraftSettings(draftKey, { modelSelection: edit.modelSelection });
   setComposerDraftContext(draftKey, edit.context);
+  setComposerDraftDictation(draftKey, edit.context?.dictation);
   queuedRunEdits.begin(
     threadKey,
     { ...edit, originalText },
@@ -274,6 +276,6 @@ export function resolveQueuedEditPayload(input: {
   );
   return {
     attachments,
-    context: records.length > 0 ? { version: 1, records } : undefined,
+    context: records.length > 0 || rebound.dictation ? { ...rebound, records } : undefined,
   };
 }

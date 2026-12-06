@@ -1,6 +1,6 @@
 # Voice input
 
-Dictate into the composer, citation comments, diff/file annotations, PR comments, and desktop browser annotations. Transcripts land in your draft for review—nothing is sent to an agent until you submit.
+Dictate into the composer, citation comments, diff/file annotations, PR comments, and desktop browser annotations. Transcripts land in your draft for review—nothing is sent to an agent until you submit. A microphone marks messages you dictated, and the agent is told to expect misheard words.
 
 ## Choose where audio goes
 
@@ -30,7 +30,6 @@ In **Settings → Voice → Transcription**, filter by language, download a mode
 - Failed transcriptions keep the recording so you can retry. Canceling discards it and keeps your draft. Dictation continues on other screens; use the floating controls to finish or cancel.
 - If dictation fails or gets stuck, **Settings → Diagnostics → Copy voice input log** copies each step's timing and errors, without what you said.
 - iPhone dictates in your first preferred language that Apple's speech model supports, else the app's language.
-- Dictated messages end with a short note so the agent expects misheard words.
 
 ## Read responses aloud
 

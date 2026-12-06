@@ -13587,5 +13587,8 @@
         "other": ["Versucht, MCP-Server ", ["count"], "-mal zu prüfen"]
       }
     ]
-  ]
+  ],
+  "7128577d087935ba": "Diktiert",
+  "b6756fc557888f92": "Die Sprachnachricht wurde nicht gesendet.",
+  "4eab755224548208": "Sprachnachricht konnte nicht gesendet werden"
 }

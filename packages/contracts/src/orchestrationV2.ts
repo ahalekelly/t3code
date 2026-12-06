@@ -1,4 +1,4 @@
-import { OrchestrationMessageContext } from "./composerContext.ts";
+import { type MessageDictation, OrchestrationMessageContext } from "./composerContext.ts";
 import { withRecordIdTable } from "./orchestrationV2IdTable.ts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -744,6 +744,22 @@ export function withMessageSenderNote(
             : undefined;
   if (note === undefined || LEADING_COMMAND.test(text)) return text;
   return text === "" ? note : `${note}\n\n${text}`;
+}
+
+const DICTATION_NOTES = {
+  plain: "(voice transcription, may contain errors)",
+  "read-aloud":
+    '(voice transcription, may contain errors. Your reply will be read aloud word for word by a text-to-speech engine: keep it brief, skip code, and write it as it would be spoken, e.g. "12 degrees per second" not "12°/sec", "around 100 to 200 dollars per month" not "~$100-200/mo", "35 milliseconds" not "35ms", "150 watt hours" not "150 Wh".)',
+} satisfies Record<MessageDictation, string>;
+
+/** How the user dictated a message, in a note the model reads after its text. People never see it. */
+export function withDictationNote(
+  message: { readonly context?: OrchestrationMessageContext | undefined },
+  text: string,
+): string {
+  const dictation = message.context?.dictation;
+  if (dictation === undefined || LEADING_COMMAND.test(text)) return text;
+  return `${text}\n\n${DICTATION_NOTES[dictation]}`;
 }
 
 export type OrchestrationV2GoalCommand =

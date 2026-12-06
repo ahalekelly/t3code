@@ -13537,5 +13537,8 @@
         "other": ["Tentou verificar os servidores MCP ", ["count"], " vezes"]
       }
     ]
-  ]
+  ],
+  "7128577d087935ba": "Ditado",
+  "b6756fc557888f92": "A mensagem de voz não foi enviada.",
+  "4eab755224548208": "Não foi possível enviar a mensagem de voz"
 }

@@ -1,4 +1,6 @@
 import { useFocusEffect } from "@react-navigation/native";
+import type { MessageDictation } from "@t3tools/contracts";
+import { msg } from "gt-react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as Dialog from "../../components/ui/Dialog";
 import {
@@ -9,6 +11,7 @@ import {
 import type { ComposerEditorSelection } from "../../components/ComposerEditor";
 import { autoReadResponse, type SpokenResponse } from "../../lib/autoReadResponse";
 import { announce, playCue } from "../../lib/responseSpeech";
+import { m } from "../../i18n/messages";
 import { useGlobalVoiceInput } from "./VoiceInputProvider";
 import { createVoiceInputTarget } from "./voiceInputSession";
 
@@ -21,7 +24,7 @@ export function useVoiceInputController(input: {
   readonly selection: ComposerEditorSelection;
   readonly disabled?: boolean;
   readonly hidden?: boolean;
-  readonly onChangeDraftMessage: (value: string) => void;
+  readonly onChangeDraftMessage: (value: string, dictation: MessageDictation) => void;
   readonly onChangeSelection: (selection: ComposerEditorSelection) => void;
   readonly onSubmit?: () => Promise<SpokenResponse | undefined>;
 }) {
@@ -59,9 +62,9 @@ export function useVoiceInputController(input: {
       ...createVoiceInputTarget(
         captured.ownerKey,
         captured.readDraftMessage,
-        (transcript, selection) => {
-          const { text, send, readAloud } = prepareCommit(transcript);
-          captured.onChangeDraftMessage(text);
+        (text, selection) => {
+          const { send, readAloud } = prepareCommit();
+          captured.onChangeDraftMessage(text, readAloud ? "read-aloud" : "plain");
           if (mounted.current && latestInput.current.ownerKey === captured.ownerKey) {
             latestInput.current.onChangeSelection(selection);
             if (send) setPendingSend({ text, readAloud });
@@ -91,16 +94,17 @@ export function useVoiceInputController(input: {
       .then((prompt) => {
         if (!readAloud) return;
         if (!prompt) {
-          announce("The voice message was not sent.", "error");
+          announce(m(msg("The voice message was not sent.")), "error");
           return;
         }
         playCue("sent");
         autoReadResponse.request(prompt);
       })
       .catch((error: unknown) => {
-        const message = error instanceof Error ? error.message : "Please try again.";
-        if (readAloud) announce(`The voice message was not sent. ${message}`, "error");
-        Dialog.alert("Could not send voice message", message);
+        const message = error instanceof Error ? error.message : m(msg("Please try again."));
+        if (readAloud)
+          announce(m(msg`The voice message was not sent. ${{ error: message }}`), "error");
+        Dialog.alert(m(msg("Could not send voice message")), message);
       });
   }, [draftShowsPendingSend, pendingSend, state.phase]);
 

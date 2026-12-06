@@ -14602,5 +14602,8 @@
         "other": ["Próbowano sprawdzić serwery MCP ", ["count"], " razy"]
       }
     ]
-  ]
+  ],
+  "7128577d087935ba": "Podyktowane",
+  "b6756fc557888f92": "Wiadomość głosowa nie została wysłana.",
+  "4eab755224548208": "Nie udało się wysłać wiadomości głosowej"
 }

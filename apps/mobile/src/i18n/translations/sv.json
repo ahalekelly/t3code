@@ -13407,5 +13407,8 @@
         "other": ["Försökte kontrollera MCP-servrar ", ["count"], " gånger"]
       }
     ]
-  ]
+  ],
+  "7128577d087935ba": "Dikterat",
+  "b6756fc557888f92": "Röstmeddelandet skickades inte.",
+  "4eab755224548208": "Kunde inte skicka röstmeddelandet"
 }

@@ -13594,5 +13594,8 @@
         "other": ["Tentative de vérification des serveurs MCP ", ["count"], " fois"]
       }
     ]
-  ]
+  ],
+  "7128577d087935ba": "Dicté",
+  "b6756fc557888f92": "Le message vocal n’a pas été envoyé.",
+  "4eab755224548208": "Impossible d’envoyer le message vocal"
 }

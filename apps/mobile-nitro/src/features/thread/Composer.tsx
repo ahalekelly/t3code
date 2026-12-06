@@ -81,7 +81,9 @@ import {
 import {
   clearComposerDraft,
   composerDraftContext,
+  composerDraftMessageContext,
   freshSessionAtom,
+  markComposerDraftDictated,
   readComposerDraft,
   restoreComposerDraft,
   setComposerDraftText,
@@ -621,6 +623,7 @@ export function Composer(props: {
       } else {
         setComposerDraftText(composerKey, text);
       }
+      markComposerDraftDictated(composerKey);
     },
   });
   const phase = dictation.state.phase;
@@ -697,6 +700,8 @@ export function Composer(props: {
     const sending = attachments;
     const text = draftRef.current.trim();
     const records = composerDraftContext(composerKey, text);
+    const { dictation } = readComposerDraft(composerKey);
+    const context = composerDraftMessageContext({ records, dictation });
     const approvals = props.run?.approvals ?? [];
     // A redirect's text answers its approval, so a command there is that text.
     const threadCommand =
@@ -777,7 +782,7 @@ export function Composer(props: {
       setError(failure);
       if (restoreText) {
         replaceDraft(text);
-        restoreComposerDraft(composerKey, text, records);
+        restoreComposerDraft(composerKey, text, records, dictation);
       }
       restoreDraftAttachments(composerKey, environmentId, sending);
     };
@@ -789,8 +794,6 @@ export function Composer(props: {
     }
     clearDraft();
     editor.current?.blur();
-    const context: OrchestrationMessageContext | undefined =
-      records.length > 0 ? { version: 1, records } : undefined;
     if (sideChat) {
       const started = await startSideChat({
         source: props.threadRef,
@@ -830,7 +833,7 @@ export function Composer(props: {
       if (!declined) {
         release();
         replaceDraft(text);
-        restoreComposerDraft(composerKey, text, records);
+        restoreComposerDraft(composerKey, text, records, dictation);
         restoreDraftAttachments(composerKey, environmentId, sending);
         return;
       }
@@ -850,7 +853,7 @@ export function Composer(props: {
       ...props.threadRef,
       text: reviewComments.text,
       attachments: references,
-      ...(mergedRecords.length > 0 ? { context: { version: 1, records: mergedRecords } } : {}),
+      context: composerDraftMessageContext({ records: mergedRecords, dictation }),
       ...(approvals.length > 0 ? { followUp: "steer" as const } : followUp ? { followUp } : {}),
       ...(controls ? { canSteer: controls.canSteer } : {}),
       ...(freshContext ? { freshContext: true } : {}),

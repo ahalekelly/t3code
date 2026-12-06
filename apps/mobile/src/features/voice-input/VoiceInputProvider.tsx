@@ -36,7 +36,6 @@ import {
   type VoiceTranscriber,
 } from "@t3tools/client-runtime/voice-input";
 import { createCloudVoiceTranscriber } from "./cloudVoiceTranscriber";
-import { withDictationDisclaimer } from "./dictationDisclaimer";
 import { createLazyVoiceRecorder } from "./lazyVoiceRecorder";
 import { VOICE_WAVEFORM_SAMPLE_COUNT } from "./voiceInputMetering";
 import { VoiceInputSession } from "./voiceInputSession";
@@ -281,11 +280,11 @@ export const voiceInputAtom = Atom.make((get) => {
     sendRequested = true;
     return session.controller.stop();
   };
-  const prepareCommit = (text: string) => {
+  const prepareCommit = () => {
     const send = sendRequested;
     sendRequested = false;
     const readAloud = send && readsReplies();
-    return { text: withDictationDisclaimer(text, readAloud), send, readAloud };
+    return { send, readAloud };
   };
   get.subscribe(voiceRouteAtom, () => session.controller.cancel());
   get.addFinalizer(() => {
