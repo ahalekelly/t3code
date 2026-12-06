@@ -1259,7 +1259,12 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
       </div>
       <UserMessageProjectedStatus row={row} />
       {!folded || expanded ? (
-        <div className="flex w-full max-w-[80%] items-center justify-end gap-2 pe-1">
+        <div
+          className={cn(
+            "flex w-full max-w-[80%] items-center justify-end gap-2 pe-1",
+            floatActions && !row.message.context?.dictated && "@min-[37rem]:hidden",
+          )}
+        >
           <div
             className={cn(
               "flex justify-end",
