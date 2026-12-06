@@ -1420,7 +1420,7 @@ export interface ComposerSendContents {
   readonly environmentContexts: ReadonlyArray<EnvironmentContextRecord>;
   /** The response the message replies to. `prompt` already leads with its reference. */
   readonly replyTo: ResponseContextRecord | null;
-  readonly dictated: true | null;
+  readonly dictated: boolean;
 }
 
 /**

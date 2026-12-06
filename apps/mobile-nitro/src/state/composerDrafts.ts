@@ -24,7 +24,7 @@ export interface ComposerDraft {
   readonly text: string;
   readonly records: ReadonlyArray<ComposerContextRecord>;
   /** Dictation wrote into this draft, so its message tells the agent the text may hold errors. */
-  readonly dictated?: true;
+  readonly dictated?: boolean;
 }
 
 const EMPTY_DRAFT: ComposerDraft = { text: "", records: [] };
@@ -58,7 +58,7 @@ function load() {
       if (document?._tag === "Some") {
         for (const [key, draft] of Object.entries(document.value.drafts)) {
           const { records = [], dictated } = draft.context ?? {};
-          saved[key] = { text: draft.text, records, ...(dictated ? { dictated } : {}) };
+          saved[key] = { text: draft.text, records, dictated: dictated === true };
         }
       }
       // Edits made before the file was read win over what it holds.
@@ -119,8 +119,8 @@ export function setComposerDraftText(key: string, text: string): void {
   update(key, (draft) => (text === "" ? { text, records: draft.records } : { ...draft, text }));
 }
 
-export function markComposerDraftDictated(key: string): void {
-  update(key, (draft) => ({ ...draft, dictated: true }));
+export function setComposerDraftDictated(key: string, dictated: boolean): void {
+  update(key, (draft) => ({ ...draft, dictated }));
 }
 
 /** The context a message sent from `draft` carries. */
@@ -129,7 +129,7 @@ export function composerDraftMessageContext(
 ): OrchestrationMessageContext | undefined {
   return withMessageDictation(
     draft.records.length > 0 ? { version: 1, records: draft.records } : undefined,
-    draft.dictated,
+    draft.dictated === true,
   );
 }
 
@@ -166,11 +166,11 @@ export function restoreComposerDraft(
   key: string,
   text: string,
   records: ReadonlyArray<ComposerContextRecord>,
-  dictated: true | undefined,
+  dictated: boolean | undefined,
 ): void {
   update(key, (draft) => ({
     text,
-    ...(dictated ? { dictated } : {}),
+    dictated,
     records: [
       ...records,
       ...draft.records.filter(

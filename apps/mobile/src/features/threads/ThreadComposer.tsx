@@ -46,7 +46,7 @@ import { armAgentAwarenessLiveActivityForLocalWork } from "../agent-awareness/re
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import {
   getComposerDraftSnapshot,
-  setComposerDraftDictation,
+  markComposerDraftDictated,
   setComposerDraftText,
   composerContextImportsAtom,
   countComposerDraftAttachmentsAfterSelection,
@@ -476,7 +476,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     hidden: props.hidden,
     onChangeDraftMessage: (text) => {
       setComposerDraftText(composerDraftKey, text);
-      setComposerDraftDictation(composerDraftKey, true);
+      markComposerDraftDictated(composerDraftKey);
     },
     onChangeSelection: composerMenu.onSelectionChange,
     onSubmit: () => handleSend(),
