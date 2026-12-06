@@ -154,7 +154,7 @@ export function unplacedGuestMessages(
     .toSorted((a, b) => a.submittedAt.localeCompare(b.submittedAt));
 }
 
-/** "23h left" or "5m left", rounded down but never below "1m left" before expiry. */
+/** "6d left", "23h left", or "5m left", rounded down but never below "1m left" before expiry. */
 export function formatGuestExpiry(
   expiresAt: string,
   nowMs: number,
@@ -163,9 +163,11 @@ export function formatGuestExpiry(
   const remainingMs = Date.parse(expiresAt) - nowMs;
   if (remainingMs <= 0) return resolve(msg("Expired"));
   const minutes = Math.max(1, Math.floor(remainingMs / 60_000));
-  return minutes >= 60
-    ? resolve(msg`${{ hours: Math.floor(minutes / 60) }}h left`)
-    : resolve(msg`${{ minutes }}m left`);
+  return minutes >= 24 * 60
+    ? resolve(msg`${{ days: Math.floor(minutes / (24 * 60)) }}d left`)
+    : minutes >= 60
+      ? resolve(msg`${{ hours: Math.floor(minutes / 60) }}h left`)
+      : resolve(msg`${{ minutes }}m left`);
 }
 
 /**
