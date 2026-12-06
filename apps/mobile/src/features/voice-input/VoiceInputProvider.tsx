@@ -95,7 +95,7 @@ export const localVoiceTranscriberAtom = makePermissionStatusAtom<
 // Each foreground re-probe yields a new transcriber; composers re-render only when availability flips.
 const voiceInputAvailableAtom = Atom.make((get) => {
   const route = get(voiceRouteAtom);
-  if (route) return route.transcriber !== null;
+  if (route) return route.createTranscriber !== null;
   const { transcriptionSource, transcriptionKeys } = get(voiceInputSettingsAtom);
   if (transcriptionSource !== "local") return transcriptionKeys.length > 0;
   const transcriber = get(localVoiceTranscriberAtom);
@@ -161,13 +161,17 @@ export const voiceInputAtom = Atom.make((get) => {
       const route = registry.get(voiceRouteAtom);
       const { transcriptionSource, transcriptionKeys } = registry.get(voiceInputSettingsAtom);
       logVoiceInput("source", { source: route ? "environment" : transcriptionSource });
-      if (route) return route.transcriber;
+      if (route) return route.createTranscriber?.(session.vocabulary) ?? null;
       if (transcriptionSource === "local") {
         const transcriber = registry.get(localVoiceTranscriberAtom);
         return transcriber === "checking" ? null : transcriber;
       }
       if (transcriptionKeys.length === 0) return missingKeyTranscriber(transcriptionSource);
-      return createCloudVoiceTranscriber(transcriptionSource, transcriptionKeys);
+      return createCloudVoiceTranscriber(
+        transcriptionSource,
+        transcriptionKeys,
+        session.vocabulary,
+      );
     },
     requestPermission: permission.requestPermission,
     configureRecording: async () => {
