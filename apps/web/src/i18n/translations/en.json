@@ -3782,6 +3782,7 @@
   "1772cf06f647b1bf": "Voice recording was interrupted.",
   "5b8c82da953a2290": "Voice input stopped when the app moved to the background.",
   "1d14864a4e15c953": "Could not finish voice recording.",
+  "f45f9e76b6c3d133": "The recording was interrupted and could not be transcribed.",
   "30ddc1e7b6b674a5": "The draft changed while voice input was running. The transcript was not added.",
   "b41988d3bac56d0c": "No speech was detected.",
   "7f312331e19e4fea": "Live transcription stopped responding.",
@@ -10713,6 +10714,7 @@
   "a15d535be88d2ed9": "The snapshot is too large to copy.",
   "dfcaa7a8efd41b6e": "You",
   "62ded9fcbceb5b7b": [["name"], " (guest)"],
+  "7128577d087935ba": "Dictated",
   "2f61fd8d7d7dc60d": "Waiting for the agent to read this. It reads steers between steps, after a running command finishes.",
   "90005ecaf617a07c": "Originally queued, then promoted to steer the active turn",
   "ad7ed8b0d622f0f2": "Steered the active turn",
@@ -20575,6 +20577,14 @@
       "v": "v"
     }
   ],
+  "299c9dc2b1cf077f": [
+    "Manage ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " key"
+  ],
   "625f25278bc683ba": "Chosen environment (unavailable)",
   "e69e34d4f44d4136": "Built-in",
   "cddc988a3dec56bf": "Uses the latest commit of the base branch’s tracked remote branch, even if its name differs. Otherwise uses the same-named branch on origin. Uses your local branch if that remote branch is missing.",
@@ -22623,6 +22633,43 @@
   "394673f8222519ae": "or paste an API key",
   "06b1ecea7b15828d": ["Read replies aloud with ", ["name"], "?"],
   "bee4ec4cd3cfddf7": "Updating the key keeps read aloud on.",
+  "2c1ae478fe97e3fa": [
+    "Everyone using ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " for read aloud on",
+    " ",
+    {
+      "t": "strong",
+      "i": 2,
+      "c": {
+        "i": 3,
+        "v": "v"
+      }
+    },
+    " ",
+    "will lose access."
+  ],
+  "66d2133afce0f47a": [
+    "Replies you play are sent to ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " through",
+    " ",
+    {
+      "t": "strong",
+      "i": 2,
+      "c": {
+        "i": 3,
+        "v": "v"
+      }
+    },
+    ", which bills its API key."
+  ],
   "d714166664a03cf0": [
     "Everyone using ",
     {
@@ -22697,7 +22744,6 @@
   "6245b7bc0bbe2c25": "Read-aloud provider",
   "16686b85fec51704": "System voices",
   "dae732e30148d98c": "Off",
-  "d5d3f2346f187a20": "Manage read-aloud key",
   "b4ce3aedbbaf7da7": "Model",
   "22ad648f364e866c": ["The ", ["company"], " model that reads replies aloud."],
   "46358e5ef2c56554": "Read-aloud model",
@@ -22737,7 +22783,6 @@
     }
   ],
   "26aafec418058787": "On this device",
-  "6793112a0a873441": "Manage key",
   "172bd168010e1783": "No speech model matches.",
   "15cf1e5f6faf65ee": "No voice matches.",
   "466fedece1f482ae": "Model",
