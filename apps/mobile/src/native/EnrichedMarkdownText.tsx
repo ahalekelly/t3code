@@ -2,6 +2,7 @@ import { decodeComposerContextFragment } from "@t3tools/shared/composerContextCl
 import {
   markdownForNativeRendering,
   markdownWithFileEmbeds,
+  markdownWithFileLinkText,
   markdownForNativeParsing,
   markdownWithInlineFileLinks,
   markdownWithTableBreaks,
@@ -231,7 +232,7 @@ function codeBlockElement(
 }
 
 export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
-  const { renderImage, resolveImageSource, fileEmbedLabel } = props;
+  const { renderImage, resolveImageSource, fileEmbedLabel, fileLinkText } = props;
   const gt = useGT();
   const { themeAppearance, mathRenderingEnabled } = useAppearancePreferences();
   // The library fills in {n}, {content} and {speech} itself when VoiceOver or TalkBack speaks.
@@ -268,10 +269,14 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
     [gt],
   );
   const { markdown, fileHrefs } = useMemo(() => {
+    const withFileLinkText = (content: string) =>
+      fileLinkText ? markdownWithFileLinkText(content, fileLinkText) : content;
     if (!fileEmbedLabel) {
       return {
         markdown: markdownWithTextDirection(
-          markdownForNativeRendering(props.markdown, ENRICHED_INLINE_FILE_LINK_REGEX),
+          withFileLinkText(
+            markdownForNativeRendering(props.markdown, ENRICHED_INLINE_FILE_LINK_REGEX),
+          ),
         ),
         fileHrefs: new Set<string>(),
       };
@@ -280,12 +285,12 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
       markdownForNativeParsing(props.markdown),
       ENRICHED_INLINE_FILE_LINK_REGEX,
     );
-    const files = markdownWithFileEmbeds(content, fileEmbedLabel);
+    const files = markdownWithFileEmbeds(withFileLinkText(content), fileEmbedLabel);
     return {
       ...files,
       markdown: markdownWithTextDirection(markdownWithTableBreaks(files.markdown)),
     };
-  }, [props.markdown, fileEmbedLabel]);
+  }, [props.markdown, fileEmbedLabel, fileLinkText]);
   const [parsedLinkUrls, setParsedLinkUrls] = useState<ReadonlyArray<string>>([]);
   const onLinksChange = (links: MarkdownLinkOccurrence[]) => {
     const urls = [...new Set(links.map((link) => link.url))];

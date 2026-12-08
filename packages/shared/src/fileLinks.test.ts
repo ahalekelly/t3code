@@ -65,6 +65,6 @@ describe("fileLinkLabel", () => {
     // macOS file names can be NFD (decomposed Hangul jamo); the label shows composed syllables.
     [{ path: "/repo/\u1109\u1175\u110b\u1161\u11ab" }, "/repo/\uc2dc\uc548"],
   ])("labels %o", (file, label) => {
-    expect(fileLinkLabel(file)).toBe(label);
+    expect(fileLinkLabel(file, undefined)).toBe(label);
   });
 });

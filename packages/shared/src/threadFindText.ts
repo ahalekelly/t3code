@@ -18,7 +18,6 @@ import {
   shouldRenderMarkdownImageAsFileLink,
 } from "./markdownLinks.ts";
 import { mediaKindFromPath } from "./mediaPreview.ts";
-import { tildeHomePath } from "./path.ts";
 import { upgradeLegacyContextMessage } from "./composerContextLegacy.ts";
 import {
   isAttachmentOnlyBootstrapPrompt,
@@ -157,10 +156,7 @@ function markdownThreadFindText(
       if (candidate && resolved) {
         const label = labelText(node);
         if (node.tagName === "a" && !isMarkdownFileLinkLabel(label, candidate)) text += `${label} `;
-        text += fileLinkLabel({
-          ...resolved.position,
-          path: tildeHomePath(resolved.position.path, homeDirectory),
-        });
+        text += fileLinkLabel(resolved.position, homeDirectory);
         return;
       }
     }

@@ -1,4 +1,9 @@
-import { isAbsolutePath, isWindowsAbsolutePath, stripSlashPrefixedWindowsDrive } from "./path.ts";
+import {
+  isAbsolutePath,
+  isWindowsAbsolutePath,
+  stripSlashPrefixedWindowsDrive,
+  tildeHomePath,
+} from "./path.ts";
 
 const POSITION_SUFFIX_CAPTURE_PATTERN = /:(\d+)(?::(\d+)|-(\d+))?$/;
 
@@ -128,10 +133,10 @@ export function resolvePathLinkTarget(rawPath: string, cwd: string): string {
   return formatFilePathPosition({ ...position, path: resolvedPath });
 }
 
-export function fileLinkLabel(file: FilePathPosition): string {
+export function fileLinkLabel(file: FilePathPosition, homeDirectory: string | undefined): string {
   return (
     [
-      file.path,
+      tildeHomePath(file.path, homeDirectory),
       file.line
         ? `L${file.line}${file.endLine ? `–${file.endLine}` : file.column ? `:C${file.column}` : ""}`
         : undefined,
