@@ -16,12 +16,7 @@ import {
   markdownImageSizeKey,
 } from "@t3tools/shared/markdownLinks";
 import { maskMarkdownFrontmatter } from "@t3tools/shared/markdownFrontmatter";
-import {
-  isHostPath,
-  isWindowsDrivePath,
-  resolveWorkspaceFilePath,
-  tildeHomePath,
-} from "@t3tools/shared/path";
+import { isHostPath, isWindowsDrivePath, resolveWorkspaceFilePath } from "@t3tools/shared/path";
 import { usePullRequestLinking } from "~/hooks/usePullRequestLinking";
 import {
   AuthFilesystemReadScope,
@@ -1303,12 +1298,15 @@ function useChatMarkdownState(
         workspaceRelativePath={fileLinkMeta.workspaceRelativePath}
         panelPath={isAppBundle ? null : panelPath}
         line={fileLinkMeta.line}
-        label={fileLinkLabel({
-          path: tildeHomePath(fileLinkMeta.filePath, homeDirectory),
-          ...(fileLinkMeta.line !== undefined ? { line: fileLinkMeta.line } : {}),
-          ...(fileLinkMeta.column !== undefined ? { column: fileLinkMeta.column } : {}),
-          ...(fileLinkMeta.endLine !== undefined ? { endLine: fileLinkMeta.endLine } : {}),
-        })}
+        label={fileLinkLabel(
+          {
+            path: fileLinkMeta.filePath,
+            ...(fileLinkMeta.line !== undefined ? { line: fileLinkMeta.line } : {}),
+            ...(fileLinkMeta.column !== undefined ? { column: fileLinkMeta.column } : {}),
+            ...(fileLinkMeta.endLine !== undefined ? { endLine: fileLinkMeta.endLine } : {}),
+          },
+          homeDirectory,
+        )}
         spoken={spoken}
         copyMarkdown={copyMarkdown}
         theme={resolvedTheme}
