@@ -1,11 +1,10 @@
 import {
-  fileBasename,
   isAbsolutePath,
   isHostPath,
   isNetworkPath,
-  isPosixAbsolutePath,
   isWindowsAbsolutePath,
   stripSlashPrefixedWindowsDrive,
+  tildeHomePath,
 } from "./path.ts";
 
 const POSITION_SUFFIX_CAPTURE_PATTERN = /:(\d+)(?::(\d+)|-(\d+))?$/;
@@ -179,10 +178,10 @@ export function resolveMarkdownLinkPath(path: string, baseDir: string): string {
   return isNetworkPath(resolved) === isNetworkPath(baseDir) ? resolved : joined;
 }
 
-export function fileLinkLabel(file: FilePathPosition): string {
+export function fileLinkLabel(file: FilePathPosition, homeDirectory: string | undefined): string {
   return (
     [
-      file.path,
+      tildeHomePath(file.path, homeDirectory),
       file.line
         ? `L${file.line}${file.endLine ? `–${file.endLine}` : file.column ? `:C${file.column}` : ""}`
         : undefined,

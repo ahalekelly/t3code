@@ -21,7 +21,7 @@ describe("fileLinkLabelParts", () => {
       parts: ["a b.ts", "7"],
     },
   ])("finds the name and lines in the label of $file", ({ file, parts }) => {
-    const label = fileLinkLabel(file);
+    const label = fileLinkLabel(file, undefined);
     expect(fileLinkLabelParts(label).map((part) => label.slice(part.start, part.end))).toEqual(
       parts,
     );
@@ -122,6 +122,6 @@ describe("fileLinkLabel", () => {
     // macOS file names can be NFD (decomposed Hangul jamo); the label shows composed syllables.
     [{ path: "/repo/\u1109\u1175\u110b\u1161\u11ab" }, "/repo/\uc2dc\uc548"],
   ])("labels %o", (file, label) => {
-    expect(fileLinkLabel(file)).toBe(label);
+    expect(fileLinkLabel(file, undefined)).toBe(label);
   });
 });
