@@ -111,6 +111,7 @@ interface QueuedRunEditContent {
   readonly threadContexts: ReadonlyArray<ThreadContextRecord>;
   readonly environmentContexts: ReadonlyArray<EnvironmentContextRecord>;
   readonly replyTo?: ResponseContextRecord | null;
+  readonly dictated?: boolean;
 }
 
 const isDraftOwnedRecord = (record: ComposerContextRecord) =>
@@ -193,6 +194,7 @@ async function submitQueuedRunEdit(input: {
           attachments: uploads,
           context: {
             version: 1,
+            ...(content.dictated ? { dictated: true as const } : {}),
             records: [
               ...new Map(
                 [...keptRecords, ...newRecords].map(
@@ -343,6 +345,7 @@ export function useQueuedRunEdit(input: {
       records.filter((record): record is EnvironmentContextRecord => record.kind === "environment"),
     );
     if (reply) store.setReplyTo(target, reply);
+    store.setDictated(target, context?.dictated === true);
     const threadRef = { environmentId, threadId: activeThreadId };
     queuedRunEdits.begin(
       editKey,

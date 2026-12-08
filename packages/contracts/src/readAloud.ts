@@ -2,10 +2,26 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
 import { EnvironmentId, NonNegativeInt } from "./baseSchemas.ts";
-import { CloudSpeechProvider } from "./speech.ts";
+import type { SpeechKeyProvider } from "./speech.ts";
 /** Hosted read-aloud APIs. OpenAI is left out: its speech models shut down on 6 January 2027. */
-export const CloudSpeechSynthesisProvider = Schema.Literals(["xai", "openrouter", "elevenlabs"]);
+export const CloudSpeechSynthesisProvider = Schema.Literals([
+  "xai",
+  "openrouter",
+  "elevenlabs",
+  "microsoft",
+]);
 export type CloudSpeechSynthesisProvider = typeof CloudSpeechSynthesisProvider.Type;
+/** The environment keys each hosted provider reads with, in the order it tries them. */
+export const READ_ALOUD_API_KEYS = {
+  xai: ["xai"],
+  openrouter: ["openrouter"],
+  elevenlabs: ["elevenlabs"],
+  // Azure's free tier first, until its monthly quota runs out.
+  microsoft: ["microsoftFree", "microsoft"],
+} as const satisfies Record<
+  CloudSpeechSynthesisProvider,
+  readonly [SpeechKeyProvider, ...SpeechKeyProvider[]]
+>;
 /** `local` runs a downloaded model on the selected environment; the rest are hosted APIs. */
 export const SpeechSynthesisProvider = Schema.Union([
   CloudSpeechSynthesisProvider,
@@ -19,6 +35,7 @@ export const READ_ALOUD_LABELS = {
   xai: "Grok TTS",
   openrouter: "OpenRouter",
   elevenlabs: "ElevenLabs",
+  microsoft: "MAI-Voice",
 } as const;
 
 export const ReadAloudSettings = Schema.Struct({
@@ -31,9 +48,10 @@ export const ReadAloudSettings = Schema.Struct({
     "xai",
     "openrouter",
     "elevenlabs",
+    "microsoft",
   ]).pipe(
     Schema.decodeTo(
-      Schema.Literals(["off", "system", "local", "xai", "openrouter", "elevenlabs"]),
+      Schema.Literals(["off", "system", "local", "xai", "openrouter", "elevenlabs", "microsoft"]),
       SchemaTransformation.transform({
         decode: (value) => (value === "chatgpt" || value === "openai" ? ("off" as const) : value),
         encode: (value) => value,
@@ -157,7 +175,6 @@ export const SpeechSynthesisModelRequest = Schema.Struct({
 });
 export const SpeechSynthesisCatalog = Schema.Struct({
   defaultModel: Schema.String,
-  apiKeyProvider: Schema.NullOr(CloudSpeechProvider),
   supportsModelSelection: Schema.Boolean,
   supportsVoiceSelection: Schema.Boolean,
   speedAppliedByProvider: Schema.Boolean,
@@ -196,7 +213,6 @@ export const speechSpeedAppliedByProvider = (catalog: SpeechSynthesisCatalog, mo
 
 export const EMPTY_SPEECH_SYNTHESIS_CATALOG: SpeechSynthesisCatalog = {
   defaultModel: "",
-  apiKeyProvider: null,
   supportsModelSelection: false,
   supportsVoiceSelection: false,
   speedAppliedByProvider: false,
