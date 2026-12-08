@@ -642,8 +642,8 @@ export function useComposerSend(input: ComposerSendInput) {
       return true;
     };
     if (onSideChat && sendCtx && sideChatCommand && sideChatDisabledReason === null) {
-      const replyTo =
-        useComposerDraftStore.getState().getComposerDraft(composerDraftTarget)?.replyTo ?? null;
+      const draft = useComposerDraftStore.getState().getComposerDraft(composerDraftTarget);
+      const replyTo = draft?.replyTo ?? null;
       const prompt = withReplyReference(sideChatCommand.prompt, replyTo);
       const { sendableTerminalContexts, hasSendableContent } = deriveComposerSendState({
         prompt,
@@ -683,6 +683,7 @@ export function useComposerSend(input: ComposerSendInput) {
         prompt,
         sendableTerminalContexts,
         replyTo,
+        dictated: draft?.dictated === true,
       });
       const capabilities = liveAttachmentCapabilities(environmentId, snapshot.files);
       if (capabilities.fileBlockReason !== null) {
@@ -841,8 +842,8 @@ export function useComposerSend(input: ComposerSendInput) {
           previewAnnotationContextReference(directAnnotation.annotation),
         ])
       : promptAtSend;
-    const replyTo =
-      useComposerDraftStore.getState().getComposerDraft(composerDraftTarget)?.replyTo ?? null;
+    const draftAtSend = useComposerDraftStore.getState().getComposerDraft(composerDraftTarget);
+    const replyTo = draftAtSend?.replyTo ?? null;
     const promptForSend = withReplyReference(draftPrompt, replyTo);
     if (warnStrandedThreadContext(promptForSend, composerThreadContexts)) return;
     if (queuedRunEdit.isEditing) {
@@ -873,6 +874,7 @@ export function useComposerSend(input: ComposerSendInput) {
           threadContexts: composerThreadContexts,
           environmentContexts: composerEnvironmentContexts,
           replyTo,
+          dictated: draftAtSend?.dictated === true,
         },
         setThreadError,
         { dispatchMode, submissionIntent },
@@ -1016,6 +1018,7 @@ export function useComposerSend(input: ComposerSendInput) {
       threadContexts: composerThreadContexts,
       environmentContexts: composerEnvironmentContexts,
       replyTo,
+      dictated: draftAtSend?.dictated === true,
     });
     const {
       files: composerFilesSnapshot,
@@ -1147,6 +1150,7 @@ export function useComposerSend(input: ComposerSendInput) {
         threadContexts: composerThreadContextsSnapshot,
         environmentContexts: composerEnvironmentContextsSnapshot,
         replyTo,
+        dictated: sendSnapshot.dictated,
         attachments: composerAttachmentsSnapshot.map((attachment, index) => ({
           attachment,
           attachmentId: attachmentIds[index] ?? attachment.id,

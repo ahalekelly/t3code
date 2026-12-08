@@ -15,7 +15,7 @@ it("never uploads a recording whose grant changed while the phone decoded it", a
     },
     upload,
   });
-  const options = { signal: new AbortController().signal };
+  const options = { signal: new AbortController().signal, audio: "live" as const };
   const recording = await transcriber.prepare(options);
   const transcription = recording.transcribe("file:///draft.m4a", options);
   await decoding.promise;
@@ -37,7 +37,7 @@ it("uploads normalized mono samples only after the recording is finished", async
     decode: async () => new Uint8Array([255, 0, 128, 0, 64, 255]).subarray(1, 5),
     upload,
   });
-  const options = { signal: new AbortController().signal };
+  const options = { signal: new AbortController().signal, audio: "live" as const };
   const recording = await transcriber.prepare(options);
   const starting = recording.start?.("file:///draft.m4a", options);
   expect(upload).not.toHaveBeenCalled();

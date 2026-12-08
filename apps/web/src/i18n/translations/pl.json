@@ -4500,6 +4500,7 @@
   "1772cf06f647b1bf": "Nagrywanie głosowe zostało przerwane.",
   "5b8c82da953a2290": "Wprowadzanie głosowe zatrzymało się, gdy aplikacja przeszła w tło.",
   "1d14864a4e15c953": "Nie udało się zakończyć nagrywania głosowego.",
+  "f45f9e76b6c3d133": "The recording was interrupted and could not be transcribed.",
   "30ddc1e7b6b674a5": "Wersja robocza zmieniła się podczas działania wprowadzania głosowego. Transkrypt nie został dodany.",
   "b41988d3bac56d0c": "Nie wykryto mowy.",
   "7f312331e19e4fea": "Transkrypcja na żywo przestała odpowiadać.",
@@ -24371,5 +24372,6 @@
       }
     ]
   ],
-  "4ffc7bec32e0b867": ["Elementy nawigacji: włączone ", ["enabled"], " z ", ["total"]]
+  "4ffc7bec32e0b867": ["Elementy nawigacji: włączone ", ["enabled"], " z ", ["total"]],
+  "7128577d087935ba": "Podyktowane"
 }

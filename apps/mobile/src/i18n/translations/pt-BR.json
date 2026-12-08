@@ -8168,6 +8168,7 @@
   "1772cf06f647b1bf": "A gravação de voz foi interrompida.",
   "5b8c82da953a2290": "A entrada de voz parou quando o app foi para segundo plano.",
   "1d14864a4e15c953": "Não foi possível concluir a gravação de voz.",
+  "f45f9e76b6c3d133": "The recording was interrupted and could not be transcribed.",
   "30ddc1e7b6b674a5": "O rascunho mudou durante a entrada de voz. A transcrição não foi adicionada.",
   "b41988d3bac56d0c": "Nenhuma fala detectada.",
   "7f312331e19e4fea": "A transcrição ao vivo parou de responder.",
@@ -11050,6 +11051,7 @@
   },
   "464403aea87c6189": "Log de falhas indisponível",
   "7464b878a45eda77": "Os registros de falhas na inicialização só são mantidos nas builds da loja e do TestFlight.",
+  "961e036016b73b93": "Copiar registro de entrada de voz",
   "b769ecfb64585798": "Relatórios de falhas",
   "dc7bb245682702c3": "Enviar relatórios de falhas",
   "e98d7b1583b5057c": [
@@ -11059,6 +11061,7 @@
   ],
   "93eb8ae0bf209025": "Lendo log de falhas…",
   "4429ccae147b2b2f": "Cole o relatório em uma issue do GitHub. Ele contém a versão do app, a mensagem de erro do JavaScript e a pilha de componentes. As mensagens de erro podem citar valores do app, então revise antes de compartilhar.",
+  "a3f0f8b236ff45c6": "O registro de entrada de voz lista cada etapa do ditado com sua duração e qualquer erro. Ele nunca inclui o que você disse.",
   "58df920ec2681250": "Quando o app falha ou encontra um erro, ele envia a mensagem de erro, o stack trace, a versão do app e o modelo e a versão do sistema do dispositivo à equipe do T3 Code. Cada inicialização também envia os tempos de inicialização. Os relatórios levam um ID aleatório desta instalação.",
   "1dd993097b000338": "Não foi possível exibir o diff",
   "9f5803fbf9c4c9f2": "Tente carregar a visualização do diff novamente.",
@@ -11989,9 +11992,11 @@
   ],
   "8555dc2bbbcff497": "O ditado neste dispositivo exige Android 12 ou posterior e serviços de fala do Google que suportem seu idioma. A digitação por voz do seu teclado é separada.",
   "f643b88554b29310": "O ditado neste dispositivo exige iOS 26 ou posterior, um dispositivo compatível e um idioma compatível. O ditado do seu teclado é separado.",
-  "e24e7413a7f190ff": "A entrada de voz usa o primeiro microfone conectado desta lista. Um microfone com fio ou Bluetooth é adicionado pelo nome na primeira vez que você dita com ele conectado; até lá, ele fica em Outros. Deslize para a esquerda em um microfone com nome para esquecê-lo. O Android ainda pode usar outro microfone se o preferido não puder ser roteado.",
-  "a8d3f1c412a28aa6": "A entrada de voz usa o primeiro microfone conectado desta lista. Um microfone com fio ou Bluetooth é adicionado pelo nome na primeira vez que você dita com ele conectado; até lá, ele fica em Outros. Deslize para a esquerda em um microfone com nome para esquecê-lo.",
+  "dd52aea15db9ef48": "Dispositivos",
+  "161144ccb3cb37fa": "A entrada de voz usa o primeiro microfone conectado desta lista. Dispositivos Bluetooth são adicionados ao se conectarem, e microfones com fio na primeira vez que você dita com eles; até lá, ficam em Outros. Deslize para a esquerda em um dispositivo com nome para esquecê-lo. O Android ainda pode usar outro microfone se não conseguir rotear o preferido.",
+  "eac9d5bba0cc87de": "A entrada de voz usa o primeiro microfone conectado desta lista. Dispositivos Bluetooth são adicionados ao se conectarem, e microfones com fio na primeira vez que você dita com eles; até lá, ficam em Outros. Deslize para a esquerda em um dispositivo com nome para esquecê-lo.",
   "149b7764c5cbf7b3": [["title"], ", ", ["kind"], ", ", ["position"], " de ", ["count"]],
+  "4cb95a46255362e3": ["Ler em voz alta em ", ["title"]],
   "a71ffae963a09dca": "Selecione uma configuração",
   "d7b41088e0164ff1": "Arraste um item para cá para ocultá-lo.",
   "e350a6fa48c9b2f8": "Arraste um item para cá.",
@@ -12078,6 +12083,10 @@
   "5e1c8b8b6c8dc95c": "microfone preferido",
   "344f18b7e0c9de55": "ordem dos microfones",
   "854d61dc6458ad00": "bluetooth",
+  "4caa6ffee1092bb4": "read aloud",
+  "8e7f0421316b9c2e": "speech",
+  "546215171deda60b": "text to speech",
+  "3f7e3d5f5b5599ae": "api keys",
   "dc845cca193227bc": "projetos fixados",
   "4152826c1131416d": "tradução",
   "ecda66e1e997fa4d": "inglês",
@@ -13186,7 +13195,9 @@
   "28e0e9951a3121ab": [["status"], ", ditando em ", ["destination"]],
   "26fd3bee79115f93": "Mostra os controles de ditado",
   "c43ff42b3f7fabea": "Oculta os controles de ditado",
+  "55bbd402830cec51": "Transcribe again",
   "6cd19936ba9f9f89": "Tentar o ditado novamente",
+  "a0fd55b3a3f0235e": ["A mensagem de voz não foi enviada. ", ["error"]],
   "136e886dfbe5951a": "O gravador de voz não está pronto. Tente novamente.",
   "8aa3e3ac3bbc5255": "Atualize o T3 Code para transcrever em um ambiente.",
   "60fbd9ca94b40a70": ["Motivo para ", ["title"]],
@@ -13526,5 +13537,8 @@
         "other": ["Tentou verificar os servidores MCP ", ["count"], " vezes"]
       }
     ]
-  ]
+  ],
+  "7128577d087935ba": "Ditado",
+  "b6756fc557888f92": "A mensagem de voz não foi enviada.",
+  "4eab755224548208": "Não foi possível enviar a mensagem de voz"
 }

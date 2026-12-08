@@ -8183,6 +8183,7 @@
   "1772cf06f647b1bf": "Die Sprachaufnahme wurde unterbrochen.",
   "5b8c82da953a2290": "Die Spracheingabe wurde beendet, als die App in den Hintergrund wechselte.",
   "1d14864a4e15c953": "Die Sprachaufnahme konnte nicht abgeschlossen werden.",
+  "f45f9e76b6c3d133": "The recording was interrupted and could not be transcribed.",
   "30ddc1e7b6b674a5": "Der Entwurf hat sich während der Spracheingabe geändert. Das Transkript wurde nicht eingefügt.",
   "b41988d3bac56d0c": "Es wurde keine Sprache erkannt.",
   "7f312331e19e4fea": "Die Live-Transkription reagiert nicht mehr.",
@@ -11093,6 +11094,7 @@
   },
   "464403aea87c6189": "Absturzprotokoll nicht verfügbar",
   "7464b878a45eda77": "Aufzeichnungen über Abstürze beim Start werden nur in Store- und TestFlight-Builds gespeichert.",
+  "961e036016b73b93": "Spracheingabe-Protokoll kopieren",
   "b769ecfb64585798": "Absturzberichte",
   "dc7bb245682702c3": "Absturzberichte senden",
   "e98d7b1583b5057c": [
@@ -11102,6 +11104,7 @@
   ],
   "93eb8ae0bf209025": "Absturzprotokoll wird gelesen…",
   "4429ccae147b2b2f": "Füge den Bericht in ein GitHub-Issue ein. Er enthält die App-Version, die JavaScript-Fehlermeldung und den Komponenten-Stack. Fehlermeldungen können Werte aus der App zitieren, also lies ihn vor dem Teilen durch.",
+  "a3f0f8b236ff45c6": "Das Spracheingabe-Protokoll listet jeden Diktierschritt mit seiner Dauer und etwaigen Fehlern auf. Was du gesagt hast, enthält es nie.",
   "58df920ec2681250": "Wenn die App abstürzt oder auf einen Fehler stößt, sendet sie die Fehlermeldung, den Stacktrace, die App-Version sowie Gerätemodell und Betriebssystemversion an das T3-Code-Team. Jeder Start sendet außerdem Startzeiten. Berichte tragen eine zufällige ID für diese Installation.",
   "1dd993097b000338": "Diff konnte nicht angezeigt werden",
   "9f5803fbf9c4c9f2": "Versuch, die Diff-Ansicht erneut zu laden.",
@@ -12031,9 +12034,11 @@
   ],
   "8555dc2bbbcff497": "Diktieren auf diesem Gerät erfordert Android 12 oder neuer und Google-Sprachdienste, die deine Sprache unterstützen. Die Spracheingabe deiner Tastatur ist davon unabhängig.",
   "f643b88554b29310": "Diktieren auf diesem Gerät erfordert iOS 26 oder neuer, ein unterstütztes Gerät und eine unterstützte Sprache. Das Diktieren deiner Tastatur ist davon unabhängig.",
-  "e24e7413a7f190ff": "Die Spracheingabe verwendet das erste verbundene Mikrofon in dieser Liste. Ein kabelgebundenes oder Bluetooth-Mikrofon wird beim ersten Diktieren mit ihm namentlich hinzugefügt; bis dahin fällt es unter „Sonstige“. Wische auf einem benannten Mikrofon nach links, um es zu vergessen. Android verwendet eventuell trotzdem ein anderes Mikrofon, wenn das bevorzugte nicht geroutet werden kann.",
-  "a8d3f1c412a28aa6": "Die Spracheingabe verwendet das erste verbundene Mikrofon in dieser Liste. Ein kabelgebundenes oder Bluetooth-Mikrofon wird beim ersten Diktieren mit ihm namentlich hinzugefügt; bis dahin fällt es unter „Sonstige“. Wische auf einem benannten Mikrofon nach links, um es zu vergessen.",
+  "dd52aea15db9ef48": "Geräte",
+  "161144ccb3cb37fa": "Die Spracheingabe verwendet das erste verbundene Mikrofon in dieser Liste. Bluetooth-Geräte werden beim Verbinden hinzugefügt, kabelgebundene Mikrofone beim ersten Diktieren mit ihnen; bis dahin fallen sie unter „Sonstige“. Wische auf einem benannten Gerät nach links, um es zu vergessen. Android verwendet eventuell trotzdem ein anderes Mikrofon, wenn das bevorzugte nicht geroutet werden kann.",
+  "eac9d5bba0cc87de": "Die Spracheingabe verwendet das erste verbundene Mikrofon in dieser Liste. Bluetooth-Geräte werden beim Verbinden hinzugefügt, kabelgebundene Mikrofone beim ersten Diktieren mit ihnen; bis dahin fallen sie unter „Sonstige“. Wische auf einem benannten Gerät nach links, um es zu vergessen.",
   "149b7764c5cbf7b3": [["title"], ", ", ["kind"], ", ", ["position"], " von ", ["count"]],
+  "4cb95a46255362e3": ["Vorlesen auf ", ["title"]],
   "a71ffae963a09dca": "Einstellung auswählen",
   "d7b41088e0164ff1": "Ziehe ein Element hierher, um es auszublenden.",
   "e350a6fa48c9b2f8": "Ziehe ein Element hierher.",
@@ -12120,6 +12125,10 @@
   "5e1c8b8b6c8dc95c": "bevorzugtes mikrofon",
   "344f18b7e0c9de55": "mikrofonreihenfolge",
   "854d61dc6458ad00": "bluetooth",
+  "4caa6ffee1092bb4": "read aloud",
+  "8e7f0421316b9c2e": "speech",
+  "546215171deda60b": "text to speech",
+  "3f7e3d5f5b5599ae": "api keys",
   "dc845cca193227bc": "angeheftete projekte",
   "4152826c1131416d": "übersetzung",
   "ecda66e1e997fa4d": "englisch",
@@ -13233,7 +13242,9 @@
   "28e0e9951a3121ab": [["status"], ", Diktieren in ", ["destination"]],
   "26fd3bee79115f93": "Zeigt die Diktiersteuerung an",
   "c43ff42b3f7fabea": "Blendet die Diktiersteuerung aus",
+  "55bbd402830cec51": "Transcribe again",
   "6cd19936ba9f9f89": "Diktieren wiederholen",
+  "a0fd55b3a3f0235e": ["Die Sprachnachricht wurde nicht gesendet. ", ["error"]],
   "136e886dfbe5951a": "Die Sprachaufnahme ist nicht bereit. Versuch es erneut.",
   "8aa3e3ac3bbc5255": "Aktualisiere T3 Code, um in einer Umgebung zu transkribieren.",
   "60fbd9ca94b40a70": ["Begründung für ", ["title"]],
@@ -13576,5 +13587,8 @@
         "other": ["Versucht, MCP-Server ", ["count"], "-mal zu prüfen"]
       }
     ]
-  ]
+  ],
+  "7128577d087935ba": "Diktiert",
+  "b6756fc557888f92": "Die Sprachnachricht wurde nicht gesendet.",
+  "4eab755224548208": "Sprachnachricht konnte nicht gesendet werden"
 }

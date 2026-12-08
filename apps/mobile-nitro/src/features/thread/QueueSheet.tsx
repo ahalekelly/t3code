@@ -111,11 +111,12 @@ function ThreadQueue(props: { readonly target: QueueTarget }) {
         originalText,
         existingAttachments: entry.attachments,
         followsThreadSelection,
+        context: entry.context,
         modelSelection: followsThreadSelection
           ? (thread?.projection.thread.modelSelection ?? entry.run.modelSelection)
           : entry.run.modelSelection,
       });
-      loadComposerDraft(target, originalText);
+      loadComposerDraft(target, originalText, entry.context?.dictation !== undefined);
       uikit().dismissSheet();
       return;
     }
