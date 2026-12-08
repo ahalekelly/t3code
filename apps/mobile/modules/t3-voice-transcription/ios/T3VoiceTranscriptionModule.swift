@@ -33,6 +33,13 @@ public class T3VoiceTranscriptionModule: Module {
       MainActor.assumeIsolated { BackgroundTasks.end(task) }
     }.runOnQueue(.main)
 
+    AsyncFunction("encodeOggOpus") { (uri: URL) throws -> String in
+      guard uri.isFileURL else { throw CocoaError(.fileReadUnsupportedScheme) }
+      let ogg = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).ogg")
+      try OggOpusEncoder.encode(uri).write(to: ogg)
+      return ogg.absoluteString
+    }
+
     AsyncFunction("decodeRecording") { (uri: URL) throws -> Data in
       guard uri.isFileURL else { throw CocoaError(.fileReadUnsupportedScheme) }
       var opened: ExtAudioFileRef?
