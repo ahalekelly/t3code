@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import * as Speech from "expo-speech";
 import { plural, part, T, useGT } from "gt-react-native";
 import { ScrollView, TextInput, View } from "react-native";
@@ -7,12 +8,15 @@ import {
   AuthSettingsWriteScope,
   CLOUD_SPEECH_PROVIDER_NAMES,
   CloudSpeechSynthesisProvider,
+  READ_ALOUD_API_KEYS,
   READ_ALOUD_LABELS,
   READ_ALOUD_SPEEDS,
   EMPTY_SPEECH_SYNTHESIS_CATALOG,
+  SPEECH_KEY_NAMES,
   type CloudSpeechKeys,
   type EnvironmentId,
   type ReadAloudSettings,
+  type SpeechKeyProvider,
   type SpeechSynthesisCatalog,
   WORD_TIMING_MODEL_ID,
 } from "@t3tools/contracts";
@@ -42,6 +46,8 @@ import { CatalogPicker } from "./CatalogPicker";
 import { runSpeech } from "../voice-input/voiceDestination";
 import { readAloudController } from "../read-aloud/playback";
 import { useReadAloudSettings } from "../read-aloud/useReadAloudSettings";
+
+const isCloudProvider = Schema.is(CloudSpeechSynthesisProvider);
 
 export function ReadAloudSection() {
   const gt = useGT();
@@ -87,7 +93,7 @@ export function ReadAloudSection() {
   const model = settings.model || catalog.defaultModel;
   const [voices, setVoices] = useState<Speech.Voice[]>([]);
   const [error, setError] = useState("");
-  const [key, setKey] = useState("");
+  const [keyDrafts, setKeyDrafts] = useState<Partial<Record<SpeechKeyProvider, string>>>({});
   const keyRequestVersion = useRef(0);
   const state = useSyncExternalStore(
     readAloudController.subscribe,
@@ -97,12 +103,13 @@ export function ReadAloudSection() {
     readAloudController.stop();
     if (patch.provider !== undefined || patch.environmentId !== undefined) {
       keyRequestVersion.current++;
-      setKey("");
+      setKeyDrafts({});
       setError("");
     }
     void savePreferences({ readAloud: { ...settings, ...patch } });
   };
-  const cloud = catalog.apiKeyProvider !== null;
+  const cloudProvider = isCloudProvider(settings.provider) ? settings.provider : null;
+  const keyProviders = cloudProvider ? READ_ALOUD_API_KEYS[cloudProvider] : [];
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Read installed system voices from the native speech engine.
   useEffect(() => {
     let mounted = true;
@@ -215,13 +222,12 @@ export function ReadAloudSection() {
   const providerEnvironment = environments.find(
     (environment) => environment.environmentId === settings.environmentId,
   );
-  const keyProvider = catalogState.key === catalogKey ? catalog.apiKeyProvider : null;
-  const keySaved = keyProvider ? catalogState.keys?.[keyProvider] : undefined;
+  const savedKeys = catalogState.key === catalogKey ? catalogState.keys : null;
   const keyWarning =
-    keyProvider && keySaved === false
+    cloudProvider && savedKeys && keyProviders.every((slot) => savedKeys[slot] === false)
       ? canManage
-        ? gt`${{ environment: providerEnvironment?.label ?? gt`This environment` }} has no ${{ company: CLOUD_SPEECH_PROVIDER_NAMES[keyProvider] }} API key. Add one under Speech API key.`
-        : gt`${{ environment: providerEnvironment?.label ?? gt`This environment` }} has no ${{ company: CLOUD_SPEECH_PROVIDER_NAMES[keyProvider] }} API key. Ask an administrator there to add one.`
+        ? gt`${{ environment: providerEnvironment?.label ?? gt`This environment` }} has no ${{ company: CLOUD_SPEECH_PROVIDER_NAMES[cloudProvider] }} API key. Add one under Speech API key.`
+        : gt`${{ environment: providerEnvironment?.label ?? gt`This environment` }} has no ${{ company: CLOUD_SPEECH_PROVIDER_NAMES[cloudProvider] }} API key. Ask an administrator there to add one.`
       : "";
   // Only the preview's failure belongs here; a reply's shows where it was read.
   const previewError = state.id === "preview" ? state.error : undefined;
@@ -231,20 +237,23 @@ export function ReadAloudSection() {
     if (settings.provider === provider && settings.environmentId === environmentId) return;
     Dialog.confirm({
       title: gt`Read replies aloud with ${{ name: READ_ALOUD_LABELS[provider] }}?`,
-      message: gt`Replies you play are sent to ${{ company: CLOUD_SPEECH_PROVIDER_NAMES[provider] }} through ${{ environment: label ?? gt`this environment` }}, which bills its API key. The key is shared with dictation.`,
+      message:
+        provider === "microsoft"
+          ? gt`Replies you play are sent to ${{ company: CLOUD_SPEECH_PROVIDER_NAMES[provider] }} through ${{ environment: label ?? gt`this environment` }}, which bills its API key.`
+          : gt`Replies you play are sent to ${{ company: CLOUD_SPEECH_PROVIDER_NAMES[provider] }} through ${{ environment: label ?? gt`this environment` }}, which bills its API key. The key is shared with dictation.`,
       confirmText: gt`Use ${{ provider: READ_ALOUD_LABELS[provider] }}`,
       onConfirm: () => change({ provider, environmentId, model: "", voice: "" }),
     });
   };
-  const removeKey = () => {
-    if (!prepared || !keyProvider) return;
+  const removeKey = (keyProvider: SpeechKeyProvider) => {
+    if (!prepared) return;
     const requestVersion = ++keyRequestVersion.current;
     setError("");
     void runSpeech(setCloudSpeechKey(prepared, keyProvider, null)).then(
       () => {
         if (requestVersion !== keyRequestVersion.current) return;
         setError("");
-        setKey("");
+        setKeyDrafts({});
         setCatalogVersion((value) => value + 1);
       },
       () => {
@@ -410,74 +419,82 @@ export function ReadAloudSection() {
           )}
         </ListSection>
       )}
-      {cloud && prepared && canManage && (
+      {cloudProvider && prepared && canManage && (
         <ListSection
           title={gt`Speech API key`}
           footer={
-            keySaved
+            keyProviders.some((slot) => savedKeys?.[slot])
               ? gt`Leave this empty to keep using the key already saved for dictation.`
               : undefined
           }
         >
-          <View className="gap-3 p-4">
-            {catalog.apiKeyProvider === "openrouter" && (
+          {cloudProvider === "openrouter" && (
+            <View className="p-4">
               <OpenRouterSignIn
                 prepared={prepared}
                 onSignedIn={() => setCatalogVersion((value) => value + 1)}
               />
-            )}
-            <TextInput
-              accessibilityLabel={gt`Read-aloud API key`}
-              secureTextEntry
-              autoCapitalize="none"
-              autoCorrect={false}
-              autoComplete="off"
-              textContentType="none"
-              importantForAutofill="no"
-              className="rounded-lg border border-border-subtle px-3 py-2 text-foreground"
-              value={key}
-              onChangeText={setKey}
-            />
-            <Button
-              label={gt`Save key`}
-              size="compact"
-              disabled={!key.trim()}
-              onPress={() => {
-                if (!catalog.apiKeyProvider) return;
-                const requestVersion = ++keyRequestVersion.current;
-                setError("");
-                void runSpeech(
-                  setCloudSpeechKey(prepared, catalog.apiKeyProvider, key.trim()),
-                ).then(
-                  () => {
-                    if (requestVersion !== keyRequestVersion.current) return;
-                    setError("");
-                    setKey("");
-                    setCatalogVersion((value) => value + 1);
-                  },
-                  () => {
-                    if (requestVersion === keyRequestVersion.current)
-                      setError(gt`Could not save the API key.`);
-                  },
-                );
-              }}
-            />
-            {keySaved && keyProvider && (
-              <Button
-                label={gt`Remove shared API key`}
-                size="compact"
-                onPress={() =>
-                  Dialog.confirm({
-                    title: gt`Remove the ${{ company: CLOUD_SPEECH_PROVIDER_NAMES[keyProvider] }} key?`,
-                    message: gt`Everyone using ${{ company: CLOUD_SPEECH_PROVIDER_NAMES[keyProvider] }} for dictation or read aloud on ${{ environment: providerEnvironment?.label ?? gt`this environment` }} will lose access.`,
-                    confirmText: gt`Remove key`,
-                    destructive: true,
-                    onConfirm: removeKey,
-                  })
+            </View>
+          )}
+          {keyProviders.map((keyProvider) => (
+            <View key={keyProvider} className="gap-3 p-4">
+              {keyProviders.length > 1 && (
+                <Text className="text-foreground">{SPEECH_KEY_NAMES[keyProvider]}</Text>
+              )}
+              <TextInput
+                accessibilityLabel={gt`Read-aloud API key`}
+                secureTextEntry
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="off"
+                textContentType="none"
+                importantForAutofill="no"
+                className="rounded-lg border border-border-subtle px-3 py-2 text-foreground"
+                value={keyDrafts[keyProvider] ?? ""}
+                onChangeText={(key) =>
+                  setKeyDrafts((drafts) => ({ ...drafts, [keyProvider]: key }))
                 }
               />
-            )}
-          </View>
+              <Button
+                label={gt`Save key`}
+                size="compact"
+                disabled={!keyDrafts[keyProvider]?.trim()}
+                onPress={() => {
+                  const key = keyDrafts[keyProvider]?.trim();
+                  if (!key) return;
+                  const requestVersion = ++keyRequestVersion.current;
+                  setError("");
+                  void runSpeech(setCloudSpeechKey(prepared, keyProvider, key)).then(
+                    () => {
+                      if (requestVersion !== keyRequestVersion.current) return;
+                      setError("");
+                      setKeyDrafts({});
+                      setCatalogVersion((value) => value + 1);
+                    },
+                    () => {
+                      if (requestVersion === keyRequestVersion.current)
+                        setError(gt`Could not save the API key.`);
+                    },
+                  );
+                }}
+              />
+              {savedKeys?.[keyProvider] && (
+                <Button
+                  label={gt`Remove shared API key`}
+                  size="compact"
+                  onPress={() =>
+                    Dialog.confirm({
+                      title: gt`Remove the ${{ company: SPEECH_KEY_NAMES[keyProvider] }} key?`,
+                      message: gt`Everyone using ${{ company: SPEECH_KEY_NAMES[keyProvider] }} for dictation or read aloud on ${{ environment: providerEnvironment?.label ?? gt`this environment` }} will lose access.`,
+                      confirmText: gt`Remove key`,
+                      destructive: true,
+                      onConfirm: () => removeKey(keyProvider),
+                    })
+                  }
+                />
+              )}
+            </View>
+          ))}
         </ListSection>
       )}
       {(error || keyWarning || catalogError || previewError) && (

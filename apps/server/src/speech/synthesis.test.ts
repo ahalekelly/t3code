@@ -240,7 +240,6 @@ it.effect("lists ElevenLabs voices by name and sends its key only in its own hea
       expect(upstream).not.toHaveBeenCalled();
       yield* service.setKey("elevenlabs", Redacted.make("speech-key"));
       expect(yield* service.synthesisModels("elevenlabs")).toMatchObject({
-        apiKeyProvider: "elevenlabs",
         defaultModel: "eleven_multilingual_v2",
         speedAppliedByProvider: false,
         wordTimings: "provider",
@@ -402,7 +401,6 @@ it.effect.each(["xai", "openrouter"] as const)(
         expect(upstream).not.toHaveBeenCalled();
         if (provider === "xai") {
           expect(yield* service.synthesisModels(provider)).toMatchObject({
-            apiKeyProvider: "xai",
             defaultModel: "grok-tts",
             models: [],
             error: expect.stringContaining("Add your"),
@@ -460,7 +458,6 @@ it.effect.each(["xai", "openrouter"] as const)(
         else expect(JSON.parse(String(init?.body)).speed).toBe(1.25);
         const catalog = yield* service.synthesisModels(provider);
         expect(catalog).toMatchObject({
-          apiKeyProvider: provider,
           defaultModel: provider === "xai" ? "grok-tts" : "qwen/qwen-audio-3.0-tts-flash",
           speedAppliedByProvider: provider !== "openrouter",
           supportsModelSelection: true,
@@ -597,7 +594,6 @@ it.effect.each(["xai", "openrouter"] as const)(
             if (provider === "openrouter") yield* TestClock.adjust("10 minutes");
             const failedCatalog = yield* service.synthesisModels(provider);
             expect(failedCatalog.error).toBeDefined();
-            expect(failedCatalog.apiKeyProvider).toBe(provider);
           } else
             expect(yield* Effect.flip(synthesize(provider, request))).toMatchObject({
               reason: "unavailable",
@@ -617,6 +613,65 @@ it.effect.each(["xai", "openrouter"] as const)(
           CloudSpeech.layer.pipe(
             Layer.provide(NodeServices.layer),
             Layer.provideMerge(settingsLayer),
+            Layer.provide(FetchHttpClient.layer),
+            Layer.provide(Layer.mock(SecretResolver.SecretResolver)({})),
+          ),
+        ),
+        Effect.provideService(FetchHttpClient.Fetch, upstream),
+      );
+    }),
+);
+
+it.effect(
+  "reads with MAI-Voice on Azure's free key until its quota runs out, then the paid key",
+  () =>
+    Effect.gen(function* () {
+      const pcm = () =>
+        new Response(new Uint8Array(4800), { headers: { "content-type": "audio/pcm" } });
+      const upstream = vi.fn<typeof fetch>(async () => pcm());
+      const program = Effect.gen(function* () {
+        const service = yield* CloudSpeech.CloudSpeech;
+        const synthesize = (text: string) =>
+          service
+            .stream("microsoft", { text, model: "", voice: "", speed: 1, language: "en" })
+            .pipe(Stream.runDrain);
+        const sentKeys = () =>
+          upstream.mock.calls.map(([, init]) =>
+            new Headers(init?.headers).get("ocp-apim-subscription-key"),
+          );
+        expect(yield* Effect.flip(synthesize("Hello."))).toMatchObject({ reason: "missing-key" });
+        yield* service.setKey("microsoftFree", Redacted.make("free-key"));
+        yield* service.setKey("microsoft", Redacted.make("paid-key"));
+
+        yield* synthesize("Read [this] & <that>.");
+        const [url, init] = upstream.mock.calls[0]!;
+        expect(String(url)).toBe("https://westus2.tts.speech.microsoft.com/cognitiveservices/v1");
+        expect(new Headers(init?.headers).get("x-microsoft-outputformat")).toBe(
+          "raw-24khz-16bit-mono-pcm",
+        );
+        expect(String(init?.body)).toContain(
+          '<voice name="en-US-Harper:MAI-Voice-2.1-Flash">Read (this) &amp; &lt;that&gt;.</voice>',
+        );
+        expect(sentKeys()).toEqual(["free-key"]);
+
+        // A spent quota hands the piece to the paid key and skips the free key until it refills.
+        upstream.mockClear();
+        upstream.mockResolvedValueOnce(
+          new Response(null, { status: 403, headers: { "retry-after": "3600" } }),
+        );
+        yield* synthesize("Hello.");
+        yield* synthesize("Hello again.");
+        expect(sentKeys()).toEqual(["free-key", "paid-key", "paid-key"]);
+
+        // The paid key's own refusal fails the reading instead of looping.
+        upstream.mockResolvedValueOnce(new Response(null, { status: 401 }));
+        expect(yield* Effect.flip(synthesize("Hello."))).toMatchObject({ reason: "rejected-key" });
+      });
+      yield* program.pipe(
+        Effect.provide(
+          CloudSpeech.layer.pipe(
+            Layer.provide(NodeServices.layer),
+            Layer.provideMerge(ServerSettings.ServerSettingsService.layerTest()),
             Layer.provide(FetchHttpClient.layer),
             Layer.provide(Layer.mock(SecretResolver.SecretResolver)({})),
           ),

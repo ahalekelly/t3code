@@ -1,4 +1,5 @@
 import * as Schema from "effect/Schema";
+import { azureQuotaRefill } from "@t3tools/shared/azureSpeech";
 import { File, UploadType, type UploadResult } from "expo-file-system";
 
 import {
@@ -68,21 +69,6 @@ const spentKeys = new Map<string, number>();
 // The upload is abandoned when it stops progressing, or when the provider sits on a finished upload.
 const UPLOAD_STALL_TIMEOUT_MS = 60 * 1000;
 const RESPONSE_TIMEOUT_MS = 3 * 60 * 1000;
-
-/**
- * Azure's 403 says when the quota refills in `Retry-After` seconds. Without it, wait for the
- * next 2nd at midnight UTC, a day past the month's start in any time zone, so an early retry
- * can't find the quota still spent and skip a whole month.
- */
-function quotaRefill(headers: Record<string, string>, now: Date): number {
-  const retryAfter = Object.entries(headers).find(([name]) => name.toLowerCase() === "retry-after");
-  const seconds = Number(retryAfter?.[1]);
-  if (retryAfter && Number.isFinite(seconds)) return now.getTime() + seconds * 1000;
-  const thisMonth = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 2);
-  return thisMonth > now.getTime()
-    ? thisMonth
-    : Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 2);
-}
 
 export function createCloudVoiceTranscriber(
   source: CloudTranscriptionSource,
@@ -179,7 +165,7 @@ async function transcribe(
     }
     throwIfVoiceTranscriptionAborted(signal);
     if (![403, 429].includes(response.status) || position === keys.length - 1) break;
-    if (response.status === 403) spentKeys.set(apiKey, quotaRefill(response.headers, now));
+    if (response.status === 403) spentKeys.set(apiKey, azureQuotaRefill(retryAfter(response), now));
   }
   if (response === undefined) throw new Error("Cloud transcription needs at least one API key.");
 
@@ -198,6 +184,12 @@ async function transcribe(
     });
   }
   return text;
+}
+
+function retryAfter(response: UploadResult): string | undefined {
+  return Object.entries(response.headers).find(
+    ([name]) => name.toLowerCase() === "retry-after",
+  )?.[1];
 }
 
 /** Both providers answer with JSON on success and on error; a proxy may not. */
