@@ -27,6 +27,7 @@ import { RenderedMarkdownFind } from "./RenderedMarkdownFind";
 import { selectRenderedContentOnSelectAll } from "./fileSurfaceChrome";
 import { createPositionMemory, previewPositionKey } from "./previewPosition";
 import { fileLinkLabel } from "@t3tools/shared/fileLinks";
+import { tildeHomePath } from "@t3tools/shared/path";
 import { maskMarkdownFrontmatter } from "@t3tools/shared/markdownFrontmatter";
 import { chatMarkdownImageSource } from "@t3tools/shared/markdownHast";
 import {
@@ -66,6 +67,7 @@ function chunkExtensions(footnotesMode: "omit" | "omit-seeded" | undefined) {
 interface LinkBase {
   readonly cwd: string;
   readonly dir: string;
+  /** The server user's home directory, which file chips write as `~`. */
   readonly homeDirectory?: string | undefined;
   readonly windowsDrivePaths?: boolean | undefined;
 }
@@ -133,7 +135,7 @@ export function renderedMarkdownText(
   collect(root);
   const chipLabel = (meta: MarkdownFileLinkMeta) =>
     fileLinkLabel({
-      path: meta.workspaceRelativePath ?? meta.filePath,
+      path: tildeHomePath(meta.filePath, base.homeDirectory),
       ...(meta.line !== undefined ? { line: meta.line } : {}),
       ...(meta.column !== undefined ? { column: meta.column } : {}),
       ...(meta.endLine !== undefined ? { endLine: meta.endLine } : {}),
