@@ -144,6 +144,7 @@ overrides:
   app-builder-lib: 26.16.1
   electron-updater: 6.8.9
   "@opencode-ai/sdk": 1.15.13
+  "@electron/notarize": 2.5.0
   expo-modules-core: 58.1.0
   # Keep jsdom's optional peer consistent so Vite+ has one test-runner instance.
   "@exodus/bytes>@noble/hashes": "1.8.0"
@@ -325,6 +326,7 @@ patchedDependencies:
   nitro-ui-cli@0.3.0: patches/nitro-ui-cli@0.3.0.patch
   nitro-ui-renderer@0.3.0: patches/nitro-ui-renderer@0.3.0.patch
   nitro-ui-navigation@0.3.0: patches/nitro-ui-navigation@0.3.0.patch
+  "@electron/notarize@2.5.0": patches/@electron__notarize@2.5.0.patch
 
 # Unmet peers fail resolution, so a pin outside a dependency's peer range is
 # caught when the lockfile changes instead of scrolling past as a warning.
