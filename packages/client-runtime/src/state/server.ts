@@ -1443,6 +1443,11 @@ export function createServerEnvironmentAtoms<R, E>(
       Atom.withLabel(`environment-data:server:settings:${environmentId}`),
     ),
   );
+  const homeDirectoryAtom = Atom.family((environmentId: EnvironmentId) =>
+    Atom.make((get) => get(configValueAtom(environmentId))?.homeDirectory).pipe(
+      Atom.withLabel(`environment-data:server:home-directory:${environmentId}`),
+    ),
+  );
   const hiddenThreadTagsAtom = Atom.family((environmentId: EnvironmentId) =>
     Atom.make((get) => {
       const settings = get(settingsValueAtom(environmentId));
@@ -1667,6 +1672,7 @@ export function createServerEnvironmentAtoms<R, E>(
     }),
     updateStateAtom,
     settingsValueAtom,
+    homeDirectoryAtom,
     hiddenThreadTagsAtom,
     usageModelFilterAtom,
     providersValueAtom,
