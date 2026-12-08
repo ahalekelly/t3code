@@ -4569,6 +4569,7 @@
   "1772cf06f647b1bf": "Nagrywanie głosowe zostało przerwane.",
   "5b8c82da953a2290": "Wprowadzanie głosowe zatrzymało się, gdy aplikacja przeszła w tło.",
   "1d14864a4e15c953": "Nie udało się zakończyć nagrywania głosowego.",
+  "f45f9e76b6c3d133": "Nagranie zostało przerwane i nie udało się go przetranskrybować.",
   "30ddc1e7b6b674a5": "Wersja robocza zmieniła się podczas działania wprowadzania głosowego. Transkrypt nie został dodany.",
   "b41988d3bac56d0c": "Nie wykryto mowy.",
   "7f312331e19e4fea": "Transkrypcja na żywo przestała odpowiadać.",
@@ -11875,6 +11876,7 @@
   "a15d535be88d2ed9": "Migawka jest za duża, aby ją skopiować.",
   "dfcaa7a8efd41b6e": "Ty",
   "62ded9fcbceb5b7b": [["name"], " (gość)"],
+  "7128577d087935ba": "Podyktowane",
   "2f61fd8d7d7dc60d": "Czeka na odczytanie przez agenta. Agent czyta sterowania między krokami, po zakończeniu działającego polecenia.",
   "90005ecaf617a07c": "Początkowo w kolejce, potem awansowane na sterowanie bieżącą turą",
   "ad7ed8b0d622f0f2": "Sterowano bieżącą turą",
@@ -22321,6 +22323,13 @@
       "v": "v"
     }
   ],
+  "299c9dc2b1cf077f": [
+    "Zarządzaj kluczem ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "625f25278bc683ba": "Wybrane środowisko (niedostępne)",
   "e69e34d4f44d4136": "Wbudowane",
   "cddc988a3dec56bf": "Używa najnowszego commita gałęzi zdalnej śledzonej przez gałąź bazową, nawet gdy jej nazwa się różni. W przeciwnym razie używa gałęzi o tej samej nazwie na origin. Jeśli takiej gałęzi zdalnej nie ma, używa Twojej gałęzi lokalnej.",
@@ -24554,6 +24563,40 @@
   "394673f8222519ae": "lub wklej klucz API",
   "06b1ecea7b15828d": ["Czytać odpowiedzi na głos za pomocą ", ["name"], "?"],
   "bee4ec4cd3cfddf7": "Po zaktualizowaniu klucza czytanie na głos pozostanie włączone.",
+  "2c1ae478fe97e3fa": [
+    "Wszyscy, którzy używają ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " do czytania na głos w ",
+    {
+      "c": {
+        "i": 3,
+        "v": "v"
+      },
+      "i": 2,
+      "t": "strong"
+    },
+    ", stracą dostęp."
+  ],
+  "66d2133afce0f47a": [
+    "Odtwarzane odpowiedzi są wysyłane do ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " przez ",
+    {
+      "c": {
+        "i": 3,
+        "v": "v"
+      },
+      "i": 2,
+      "t": "strong"
+    },
+    ", które płaci za nie swoim kluczem API."
+  ],
   "d714166664a03cf0": [
     "Wszyscy, którzy używają ",
     {
@@ -24625,7 +24668,6 @@
   "6245b7bc0bbe2c25": "Dostawca czytania na głos",
   "16686b85fec51704": "Głosy systemowe",
   "dae732e30148d98c": "Wył.",
-  "d5d3f2346f187a20": "Zarządzaj kluczem do czytania na głos",
   "b4ce3aedbbaf7da7": "Model",
   "22ad648f364e866c": ["Model ", ["company"], ", który czyta odpowiedzi na głos."],
   "46358e5ef2c56554": "Model do czytania na głos",
@@ -24664,7 +24706,6 @@
     }
   ],
   "26aafec418058787": "Na tym urządzeniu",
-  "6793112a0a873441": "Zarządzaj kluczem",
   "172bd168010e1783": "Żaden model mowy nie pasuje.",
   "15cf1e5f6faf65ee": "Żaden głos nie pasuje.",
   "466fedece1f482ae": "Model",

@@ -29,7 +29,7 @@ export async function applyLinkedPromptToThreadDraft(
   const draftKey = `${ref.environmentId}:${ref.threadId}`;
   const action = linkedThreadDraftAction(readComposerDraft(draftKey).text, prompt.text);
   if (action !== "ask") {
-    if (action === "fill") queueComposerDraft(ref, prompt.text);
+    if (action === "fill") queueComposerDraft(ref, prompt.text, false);
     showPromptLinkNotice(notice);
     return;
   }
@@ -37,7 +37,7 @@ export async function applyLinkedPromptToThreadDraft(
     { title: m(msg("Keep mine")), style: "cancel" },
     { title: m(msg({ context: "verb, replaces the draft" })`Replace`), style: "default" },
   ]);
-  if (index === 1) queueComposerDraft(ref, prompt.text);
+  if (index === 1) queueComposerDraft(ref, prompt.text, false);
 }
 
 export function copyPromptLink(prompt: string): void {
