@@ -5,10 +5,7 @@ import type {
   ResolvedKeybindingsConfig,
 } from "@t3tools/contracts";
 import type { ComposerPathSearchTarget } from "@t3tools/client-runtime/state/threads";
-import {
-  serializeAssistantCitation,
-  withAssistantCitationComment,
-} from "@t3tools/shared/assistantCitations";
+import { serializeAssistantCitation } from "@t3tools/shared/assistantCitations";
 import {
   detectComposerPullRequestTrigger,
   isCurrencyAmountQuery,
@@ -50,8 +47,8 @@ export function isPathSuggestionCurrent(
   );
 }
 
-export function formatAssistantCitationForComposer(citation: AssistantCitation, comment = "") {
-  return `${serializeAssistantCitation(withAssistantCitationComment(citation, comment))} `;
+export function formatAssistantCitationForComposer(citation: AssistantCitation) {
+  return `${serializeAssistantCitation(citation)} `;
 }
 
 export function composerRequiresModifier(
