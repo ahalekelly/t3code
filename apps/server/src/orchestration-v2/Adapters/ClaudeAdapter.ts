@@ -499,6 +499,8 @@ const STEER_TOOL_GRACE_MS = 3_000;
 const STEER_MOVE_RETRY_WINDOW = "15 seconds";
 // How long a Stop waits for the CLI to exit before the user is offered Force stop.
 const CLAUDE_STOP_CONFIRM_TIMEOUT_MS = 10_000;
+// A restarted CLI waits for every MCP server before its first request, so keep it warm across short pauses.
+const CLAUDE_IDLE_TIMEOUT_MS = 10 * 60_000;
 // A wake turn waits at most this long for the CLI to apply a changed model selection.
 const CLAUDE_LIVE_SELECTION_TIMEOUT_MS = 10_000;
 // Matches the stderr tail the SDK keeps for a CLI it spawns itself.
@@ -18792,6 +18794,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           instanceId: adapterOptions.instanceId,
           driver: CLAUDE_PROVIDER,
           providerSessionId: input.providerSessionId,
+          idleTimeoutMs: CLAUDE_IDLE_TIMEOUT_MS,
           get providerSession() {
             const phase = reportedStartupPhase ?? (nextTurnLaunches() ? "launch" : undefined);
             return phase === undefined ? session : { ...session, startupPhase: phase };
