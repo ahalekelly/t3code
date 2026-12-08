@@ -5,11 +5,13 @@ import { VoiceTranscriptionError } from "@t3tools/client-runtime/voice-input";
 
 const mocks = vi.hoisted(() => ({
   upload: vi.fn<(url: string, options: UploadOptions) => Promise<UploadResult>>(),
+  withUploadRecording:
+    vi.fn<(uri: string, upload: (uri: string) => Promise<string>) => Promise<string>>(),
 }));
 
 vi.mock("./voiceInputLog", () => ({ logVoiceInput: vi.fn() }));
 vi.mock("../../native/voiceUploadRecording", () => ({
-  withUploadRecording: (uri: string, upload: (uri: string) => Promise<string>) => upload(uri),
+  withUploadRecording: mocks.withUploadRecording,
 }));
 
 vi.mock("expo-file-system", () => ({
@@ -58,6 +60,7 @@ async function transcribe(
 
 beforeEach(() => {
   vi.resetAllMocks();
+  mocks.withUploadRecording.mockImplementation((uri, upload) => upload(uri));
   vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue({
     ...Intl.DateTimeFormat().resolvedOptions(),
     locale: "sv-FI",
@@ -243,6 +246,20 @@ describe("createCloudVoiceTranscriber", () => {
     uploadResult.resolve(response(200, { text: "Hej världen." }));
 
     expect(await result).toMatchObject({ code: "cancelled" });
+  });
+
+  it("does not encode a recording whose transcription was already cancelled", async () => {
+    const controller = new AbortController();
+    const prepared = await createCloudVoiceTranscriber("openai", ["sk-test"], undefined).prepare({
+      signal: controller.signal,
+      audio: "live",
+    });
+    controller.abort();
+
+    await expect(
+      prepared.transcribe("file:///voice.flac", { signal: controller.signal }),
+    ).rejects.toMatchObject({ code: "cancelled" });
+    expect(mocks.withUploadRecording).not.toHaveBeenCalled();
   });
 
   it("fails when a successful response carries no transcript", async () => {
