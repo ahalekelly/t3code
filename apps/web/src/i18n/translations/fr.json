@@ -3910,6 +3910,7 @@
   "1772cf06f647b1bf": "L’enregistrement vocal a été interrompu.",
   "5b8c82da953a2290": "La saisie vocale s’est arrêtée quand l’app est passée en arrière-plan.",
   "1d14864a4e15c953": "Impossible de terminer l’enregistrement vocal.",
+  "f45f9e76b6c3d133": "L’enregistrement a été interrompu et n’a pas pu être transcrit.",
   "30ddc1e7b6b674a5": "Le brouillon a changé pendant la saisie vocale. La transcription n’a pas été ajoutée.",
   "b41988d3bac56d0c": "Aucune parole détectée.",
   "7f312331e19e4fea": "La transcription en direct ne répond plus.",
@@ -10951,6 +10952,7 @@
   "a15d535be88d2ed9": "L’instantané est trop volumineux pour être copié.",
   "dfcaa7a8efd41b6e": "Vous",
   "62ded9fcbceb5b7b": [["name"], " (invité)"],
+  "7128577d087935ba": "Dicté",
   "2f61fd8d7d7dc60d": "En attente de lecture par l’agent. Il lit les réorientations entre deux étapes, une fois la commande en cours terminée.",
   "90005ecaf617a07c": "Initialement en file d’attente, puis promu pour réorienter le tour actif",
   "ad7ed8b0d622f0f2": "A réorienté le tour actif",
@@ -20941,6 +20943,13 @@
       "v": "v"
     }
   ],
+  "299c9dc2b1cf077f": [
+    "Gérer la clé ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "625f25278bc683ba": "Environnement choisi (indisponible)",
   "e69e34d4f44d4136": "Intégrées",
   "cddc988a3dec56bf": "Utilise le dernier commit de la branche distante suivie par la branche de base, même si son nom diffère. Sinon, utilise la branche du même nom sur origin. Utilise votre branche locale si cette branche distante n’existe pas.",
@@ -23024,6 +23033,40 @@
   "394673f8222519ae": "ou collez une clé d’API",
   "06b1ecea7b15828d": ["Lire les réponses à voix haute avec ", ["name"], " ?"],
   "bee4ec4cd3cfddf7": "La mise à jour de la clé garde la lecture à voix haute activée.",
+  "2c1ae478fe97e3fa": [
+    "Toutes les personnes qui utilisent ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " pour la lecture à voix haute sur ",
+    {
+      "c": {
+        "i": 3,
+        "v": "v"
+      },
+      "i": 2,
+      "t": "strong"
+    },
+    " perdront l’accès."
+  ],
+  "66d2133afce0f47a": [
+    "Les réponses que vous lisez sont envoyées à ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " via ",
+    {
+      "c": {
+        "i": 3,
+        "v": "v"
+      },
+      "i": 2,
+      "t": "strong"
+    },
+    ", qui facture sa clé d’API."
+  ],
   "d714166664a03cf0": [
     "Toutes les personnes qui utilisent ",
     {
@@ -23095,7 +23138,6 @@
   "6245b7bc0bbe2c25": "Fournisseur de lecture à voix haute",
   "16686b85fec51704": "Voix du système",
   "dae732e30148d98c": "Désactivé",
-  "d5d3f2346f187a20": "Gérer la clé de lecture à voix haute",
   "b4ce3aedbbaf7da7": "Modèle",
   "22ad648f364e866c": ["Le modèle ", ["company"], " qui lit les réponses à voix haute."],
   "46358e5ef2c56554": "Modèle de lecture à voix haute",
@@ -23134,7 +23176,6 @@
     }
   ],
   "26aafec418058787": "Sur cet appareil",
-  "6793112a0a873441": "Gérer la clé",
   "172bd168010e1783": "Aucun modèle vocal ne correspond.",
   "15cf1e5f6faf65ee": "Aucune voix ne correspond.",
   "466fedece1f482ae": "Modèle",

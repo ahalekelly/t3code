@@ -3887,6 +3887,7 @@
   "1772cf06f647b1bf": "A gravação de voz foi interrompida.",
   "5b8c82da953a2290": "A entrada de voz parou quando o app foi para segundo plano.",
   "1d14864a4e15c953": "Não foi possível concluir a gravação de voz.",
+  "f45f9e76b6c3d133": "A gravação foi interrompida e não pôde ser transcrita.",
   "30ddc1e7b6b674a5": "O rascunho mudou durante a entrada de voz. A transcrição não foi adicionada.",
   "b41988d3bac56d0c": "Nenhuma fala detectada.",
   "7f312331e19e4fea": "A transcrição ao vivo parou de responder.",
@@ -10914,6 +10915,7 @@
   "a15d535be88d2ed9": "O snapshot é grande demais para copiar.",
   "dfcaa7a8efd41b6e": "Você",
   "62ded9fcbceb5b7b": [["name"], " (convidado)"],
+  "7128577d087935ba": "Ditado",
   "2f61fd8d7d7dc60d": "Aguardando o agente ler isto. Ele lê os direcionamentos entre as etapas, depois que um comando em execução termina.",
   "90005ecaf617a07c": "Estava na fila e depois foi promovido para direcionar o turno ativo",
   "ad7ed8b0d622f0f2": "Direcionou o turno ativo",
@@ -20847,6 +20849,13 @@
       "v": "v"
     }
   ],
+  "299c9dc2b1cf077f": [
+    "Gerenciar a chave da ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "625f25278bc683ba": "Ambiente escolhido (indisponível)",
   "e69e34d4f44d4136": "Integrado",
   "cddc988a3dec56bf": "Usa o commit mais recente do branch remoto rastreado pelo branch base, mesmo que o nome seja diferente. Caso contrário, usa o branch de mesmo nome no origin. Usa seu branch local se esse branch remoto não existir.",
@@ -22929,6 +22938,40 @@
   "394673f8222519ae": "ou cole uma chave de API",
   "06b1ecea7b15828d": ["Ler respostas em voz alta com ", ["name"], "?"],
   "bee4ec4cd3cfddf7": "Atualizar a chave mantém a leitura em voz alta ativada.",
+  "2c1ae478fe97e3fa": [
+    "Todos que usam ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " para leitura em voz alta em ",
+    {
+      "c": {
+        "i": 3,
+        "v": "v"
+      },
+      "i": 2,
+      "t": "strong"
+    },
+    " perderão o acesso."
+  ],
+  "66d2133afce0f47a": [
+    "As respostas que você reproduz são enviadas à ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " por meio de ",
+    {
+      "c": {
+        "i": 3,
+        "v": "v"
+      },
+      "i": 2,
+      "t": "strong"
+    },
+    ", que cobra na chave de API dele."
+  ],
   "d714166664a03cf0": [
     "Todos que usam ",
     {
@@ -23000,7 +23043,6 @@
   "6245b7bc0bbe2c25": "Provedor de leitura em voz alta",
   "16686b85fec51704": "Vozes do sistema",
   "dae732e30148d98c": "Desativado",
-  "d5d3f2346f187a20": "Gerenciar chave de leitura em voz alta",
   "b4ce3aedbbaf7da7": "Modelo",
   "22ad648f364e866c": ["O modelo da ", ["company"], " que lê as respostas em voz alta."],
   "46358e5ef2c56554": "Modelo de leitura em voz alta",
@@ -23039,7 +23081,6 @@
     }
   ],
   "26aafec418058787": "Neste dispositivo",
-  "6793112a0a873441": "Gerenciar chave",
   "172bd168010e1783": "Nenhum modelo de voz corresponde.",
   "15cf1e5f6faf65ee": "Nenhuma voz corresponde.",
   "466fedece1f482ae": "Modelo",
