@@ -5,18 +5,14 @@ import {
   formatProviderSkillDisplayName,
   type InlineSkill,
 } from "./inlineSkills.ts";
-import { renderCodexInlineDirectivesAsMarkdown } from "./codexMarkdownDirectives.ts";
 import {
   artifactTemplateFromHastProperties,
   codexArtifactTemplatePresentationLabel,
 } from "./codexArtifactTemplates.ts";
-import { buildFileLinkParentSuffixByPath, fileLinkLabel } from "./fileLinks.ts";
+import { fileLinkLabel } from "./fileLinks.ts";
 import {
   classifyMarkdownImageSource,
   isMarkdownFileLinkLabel,
-  encodeMarkdownLinkBoundaryWhitespace,
-  extractMarkdownLinkHrefs,
-  extractInlineCodeSpans,
   inlineCodeFilePathCandidate,
   resolveMarkdownFileLink,
   shouldRenderMarkdownImageAsFileLink,
@@ -40,7 +36,6 @@ import {
   CHAT_MARKDOWN_REMARK_PLUGINS_WITH_BREAKS,
   CHAT_USER_MARKDOWN_REMARK_PLUGINS,
   chatMarkdownImageSource,
-  decodeMarkdownLinkEscapes,
   type ChatMarkdownImageProperties,
 } from "./markdownPipeline.ts";
 
@@ -75,18 +70,24 @@ interface TextTree {
   readonly children?: ReadonlyArray<TextTree>;
 }
 
+/** Where relative file links resolve from, and the home directory file chips write as `~`. */
+interface FindPaths {
+  readonly cwd?: string | undefined;
+  readonly homeDirectory?: string | undefined;
+}
+
 function markdownThreadFindText(
   markdown: string,
   {
     userMessage = false,
-    cwd,
+    paths: { cwd, homeDirectory },
     skills = [],
     lineBreaks = false,
     renderInsights = false,
     theme,
   }: {
     userMessage?: boolean;
-    cwd: string | undefined;
+    paths: FindPaths;
     skills?: readonly InlineSkill[];
     lineBreaks?: boolean;
     renderInsights?: boolean;
@@ -104,16 +105,6 @@ function markdownThreadFindText(
       : insightProcessor
     : processor;
   const tree = renderer.runSync(renderer.parse(markdown), markdown);
-  const paths = [
-    ...extractMarkdownLinkHrefs(renderCodexInlineDirectivesAsMarkdown(markdown)).map((href) =>
-      encodeMarkdownLinkBoundaryWhitespace(decodeMarkdownLinkEscapes(href), true),
-    ),
-    ...extractInlineCodeSpans(markdown).flatMap((span) => inlineCodeFilePathCandidate(span) ?? []),
-  ].flatMap((href) => {
-    const resolved = resolveMarkdownFileLink(href, cwd);
-    return resolved ? [resolved.position.path] : [];
-  });
-  const parentSuffixes = buildFileLinkParentSuffixByPath(paths);
   const segments: string[] = [];
   let text = "";
   const flush = () => {
@@ -165,7 +156,7 @@ function markdownThreadFindText(
       if (candidate && resolved) {
         const label = labelText(node);
         if (node.tagName === "a" && !isMarkdownFileLinkLabel(label, candidate)) text += `${label} `;
-        text += fileLinkLabel(resolved.position, parentSuffixes);
+        text += fileLinkLabel(resolved.position, homeDirectory);
         return;
       }
     }
@@ -209,18 +200,18 @@ function markdownThreadFindText(
 /** Plans render `$skill` tokens literally (no skill chips), so they are indexed as written. */
 export function searchablePlanSegments(
   markdown: string,
-  cwd?: string,
+  paths: FindPaths = {},
   theme?: "dark" | "light",
 ): readonly string[] {
   return [
     proposedPlanTitle(markdown) ?? "Proposed plan",
-    ...markdownThreadFindText(stripDisplayedPlanMarkdown(markdown), { cwd, theme }),
+    ...markdownThreadFindText(stripDisplayedPlanMarkdown(markdown), { paths, theme }),
   ];
 }
 
 export function searchableMessageSegments(
   message: Pick<OrchestrationV2ConversationMessage, "role" | "text" | "streaming" | "context">,
-  cwd?: string,
+  paths: FindPaths = {},
   skills: readonly InlineSkill[] = [],
   theme?: "dark" | "light",
 ): readonly string[] | null {
@@ -228,13 +219,13 @@ export function searchableMessageSegments(
     // Clients hide this prompt, so find must not match text nobody can see.
     if (isAttachmentOnlyBootstrapPrompt(message.text)) return [];
     const text = message.context ? message.text : upgradeLegacyContextMessage(message.text).text;
-    return markdownThreadFindText(text, { userMessage: true, cwd, skills, theme });
+    return markdownThreadFindText(text, { userMessage: true, paths, skills, theme });
   }
   if (message.role !== "assistant") return null;
   const text =
     !message.streaming && message.text.trim().length === 0 ? "(empty response)" : message.text;
   return markdownThreadFindText(text, {
-    cwd,
+    paths,
     skills,
     lineBreaks: shouldPreserveAssistantLineBreaks(message.text),
     renderInsights: true,

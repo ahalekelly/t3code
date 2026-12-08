@@ -1,31 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
-  buildFileLinkParentSuffixByPath,
+  fileLinkLabel,
   parseFileUrlHref,
   splitFilePathPosition,
   resolvePathLinkTarget,
 } from "./fileLinks.ts";
-
-describe("buildFileLinkParentSuffixByPath", () => {
-  it.each([
-    {
-      paths: ["/repo/src/index.ts", "/repo/test/index.ts"],
-      suffixes: [
-        ["/repo/src/index.ts", "repo/src"],
-        ["/repo/test/index.ts", "repo/test"],
-      ],
-    },
-    {
-      paths: ["/repo/a/src/index.ts", "/repo/b/src/index.ts"],
-      suffixes: [
-        ["/repo/a/src/index.ts", "a/src"],
-        ["/repo/b/src/index.ts", "b/src"],
-      ],
-    },
-  ])("preserves suffixes for $paths", ({ paths, suffixes }) => {
-    expect([...buildFileLinkParentSuffixByPath(paths)]).toEqual(suffixes);
-  });
-});
 
 describe("parseFileUrlHref", () => {
   it.each([
@@ -77,4 +56,15 @@ describe("resolvePathLinkTarget", () => {
       expect(resolvePathLinkTarget("~/notes.md:3", cwd)).toBe(expected);
     },
   );
+});
+
+describe("fileLinkLabel", () => {
+  it.each([
+    [{ path: "src/http.ts", line: 42, column: 7 }, "src/http.ts · L42:C7"],
+    [{ path: "src/http.ts", line: 42, endLine: 64 }, "src/http.ts · L42–64"],
+    // macOS file names can be NFD (decomposed Hangul jamo); the label shows composed syllables.
+    [{ path: "/repo/\u1109\u1175\u110b\u1161\u11ab" }, "/repo/\uc2dc\uc548"],
+  ])("labels %o", (file, label) => {
+    expect(fileLinkLabel(file, undefined)).toBe(label);
+  });
 });
