@@ -409,6 +409,7 @@ function VoiceActionButton({
 export function ComposerDictationError(props: {
   readonly error: string | null;
   readonly onDismiss: () => void;
+  readonly onTranscribeAgain: (() => void) | null;
 }) {
   const gt = useGT();
   if (!props.error) return null;
@@ -417,6 +418,22 @@ export function ComposerDictationError(props: {
       <Text accessibilityRole="alert" className="min-w-0 flex-1 text-sm text-danger-foreground">
         {props.error}
       </Text>
+      {props.onTranscribeAgain ? (
+        <Pressable
+          accessibilityLabel={gt`Transcribe the recording again`}
+          accessibilityRole="button"
+          className="size-7 items-center justify-center active:opacity-70"
+          hitSlop={8}
+          onPress={props.onTranscribeAgain}
+        >
+          <SymbolView
+            name="arrow.clockwise"
+            size={14}
+            tintColorClassName="accent-icon"
+            type="monochrome"
+          />
+        </Pressable>
+      ) : null}
       <Pressable
         accessibilityLabel={gt`Dismiss voice input error`}
         accessibilityRole="button"
@@ -527,6 +544,23 @@ export function ComposerDictationPrimaryAction({
   }
 
   return <ComposerDictationStartAction ref={ref} {...props} />;
+}
+
+export function ComposerDictationSendAction(props: {
+  readonly presentation: VoiceComposerPresentation;
+  readonly onSend: () => void;
+}) {
+  const gt = useGT();
+  if (props.presentation.trailingAction !== "confirm") return null;
+  return (
+    <VoiceActionButton
+      accessibilityLabel={gt`Finish dictation and send`}
+      disabled={!props.presentation.confirmationEnabled}
+      icon="arrow.up"
+      onPress={props.onSend}
+      variant="primary"
+    />
+  );
 }
 
 export function ComposerDictationStartAction({
