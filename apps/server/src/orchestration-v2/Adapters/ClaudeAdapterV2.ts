@@ -146,6 +146,7 @@ import {
   type ThreadId,
   resolveIdleCompaction,
   isDelegatedAppThread,
+  PROVIDER_PROCESS_SIGKILLED,
 } from "@t3tools/contracts";
 
 import { FILE_HEADERS_ONLY, formatPatch, structuredPatch } from "diff";
@@ -1090,11 +1091,14 @@ function claudeProcessExit(
   sdkError: unknown,
 ): { readonly status: string; readonly code: string } | undefined {
   if (typeof sdkError !== "object" || sdkError === null) return undefined;
-  const { errorClass, telemetryMessage } = sdkError as Record<string, unknown>;
+  const { errorClass, telemetryMessage, signal } = sdkError as Record<string, unknown>;
   return typeof errorClass === "string" &&
     CLAUDE_PROCESS_EXIT_ERROR_CLASSES.has(errorClass) &&
     typeof telemetryMessage === "string"
-    ? { status: telemetryMessage, code: errorClass }
+    ? {
+        status: telemetryMessage,
+        code: signal === "SIGKILL" ? PROVIDER_PROCESS_SIGKILLED : errorClass,
+      }
     : undefined;
 }
 
