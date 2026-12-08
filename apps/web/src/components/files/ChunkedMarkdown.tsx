@@ -19,7 +19,6 @@ import { countLineBreaks } from "./fullFileText";
 import { findMarkdownFragment, type MarkdownPiece } from "./markdownPieces";
 import { createPositionMemory, previewPositionKey } from "./previewPosition";
 import { RenderedMarkdownFind } from "./RenderedMarkdownFind";
-import { tildeHomePath } from "@t3tools/shared/path";
 
 const ESTIMATED_LINE_PX = 24;
 
@@ -31,12 +30,15 @@ const ESTIMATED_LINE_PX = 24;
 export function renderedMarkdownText(tree: Root, base: MarkdownLinkBase): string {
   const chips = markdownFileChips(tree, base);
   const chipLabel = (meta: MarkdownFileLinkMeta) =>
-    fileLinkLabel({
-      path: tildeHomePath(meta.filePath, base.homeDirectory),
-      ...(meta.line !== undefined ? { line: meta.line } : {}),
-      ...(meta.column !== undefined ? { column: meta.column } : {}),
-      ...(meta.endLine !== undefined ? { endLine: meta.endLine } : {}),
-    });
+    fileLinkLabel(
+      {
+        path: meta.filePath,
+        ...(meta.line !== undefined ? { line: meta.line } : {}),
+        ...(meta.column !== undefined ? { column: meta.column } : {}),
+        ...(meta.endLine !== undefined ? { endLine: meta.endLine } : {}),
+      },
+      base.homeDirectory,
+    );
 
   const blocks: string[] = [];
   let text = "";
@@ -232,10 +234,11 @@ export function ChunkedMarkdown(props: {
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
   const selectedRows = useSelectedRowIndices(container);
   const listRef = useRef<LegendListRef | null>(null);
-  const configAtom = serverEnvironment.configValueAtom(props.threadRef.environmentId);
-  const homeDirectory = useAtomValue(configAtom, (config) => config?.homeDirectory);
+  const homeDirectory = useAtomValue(
+    serverEnvironment.homeDirectoryAtom(props.threadRef.environmentId),
+  );
   const windowsDrivePaths = useAtomValue(
-    configAtom,
+    serverEnvironment.configValueAtom(props.threadRef.environmentId),
     (config) => config?.environment.capabilities.windowsDrivePaths,
   );
   const positionKey = previewPositionKey(

@@ -291,7 +291,9 @@ function fileLinkEntryJson(url: string, fileColor: string): string {
     url,
     color: fileColor,
     icon: `file-icons/pierre_${resolveMarkdownFileIcon(target.path)}.png`,
-    pill: markdownLinkPill(fileLinkLabel({ ...target, path: fileBasename(target.path) })),
+    pill: markdownLinkPill(
+      fileLinkLabel({ ...target, path: fileBasename(target.path) }, undefined),
+    ),
   };
   return JSON.stringify(entry);
 }
