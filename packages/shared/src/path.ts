@@ -133,7 +133,7 @@ export function stripSlashPrefixedWindowsDrive(path: string): string {
   return SLASH_PREFIXED_WINDOWS_DRIVE_PATTERN.test(path) ? path.slice(1) : path;
 }
 
-export function isPosixAbsolutePath(path: string): boolean {
+function isPosixAbsolutePath(path: string): boolean {
   return (
     path.startsWith("/") && !isNetworkPath(path) && !SLASH_PREFIXED_WINDOWS_DRIVE_PATTERN.test(path)
   );
@@ -183,6 +183,13 @@ export function workspaceRelativeFilePath(
     if (depth < 0) return null;
   }
   return relativePath;
+}
+
+/** `path` with the home directory written as `~`, or `path` itself outside home. */
+export function tildeHomePath(path: string, homeDirectory: string | undefined): string {
+  const relativePath = workspaceRelativeFilePath(path, homeDirectory);
+  if (relativePath === null) return path;
+  return relativePath === "." ? "~" : `~/${relativePath}`;
 }
 
 export function isAbsolutePath(value: string): boolean {
