@@ -26,6 +26,7 @@ import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActi
 import { SettingsScreen } from "../settings/components/SettingsScreen";
 import { SettingsSection } from "../settings/components/SettingsSection";
 import { SettingsSwitchRow } from "../settings/components/SettingsSwitchRow";
+import { readVoiceInputLog } from "../voice-input/voiceInputLog";
 import {
   formatStartupCrashReport,
   parseStartupCrashRecords,
@@ -89,6 +90,7 @@ export function SettingsDiagnosticsRouteScreen() {
   const state = useCrashLogState();
   const gt = useGT();
   const [copied, setCopied] = useState(false);
+  const [voiceLogCopied, setVoiceLogCopied] = useState(false);
 
   const records = state.status === "ready" ? state.records : [];
   const copyReport = async () => {
@@ -96,6 +98,10 @@ export function SettingsDiagnosticsRouteScreen() {
       target: "crash report",
     });
     if (ok) setCopied(true);
+  };
+  const copyVoiceLog = async () => {
+    const ok = await tryCopyTextWithHaptic(await readVoiceInputLog(), { target: "voice log" });
+    if (ok) setVoiceLogCopied(true);
   };
 
   return (
@@ -145,12 +151,23 @@ export function SettingsDiagnosticsRouteScreen() {
               disabled={state.status !== "ready"}
               onPress={() => void copyReport()}
             />
+            <SettingsActionRow
+              icon={voiceLogCopied ? "checkmark" : "mic"}
+              label={voiceLogCopied ? gt`Copied` : gt`Copy voice input log`}
+              onPress={() => void copyVoiceLog()}
+            />
           </SettingsSection>
           <Text className="px-2 text-sm leading-normal text-foreground-muted">
             <T>
               Paste the report into a GitHub issue. It contains the app version, the JavaScript
               error message, and the component stack. Error messages can quote values from the app,
               so read it over before sharing.
+            </T>
+          </Text>
+          <Text className="px-2 text-sm leading-normal text-foreground-muted">
+            <T>
+              The voice input log lists each dictation step with its timing and any error. It never
+              includes what you said.
             </T>
           </Text>
         </View>
