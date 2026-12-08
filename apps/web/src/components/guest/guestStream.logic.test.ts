@@ -1,5 +1,6 @@
 import {
   EventId,
+  GuestId,
   GuestMessageId,
   GuestShareId,
   MessageId,
@@ -157,6 +158,8 @@ describe("applyGuestStreamEvent", () => {
 describe("unplacedGuestMessages", () => {
   const message = (id: string, status: ThreadGuestMessage["status"], submittedAt: string) => ({
     id: GuestMessageId.make(id),
+    guestId: GuestId.make("guest:sam"),
+    guestName: "Sam",
     text: id,
     status,
     submittedAt,
