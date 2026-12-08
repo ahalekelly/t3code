@@ -119,7 +119,6 @@ vi.mock("../voice-input/voiceDestination", () => ({
     if (operation === "catalog")
       return {
         ...EMPTY_SPEECH_SYNTHESIS_CATALOG,
-        apiKeyProvider: "xai",
         error: mocks.catalogError,
       };
     if (operation === "keys") return { openai: false, xai: true, elevenlabs: true };
