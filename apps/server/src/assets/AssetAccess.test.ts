@@ -2043,15 +2043,15 @@ describe("AssetAccess", () => {
         ] as const;
 
         yield* TestClock.adjust("1 second");
-        const htmlFirst = yield* issueAssetUrl({ resource: htmlResource });
+        const htmlFirst = yield* issueAssetUrl({ sessionId: sessionId1, resource: htmlResource });
         const freshFirst = yield* Effect.forEach(freshResources, (resource) =>
-          issueAssetUrl({ resource }),
+          issueAssetUrl({ sessionId: sessionId1, resource }),
         );
 
         yield* TestClock.adjust("5 seconds");
-        const htmlSecond = yield* issueAssetUrl({ resource: htmlResource });
+        const htmlSecond = yield* issueAssetUrl({ sessionId: sessionId1, resource: htmlResource });
         const freshSecond = yield* Effect.forEach(freshResources, (resource) =>
-          issueAssetUrl({ resource }),
+          issueAssetUrl({ sessionId: sessionId1, resource }),
         );
 
         expect(htmlSecond).toEqual(htmlFirst);
@@ -2074,6 +2074,7 @@ describe("AssetAccess", () => {
           ),
         );
         const issued = yield* issueAssetUrl({
+          sessionId: sessionId1,
           resource: {
             _tag: "tool-output-image",
             threadId: screenshotItem.threadId,
@@ -2144,6 +2145,7 @@ describe("AssetAccess", () => {
           yield* fs.utimes(cssPath, firstModified, firstModified);
 
           const issued = yield* issueAssetUrl({
+            sessionId: sessionId1,
             resource: {
               _tag: "workspace-file",
               threadId: ThreadId.make("thread-preview-dep"),
