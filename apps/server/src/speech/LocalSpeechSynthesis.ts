@@ -1448,7 +1448,6 @@ const make = Effect.gen(function* () {
     );
     return {
       defaultModel: LOCAL_SYNTHESIS_MODELS[0]!.id,
-      apiKeyProvider: null,
       supportsModelSelection: LOCAL_SYNTHESIS_MODELS.length > 1,
       supportsVoiceSelection: true,
       speedAppliedByProvider: true,
