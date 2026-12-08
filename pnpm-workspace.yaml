@@ -122,6 +122,7 @@ overrides:
   mdast-util-to-hast: 13.2.1
   alchemy: "catalog:"
   expo-audio: 58.0.12
+  "@expo/image-utils@^0.12": 0.12.7
   expo-network: 58.0.5
   "@clerk/expo-native-components": 1.0.0
   "@cursor/sdk": 1.5.5
@@ -254,6 +255,8 @@ patchedDependencies:
   mdast-util-to-hast@13.2.1: patches/mdast-util-to-hast@13.2.1.patch
   expo-audio@58.0.12: patches/expo-audio@58.0.12.patch
   expo-video@58.0.14: patches/expo-video@58.0.14.patch
+  # Atomic cache writes: expo-splash-screen reads and writes one cached image from two parallel passes.
+  "@expo/image-utils@0.12.7": patches/@expo__image-utils@0.12.7.patch
   expo-network@58.0.5: patches/expo-network@58.0.5.patch
   "@clerk/expo-native-components@1.0.0": patches/@clerk__expo-native-components@1.0.0.patch
   "@alchemy.run/test@2.0.0-beta.85": patches/@alchemy.run__test@2.0.0-beta.85.patch
