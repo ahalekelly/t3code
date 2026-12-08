@@ -461,14 +461,6 @@ export async function pickComposerImages(input: { readonly existingCount: number
 
 export type ComposerMediaSource = "library" | "camera";
 
-async function isCameraUnavailableIosSimulator(): Promise<boolean> {
-  const [{ Platform }, { isDevice }] = await Promise.all([
-    import("react-native"),
-    import("expo-device"),
-  ]);
-  return Platform.OS === "ios" && !isDevice;
-}
-
 export async function pickComposerMedia(input: {
   readonly existingCount: number;
   readonly source?: ComposerMediaSource;
@@ -499,7 +491,8 @@ export async function pickComposerMedia(input: {
   }
 
   // Expo's iOS camera picker crashes rather than rejects where there is no camera.
-  if (input.source === "camera" && (await isCameraUnavailableIosSimulator())) {
+  // Never `import("react-native")` itself: its namespace runs every lazy getter, and release builds abort on one.
+  if (input.source === "camera" && (await import("./iosSimulator")).isIosSimulator) {
     return { attachments: [], error: m(msg("Could not open the camera.")) };
   }
 
