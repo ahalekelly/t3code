@@ -581,6 +581,7 @@ function SettingsScheduledTaskEditorScreen({ title }: { readonly title: string }
         : current,
     );
   const voiceInput = useVoiceInputController({
+    project: null,
     ownerKey,
     label: editor?.draft.title.trim() || title,
     selection,

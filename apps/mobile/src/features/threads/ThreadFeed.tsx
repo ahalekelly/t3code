@@ -137,6 +137,8 @@ import { isDuoDevice } from "../../lib/device-type";
 import {
   memo,
   useCallback,
+  createContext,
+  useContext,
   useEffect,
   useEffectEvent,
   useLayoutEffect,
@@ -164,6 +166,7 @@ import {
   type ColorValue,
   useWindowDimensions,
   View,
+  type ViewInstance,
 } from "react-native";
 import { Image as ExpoImage } from "expo-image";
 import { useResolveClassNames } from "uniwind";
@@ -190,7 +193,11 @@ import { MARKDOWN_IMAGE_MAX_WIDTH, resolveMarkdownImageDisplaySize } from "./mar
 import { FilePreviewModal, type FilePreviewSource } from "../../components/ui/FilePreviewModal";
 import { inlineFilePreviewKind, isPdfFile } from "../../lib/filePreview";
 import { ThreadInlineFilePreview } from "./ThreadInlineFilePreview";
-import { flattenThemeColor, themeColorWithContrast } from "../../lib/mobileTheme";
+import {
+  flattenThemeColor,
+  themeColorWithAlpha,
+  themeColorWithContrast,
+} from "../../lib/mobileTheme";
 import { PresentationSource } from "../../components/ui/NativePresentation";
 import { NativeScrollViewMarker } from "../../native/NativeScrollViewMarker";
 import Animated, { FadeIn, FadeInDown, type SharedValue } from "react-native-reanimated";
@@ -208,6 +215,7 @@ import {
   type MarkdownImageRenderer,
   type MarkdownImageSourceResolver,
   type MarkdownLinkCustomization,
+  type MarkdownSpeechBlocks,
   type NativeMarkdownTextStyle,
   type SelectableMarkdownSkill,
 } from "../../native/SelectableMarkdownText";
@@ -225,6 +233,9 @@ import { Menu } from "../../components/ui/Menu";
 import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
 import { useBarInset, useContentTopInset } from "../../components/ui/useBarInset";
 import { copyPromptLink } from "../prompt-links/prompt-link-actions";
+import { autoReadResponse } from "../../lib/autoReadResponse";
+import { ReadResponseButton } from "./ReadResponseButton";
+import { responseSpeech, useSpokenBlock } from "../../lib/responseSpeech";
 import {
   parseReviewCommentMessageSegments,
   reviewCommentChipLabel,
@@ -566,7 +577,7 @@ function AssistantForkButton(props: {
           })
           .finally(() => setBusy(false));
       }}
-      className="h-7 w-7 items-center justify-center disabled:opacity-40"
+      className="size-10 items-center justify-center disabled:opacity-40"
       style={
         Platform.OS === "android"
           ? { width: props.buttonSize, height: props.buttonSize }
@@ -1321,6 +1332,8 @@ interface MarkdownStyleSet {
   readonly nativeTextStyle: NativeMarkdownTextStyle;
 }
 
+const RevealSpokenBlockContext = createContext<(view: ViewInstance) => void>(() => {});
+
 const ARTIFACT_TEMPLATE_SYMBOL_BY_KIND: Record<
   CodexArtifactTemplate["artifactKind"],
   AppSymbolName
@@ -1378,6 +1391,8 @@ function ArtifactTemplateCard(props: {
 }
 
 const AssistantMarkdownContent = memo(function AssistantMarkdownContent(props: {
+  readonly speechScope?: string | undefined;
+  readonly speechMessageId?: string | undefined;
   readonly markdown: string;
   readonly environmentId: EnvironmentId;
   readonly citationSource?: Pick<AssistantCitation, "threadId" | "messageId">;
@@ -1418,6 +1433,21 @@ const AssistantMarkdownContent = memo(function AssistantMarkdownContent(props: {
   const threadIcons = useThreadChipIcons(props.environmentId, liveMarkdown);
   const withGallery = useFilePreviewGallery();
   const onImagePress = props.linkHandlers.onImagePress;
+  const spokenBlock = useSpokenBlock(props.speechScope ?? "", props.speechMessageId ?? "");
+  const revealBlock = useContext(RevealSpokenBlockContext);
+  const highlightColor = themeColorWithAlpha(useUniwindTheme()["--color-focus"], 0.14);
+  const speech = useMemo(
+    () =>
+      spokenBlock === undefined
+        ? undefined
+        : {
+            activeBlock: spokenBlock,
+            highlightColor,
+            onPressBlock: (block: number) => void responseSpeech.seekToBlock(block),
+            revealBlock,
+          },
+    [highlightColor, revealBlock, spokenBlock],
+  );
   const linkHandlers: MarkdownLinkHandlers = {
     ...props.linkHandlers,
     ...(onImagePress ? { onImagePress: (href: string) => onImagePress(href, withGallery) } : {}),
@@ -1462,6 +1492,7 @@ const AssistantMarkdownContent = memo(function AssistantMarkdownContent(props: {
         renderImage={props.renderImage}
         skills={props.skills}
         models={models}
+        speech={speech}
       />
       {quoteChoices.length > 0 && props.onCiteAssistantText ? (
         <Sheet title={gt`Choose quote source`} onClose={() => setQuoteSelection(null)}>
@@ -1501,6 +1532,7 @@ function AssistantMarkdownBlocks(props: {
   readonly renderImage: MarkdownImageRenderer;
   readonly skills?: ReadonlyArray<SelectableMarkdownSkill> | undefined;
   readonly models: ReturnType<typeof useModelMentions>;
+  readonly speech?: MarkdownSpeechBlocks | undefined;
 }) {
   const m = useMessages();
   const { blocks, definitions } = useMemo(() => {
@@ -1517,6 +1549,12 @@ function AssistantMarkdownBlocks(props: {
       definitions: props.definitions ?? (whole ? [] : markdownReferenceDefinitions(props.markdown)),
     };
   }, [m, props.markdown, props.definitions]);
+  // Folds and artifact templates split the message, so their block indices would not match the reading.
+  const [onlyBlock] = blocks;
+  const speech =
+    blocks.length === 1 && onlyBlock?.kind !== "details" && onlyBlock?.segments.length === 1
+      ? props.speech
+      : undefined;
   return blocks.map((block, blockIndex) => {
     if (block.kind === "details") {
       return (
@@ -1530,6 +1568,7 @@ function AssistantMarkdownBlocks(props: {
             markdown={block.body}
             definitions={definitions}
             citationPath={`${props.citationPath ?? ""}${blockIndex}/`}
+            speech={undefined}
           />
         </MarkdownDetailsFold>
       );
@@ -1566,6 +1605,7 @@ function AssistantMarkdownBlocks(props: {
           }
           {...props.linkHandlers}
           renderImage={props.renderImage}
+          speech={speech}
         />
       );
     });
@@ -2697,6 +2737,14 @@ function renderFeedEntry(
                   ·
                 </Text>
               ) : null}
+              {message.context?.dictation ? (
+                <SymbolView
+                  accessibilityLabel={m(msg("Dictated"))}
+                  name="mic"
+                  size={12}
+                  tintColor={iconSubtleColor}
+                />
+              ) : null}
               <Text className="font-t3-medium text-xs tabular-nums text-foreground-secondary">
                 {entry.pendingMessage &&
                 !entry.acknowledged &&
@@ -2763,6 +2811,12 @@ function renderFeedEntry(
         {renderedText.trim().length > 0 ? (
           <MarkdownImageAvailableWidthContext value={props.markdownContentWidth}>
             <AssistantMarkdownContent
+              speechScope={
+                Platform.OS === "ios"
+                  ? scopedThreadKey(props.environmentId, props.threadId)
+                  : undefined
+              }
+              speechMessageId={message.id}
               markdown={renderedText}
               environmentId={props.environmentId}
               citationSource={{ threadId: props.threadId, messageId: message.id }}
@@ -2782,8 +2836,12 @@ function renderFeedEntry(
           onPressPreview={props.onPressPreview}
           onPlaybackStart={props.onPlaybackStart}
         />
-        {showAssistantMeta ? (
-          <View className="mt-1 flex-row items-center gap-1">
+        <View
+          className={
+            showAssistantMeta ? "mt-1 flex-row items-center gap-2" : "flex-row items-center gap-2"
+          }
+        >
+          {showAssistantMeta ? (
             <CopyTextButton
               accessibilityLabel={m(msg("Copy message"))}
               text={renderedText}
@@ -2791,27 +2849,41 @@ function renderFeedEntry(
               buttonSize={props.replyActionSize.button}
               iconSize={props.replyActionSize.icon}
             />
+          ) : null}
+          {showAssistantMeta ? (
             <AssistantShareButton
               text={renderedText}
               iconColor={iconSubtleColor}
               buttonSize={props.replyActionSize.button}
               iconSize={props.replyActionSize.icon}
             />
-            {message.projectedItem ? (
-              <AssistantForkButton
-                environmentId={props.environmentId}
-                iconColor={iconSubtleColor}
-                buttonSize={props.replyActionSize.button}
-                iconSize={props.replyActionSize.icon}
-                projectedItem={message.projectedItem}
-                sourceTitle={props.threadTitle}
-              />
-            ) : null}
-            <Text className="font-t3-medium text-xs tabular-nums text-foreground-secondary">
+          ) : null}
+          {showAssistantMeta && message.projectedItem ? (
+            <AssistantForkButton
+              environmentId={props.environmentId}
+              iconColor={iconSubtleColor}
+              buttonSize={props.replyActionSize.button}
+              iconSize={props.replyActionSize.icon}
+              projectedItem={message.projectedItem}
+              sourceTitle={props.threadTitle}
+            />
+          ) : null}
+          {renderedText.trim().length > 0 ? (
+            <ReadResponseButton
+              scope={scopedThreadKey(props.environmentId, props.threadId)}
+              messageId={message.id}
+              title={props.threadTitle}
+              text={renderedText}
+              canStart={showAssistantMeta}
+              tintColor={iconSubtleColor}
+            />
+          ) : null}
+          {showAssistantMeta ? (
+            <Text className="font-t3-medium text-sm tabular-nums text-foreground-secondary">
               {props.formatMessageTime(message.updatedAt)}
             </Text>
-          </View>
-        ) : null}
+          ) : null}
+        </View>
       </Animated.View>
     );
   }
@@ -3228,6 +3300,15 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const [retainedMediaRowId, setRetainedMediaRowId] = useState<string | null>(null);
   const focused = useIsFocused();
   if (!focused && retainedMediaRowId !== null) setRetainedMediaRowId(null);
+  useFocusEffect(
+    useCallback(() => {
+      const scope = scopedThreadKey(props.environmentId, props.threadId);
+      return () => {
+        autoReadResponse.cancel(scope);
+        if (responseSpeech.getSnapshot()?.response.scope === scope) void responseSpeech.stop();
+      };
+    }, [props.environmentId, props.threadId]),
+  );
   const { themeAppearance } = useAppearancePreferences();
   const copyFeedbackTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const headerMaterialVisibleRef = useRef(false);
@@ -3347,7 +3428,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     () =>
       Platform.OS === "android"
         ? { button: androidButtonSize, icon: androidIconSize }
-        : { button: 28, icon: 13 },
+        : { button: 40, icon: 18 },
     [androidButtonSize, androidIconSize],
   );
   const screenColor = theme["--color-screen"];
@@ -4506,6 +4587,23 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     </DisclosureRow>
   );
 
+  const listFrameRef = useRef<ViewInstance>(null);
+  const revealSpokenBlock = useCallback(
+    (view: ViewInstance) => {
+      const list = listRef.current;
+      if (!list || !listFrameRef.current || list.getState().scrollVelocity !== 0) return;
+      listFrameRef.current.measureInWindow((_listX, listY, _listWidth, listHeight) => {
+        view.measureInWindow((_x, y, _width, height) => {
+          const top = listY + anchorTopInset + 12;
+          const bottom = listY + listHeight - bottomContentInset - 12;
+          if (y >= top && (y + height <= bottom || y - top < 1)) return;
+          void list.scrollToOffset({ offset: list.getState().scroll + y - top, animated: true });
+        });
+      });
+    },
+    [anchorTopInset, bottomContentInset, listRef],
+  );
+
   if (props.contentPresentation.kind === "unavailable" && props.queuedMessages.length === 0) {
     return (
       <View style={{ flex: 1, marginLeft: contentLeftInset, marginRight: contentRightInset }}>
@@ -4520,13 +4618,14 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     );
   }
 
-  return (
+  const feed = (
     <PresentationSource identifier={fileShareSourceIdentifier} style={{ flex: 1 }}>
       <View className="flex-1" onLayout={handleViewportLayout}>
         {/* In a split, rows only re-wrap in the render that hands the list its new width. A native
             column resize would re-wrap them first, and the list would place the taller or shorter
             rows at their old offsets until their measurements came back. */}
         <View
+          ref={listFrameRef}
           className="flex-1"
           style={splitLayout && viewportWidth > 0 ? { width: viewportWidth } : undefined}
         >
@@ -4689,6 +4788,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       </View>
     </PresentationSource>
   );
+  return <RevealSpokenBlockContext value={revealSpokenBlock}>{feed}</RevealSpokenBlockContext>;
 });
 
 function ThreadFeedGapControl(props: { onLoad: () => Promise<unknown> }) {

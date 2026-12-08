@@ -42,6 +42,7 @@ import {
   EyeIcon,
   type LucideIcon,
   MessagesSquareIcon,
+  MicIcon,
   MonitorUpIcon,
   Redo2Icon,
   PencilIcon,
@@ -1181,12 +1182,26 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
       {!folded || expanded ? (
         <div
           className={cn(
-            "flex w-full max-w-[80%] justify-end pe-1",
-            floatActions && "@min-[37rem]:hidden",
-            ACTIONS_REVEAL_CLASS_NAME,
+            "flex w-full max-w-[80%] items-center justify-end gap-2 pe-1",
+            floatActions && !row.message.context?.dictation && "@min-[37rem]:hidden",
           )}
         >
-          {messageActions}
+          <div
+            className={cn(
+              "flex justify-end",
+              floatActions && "@min-[37rem]:hidden",
+              ACTIONS_REVEAL_CLASS_NAME,
+            )}
+          >
+            {messageActions}
+          </div>
+          {row.message.context?.dictation ? (
+            <MicIcon
+              role="img"
+              aria-label={gt`Dictated`}
+              className="size-3 shrink-0 text-muted-foreground"
+            />
+          ) : null}
         </div>
       ) : null}
     </div>

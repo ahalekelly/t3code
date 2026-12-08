@@ -317,10 +317,15 @@ export const GuestMessageAttribution = Schema.Struct({
 });
 export type GuestMessageAttribution = typeof GuestMessageAttribution.Type;
 
+/** The user dictated the message. "read-aloud": its reply will also be spoken to them. */
+export const MessageDictation = Schema.Literals(["plain", "read-aloud"]);
+export type MessageDictation = typeof MessageDictation.Type;
+
 /** Structured context riding on a user message. Undecodable records are dropped, not fatal. */
 export const OrchestrationMessageContext = Schema.Struct({
   version: Schema.Literal(1),
   guest: Schema.optional(GuestMessageAttribution),
+  dictation: Schema.optional(MessageDictation),
   records: Schema.Array(Schema.Unknown)
     .check(
       Schema.isMaxLength(COMPOSER_CONTEXT_MAX_RECORDS),
@@ -340,3 +345,13 @@ export const OrchestrationMessageContext = Schema.Struct({
     ),
 });
 export type OrchestrationMessageContext = typeof OrchestrationMessageContext.Type;
+
+/** `context` marked with `dictation` alone, whatever dictation it carried before. */
+export function withMessageDictation(
+  context: OrchestrationMessageContext | undefined,
+  dictation: MessageDictation | undefined,
+): OrchestrationMessageContext | undefined {
+  if (context === undefined) return dictation && { version: 1, records: [], dictation };
+  const { dictation: _previous, ...rest } = context;
+  return dictation ? { ...rest, dictation } : rest;
+}
