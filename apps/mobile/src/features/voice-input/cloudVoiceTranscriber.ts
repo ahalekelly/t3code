@@ -86,10 +86,12 @@ export function createCloudVoiceTranscriber(
         locale,
         // OpenAI rejects recordings over about 23 minutes.
         recordingLimitSeconds: 20 * 60,
-        transcribe: (uri, options) =>
-          withUploadRecording(uri, (ogg) =>
+        transcribe: async (uri, options) => {
+          throwIfVoiceTranscriptionAborted(options.signal);
+          return withUploadRecording(uri, (ogg) =>
             transcribe(source, ogg, locale, phrases, apiKeys, options),
-          ),
+          );
+        },
       };
     },
   };

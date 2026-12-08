@@ -1,5 +1,9 @@
 import { requireNativeModule } from "expo";
 import { File } from "expo-file-system";
+import { msg } from "gt-react-native";
+
+import { VoiceTranscriptionError } from "@t3tools/client-runtime/voice-input";
+import { m } from "../i18n/messages";
 
 type OggOpusModule = { encodeOggOpus(uri: string): Promise<string> };
 
@@ -10,10 +14,19 @@ export async function withUploadRecording<T>(
 ): Promise<T> {
   // Resolved on use, so importing this never loads native code in tests.
   const native = requireNativeModule<OggOpusModule>("T3VoiceTranscription");
-  const ogg = await native.encodeOggOpus(uri);
+  const ogg = await native.encodeOggOpus(uri).catch((cause: unknown) => {
+    throw new VoiceTranscriptionError({
+      code: "transcription-failed",
+      message: m(msg("This recording couldn’t be read. Try recording again.")),
+      cause,
+    });
+  });
   try {
     return await upload(ogg);
   } finally {
-    new File(ogg).delete();
+    // iOS purges temporary files, so a failed delete must not replace the upload's outcome.
+    try {
+      new File(ogg).delete();
+    } catch {}
   }
 }
