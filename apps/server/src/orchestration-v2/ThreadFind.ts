@@ -7,6 +7,7 @@ import {
   ThreadId,
   TurnItemId,
 } from "@t3tools/contracts";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import { searchableMessageSegments, searchablePlanSegments } from "@t3tools/shared/threadFindText";
 import { countThreadSearchOccurrences } from "@t3tools/shared/threadSearch";
 import { htmlRenderFromToolItem, mcpAppFromToolItem } from "@t3tools/shared/toolOutput";
@@ -99,9 +100,10 @@ function textKey(
   });
 }
 
-function parseText(key: TextKey): readonly string[] {
+function parseText(key: TextKey, homeDirectory: string): readonly string[] {
+  const paths = { cwd: key.cwd, homeDirectory };
   return key.role === "plan"
-    ? searchablePlanSegments(key.text, key.cwd, key.theme)
+    ? searchablePlanSegments(key.text, paths, key.theme)
     : (searchableMessageSegments(
         {
           role: key.role,
@@ -109,7 +111,7 @@ function parseText(key: TextKey): readonly string[] {
           streaming: key.streaming,
           context: key.hasContext ? { version: 1, records: [] } : undefined,
         },
-        key.cwd,
+        paths,
         key.skills,
         key.theme,
       ) ?? []);
@@ -205,6 +207,7 @@ export const makeThreadFind = Effect.fn("makeThreadFind")(function* (
   >,
 ) {
   const sql = yield* SqlClient.SqlClient;
+  const homeDirectory = yield* HostProcess.HomeDirectory;
   const encodeCacheKey = Schema.encodeEffect(
     Schema.fromJsonString(
       Schema.Struct({
@@ -272,7 +275,10 @@ export const makeThreadFind = Effect.fn("makeThreadFind")(function* (
     });
   });
   const makeTextCache = (capacity: number) =>
-    Cache.make({ capacity, lookup: (key: TextKey) => Effect.sync(() => parseText(key)) });
+    Cache.make({
+      capacity,
+      lookup: (key: TextKey) => Effect.sync(() => parseText(key, homeDirectory)),
+    });
   // Text keys are message content, so entries never go stale. Cache TTL only expires on access
   // and would keep the last searched threads forever. Each search borrows this for its whole
   // stream, and all of it is dropped once Find is idle.

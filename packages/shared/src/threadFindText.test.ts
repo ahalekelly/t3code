@@ -29,8 +29,8 @@ it("excludes structured context chips without joining text across them", () => {
   ).toEqual(["before", "after"]);
 });
 
-const assistantSegments = (text: string, cwd?: string) =>
-  searchableMessageSegments({ role: "assistant", text, streaming: false }, cwd);
+const assistantSegments = (text: string, cwd?: string, homeDirectory?: string) =>
+  searchableMessageSegments({ role: "assistant", text, streaming: false }, { cwd, homeDirectory });
 
 it("searches displayed prose and file-chip labels without hidden paths", () => {
   expect(
@@ -45,7 +45,7 @@ it("searches displayed prose and file-chip labels without hidden paths", () => {
     " second /tmp/actual.ts",
   ]);
   expect(assistantSegments("See <code>./src/index.ts:42</code>.", "/work")).toEqual([
-    "See src/index.ts · L42.",
+    "See /work/src/index.ts · L42.",
   ]);
   expect(
     assistantSegments(
@@ -54,7 +54,7 @@ it("searches displayed prose and file-chip labels without hidden paths", () => {
     ),
   ).toEqual(["See ./src/index.ts:42", "./src/index.ts:42"]);
   expect(assistantSegments("[label](src/main.ts#L3C2)", "/workspace/repo")).toEqual([
-    "label src/main.ts · L3:C2",
+    "label /workspace/repo/src/main.ts · L3:C2",
   ]);
   expect(assistantSegments("[label](src/main.ts#L3C2)")).toEqual(["label"]);
   expect(
@@ -62,13 +62,13 @@ it("searches displayed prose and file-chip labels without hidden paths", () => {
       "[![a](https://example.com/a.png)](src/index.ts) [![b](https://example.com/b.png)](lib/index.ts)",
       "/workspace/repo",
     ),
-  ).toEqual(["src/index.ts lib/index.ts"]);
+  ).toEqual(["/workspace/repo/src/index.ts /workspace/repo/lib/index.ts"]);
   for (const text of [
     "[a](/repo/app/(a)/page.tsx) and [b](/repo/app/(b)/page.tsx)",
     String.raw`[a](/repo/app/\(a\)/page.tsx) and [b](/repo/app/\(b\)/page.tsx)`,
   ]) {
     expect(assistantSegments(text, "/repo")).toEqual([
-      "a app/(a)/page.tsx and b app/(b)/page.tsx",
+      "a /repo/app/(a)/page.tsx and b /repo/app/(b)/page.tsx",
     ]);
   }
   expect(
@@ -76,28 +76,31 @@ it("searches displayed prose and file-chip labels without hidden paths", () => {
       String.raw`[a](C:\repo\.a\page.tsx) and [b](C:\repo\.b\page.tsx)`,
       String.raw`C:\repo`,
     ),
-  ).toEqual(["a .a/page.tsx and b .b/page.tsx"]);
+  ).toEqual(["a C:/repo/.a/page.tsx and b C:/repo/.b/page.tsx"]);
   expect(
     assistantSegments(
       String.raw`[a](C:\repo\.a\x&amp;y\page.tsx) and [b](C:\repo\.b\x&amp;y\page.tsx)`,
       String.raw`C:\repo`,
     ),
-  ).toEqual(["a .a/x&y/page.tsx and b .b/x&y/page.tsx"]);
+  ).toEqual(["a C:/repo/.a/x&y/page.tsx and b C:/repo/.b/x&y/page.tsx"]);
   expect(
     assistantSegments("[a](/repo/a&amp;b/page.tsx) and [b](/repo/c&amp;d/page.tsx)", "/repo"),
-  ).toEqual(["a a&b/page.tsx and b c&d/page.tsx"]);
+  ).toEqual(["a /repo/a&b/page.tsx and b /repo/c&d/page.tsx"]);
   expect(
     assistantSegments("[a](</repo/a&b)/page.tsx>) and [b](</repo/c&d)/page.tsx>)", "/repo"),
-  ).toEqual(["a a&b)/page.tsx and b c&d)/page.tsx"]);
+  ).toEqual(["a /repo/a&b)/page.tsx and b /repo/c&d)/page.tsx"]);
   expect(
     assistantSegments("[a](/repo/a&b>c/page.tsx) and [b](/repo/c&d>e/page.tsx)", "/repo"),
-  ).toEqual(["a a&b>c/page.tsx and b c&d>e/page.tsx"]);
+  ).toEqual(["a /repo/a&b>c/page.tsx and b /repo/c&d>e/page.tsx"]);
   expect(
     assistantSegments(
       String.raw`[a](</repo/a\<b &amp;c/page.tsx>) and [b](</repo/d\<e &amp;f/page.tsx>)`,
       "/repo",
     ),
-  ).toEqual(["a a<b &c/page.tsx and b d<e &f/page.tsx"]);
+  ).toEqual(["a /repo/a<b &c/page.tsx and b /repo/d<e &f/page.tsx"]);
+  expect(
+    assistantSegments("[a](src/a.ts) and [b](/srv/b.ts)", "/home/me/repo", "/home/me"),
+  ).toEqual(["a ~/repo/src/a.ts and b /srv/b.ts"]);
 });
 
 it.each([
@@ -111,13 +114,17 @@ it.each([
     source: "user",
     cwd: "/workspace/repo",
     text: "See [src/notes.ts](src/notes.ts#L42-L64) and [src/notes.ts](src/notes.ts#L42-L70)",
-    expected: ["See src/notes.ts · L42–64 and src/notes.ts · L42–70"],
+    expected: [
+      "See /workspace/repo/src/notes.ts · L42–64 and /workspace/repo/src/notes.ts · L42–70",
+    ],
   },
   {
     source: "assistant",
     cwd: "/workspace/repo",
     text: "[Read notes](src/notes.ts:42-64) and `test/notes.ts:42-64`",
-    expected: ["Read notes src/notes.ts · L42–64 and test/notes.ts · L42–64"],
+    expected: [
+      "Read notes /workspace/repo/src/notes.ts · L42–64 and /workspace/repo/test/notes.ts · L42–64",
+    ],
   },
   {
     source: "assistant",
@@ -137,15 +144,15 @@ it.each([
     source: "plan",
     cwd: String.raw`\\server\share\repo`,
     text: "[notes.ts](file://server/share/repo/notes.ts#L42-L64) [other](file://other/share/notes.ts#L42-L64)",
-    expected: ["Proposed plan", "notes.ts · L42–64 other"],
+    expected: ["Proposed plan", String.raw`\\server\share\repo\notes.ts · L42–64 other`],
   },
 ] as const)(
   "indexes the displayed file range in $source text",
   ({ source, cwd, text, expected }) => {
     const segments =
       source === "plan"
-        ? searchablePlanSegments(text, cwd)
-        : searchableMessageSegments({ role: source, text, streaming: false }, cwd);
+        ? searchablePlanSegments(text, { cwd })
+        : searchableMessageSegments({ role: source, text, streaming: false }, { cwd });
     expect(segments).toEqual(expected);
   },
 );

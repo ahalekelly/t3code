@@ -18,7 +18,7 @@ import {
   shouldRenderMarkdownImageAsFileLink,
 } from "./markdownLinks.ts";
 import { mediaKindFromPath } from "./mediaPreview.ts";
-import { workspaceRelativeFilePath } from "./path.ts";
+import { tildeHomePath } from "./path.ts";
 import { upgradeLegacyContextMessage } from "./composerContextLegacy.ts";
 import {
   isAttachmentOnlyBootstrapPrompt,
@@ -104,18 +104,24 @@ interface TextTree {
   readonly children?: ReadonlyArray<TextTree>;
 }
 
+/** Where relative file links resolve from, and the home directory file chips write as `~`. */
+interface FindPaths {
+  readonly cwd?: string | undefined;
+  readonly homeDirectory?: string | undefined;
+}
+
 function markdownThreadFindText(
   markdown: string,
   {
     userMessage = false,
-    cwd,
+    paths: { cwd, homeDirectory },
     skills = [],
     lineBreaks = false,
     renderInsights = false,
     theme,
   }: {
     userMessage?: boolean;
-    cwd: string | undefined;
+    paths: FindPaths;
     skills?: readonly InlineSkill[];
     lineBreaks?: boolean;
     renderInsights?: boolean;
@@ -206,7 +212,7 @@ function markdownThreadFindText(
         }
         text += fileLinkLabel({
           ...resolved.position,
-          path: workspaceRelativeFilePath(resolved.position.path, cwd) ?? resolved.position.path,
+          path: tildeHomePath(resolved.position.path, homeDirectory),
         });
         return;
       }
@@ -278,18 +284,18 @@ function markdownThreadFindText(
 /** Plans render `$skill` tokens literally (no skill chips), so they are indexed as written. */
 export function searchablePlanSegments(
   markdown: string,
-  cwd?: string,
+  paths: FindPaths = {},
   theme?: "dark" | "light",
 ): readonly string[] {
   return [
     proposedPlanTitle(markdown) ?? "Proposed plan",
-    ...markdownThreadFindText(stripDisplayedPlanMarkdown(markdown), { cwd, theme }),
+    ...markdownThreadFindText(stripDisplayedPlanMarkdown(markdown), { paths, theme }),
   ];
 }
 
 export function searchableMessageSegments(
   message: Pick<OrchestrationV2ConversationMessage, "role" | "text" | "streaming" | "context">,
-  cwd?: string,
+  paths: FindPaths = {},
   skills: readonly InlineSkill[] = [],
   theme?: "dark" | "light",
 ): readonly string[] | null {
@@ -297,13 +303,13 @@ export function searchableMessageSegments(
     // Clients hide this prompt, so find must not match text nobody can see.
     if (isAttachmentOnlyBootstrapPrompt(message.text)) return [];
     const text = message.context ? message.text : upgradeLegacyContextMessage(message.text).text;
-    return markdownThreadFindText(text, { userMessage: true, cwd, skills, theme });
+    return markdownThreadFindText(text, { userMessage: true, paths, skills, theme });
   }
   if (message.role !== "assistant") return null;
   const text =
     !message.streaming && message.text.trim().length === 0 ? "(empty response)" : message.text;
   return markdownThreadFindText(text, {
-    cwd,
+    paths,
     skills,
     lineBreaks: shouldPreserveAssistantLineBreaks(message.text),
     renderInsights: true,
