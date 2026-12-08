@@ -748,6 +748,15 @@ export function withMessageSenderNote(
   return text === "" ? note : `${note}\n\n${text}`;
 }
 
+/** Tells the model a dictated message may contain misheard words. People never see it. */
+export function withDictationNote(
+  message: { readonly context?: OrchestrationMessageContext | undefined },
+  text: string,
+): string {
+  if (!message.context?.dictated || LEADING_COMMAND.test(text)) return text;
+  return `${text}\n\n(voice transcription, may contain errors)`;
+}
+
 export type OrchestrationV2GoalCommand =
   | { readonly type: "show" }
   | { readonly type: "clear" }

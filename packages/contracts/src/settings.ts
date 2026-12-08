@@ -1441,6 +1441,8 @@ export const CloudSpeechCredentials = Schema.Struct({
   xai: CloudSpeechCredential,
   openrouter: CloudSpeechCredential,
   elevenlabs: CloudSpeechCredential,
+  microsoftFree: CloudSpeechCredential,
+  microsoft: CloudSpeechCredential,
 });
 
 export const ServerSettings = Schema.Struct({
@@ -1483,7 +1485,14 @@ export const ServerSettings = Schema.Struct({
   enablePreviewTunnel: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   cloudSpeechCredentials: CloudSpeechCredentials.pipe(
     Schema.withDecodingDefault(
-      Effect.succeed({ openai: "", xai: "", openrouter: "", elevenlabs: "" }),
+      Effect.succeed({
+        openai: "",
+        xai: "",
+        openrouter: "",
+        elevenlabs: "",
+        microsoftFree: "",
+        microsoft: "",
+      }),
     ),
   ),
   speechModelId: Schema.String.pipe(
@@ -2212,6 +2221,8 @@ export const ServerSettingsPatch = Schema.Struct({
       xai: Schema.optionalKey(SettingsSecretValue),
       openrouter: Schema.optionalKey(SettingsSecretValue),
       elevenlabs: Schema.optionalKey(SettingsSecretValue),
+      microsoftFree: Schema.optionalKey(SettingsSecretValue),
+      microsoft: Schema.optionalKey(SettingsSecretValue),
     }),
   ),
   speechModelId: Schema.optionalKey(Schema.String),
