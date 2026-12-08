@@ -40,6 +40,8 @@ export type VoiceInputSnapshot = {
   /** The draft already held text when this recording began, so its meter must not cover it. */
   readonly draftHadText: boolean;
   readonly rawAudio: boolean;
+  /** The failed recording is kept, so `retry()` transcribes it again. */
+  readonly canTranscribeAgain: boolean;
 };
 
 export type VoiceRecordingSample = {
@@ -116,6 +118,7 @@ export class VoiceInputSession {
     pendingSendOwnerKey: null,
     draftHadText: false,
     rawAudio: false,
+    canTranscribeAgain: false,
   };
   private readonly listeners = new Set<() => void>();
   private audioLevels = SILENT_LEVELS;
@@ -130,6 +133,12 @@ export class VoiceInputSession {
       retryFailedRecording: true,
       canStart: () => dependencies.canStart(this.snapshot.rawAudio),
       getRecordingHandler: () => this.target?.recordingHandler ?? null,
+      retryFailedRecording: true,
+      onRecordingInterrupted: () => {
+        // What was captured lands in the draft for review instead of being sent.
+        this.pendingSend = null;
+        dependencies.onRecordingInterrupted?.();
+      },
       onStateChange: (state) => this.handleStateChange(state),
       waitForDraft: (signal) => this.target?.waitForDraft?.(signal),
       readDraft: () => {
@@ -238,10 +247,10 @@ export class VoiceInputSession {
   }
 
   retry(): Promise<void> {
-    // A fresh recording needs the composer's current model and attachment limits.
+    // Raw audio needs the composer's current model and attachment limits, so it records afresh there.
     if (!this.target || this.target.recordingHandler || this.snapshot.state.phase !== "error")
       return Promise.resolve();
-    return this.start(this.target);
+    return this.begin(this.target);
   }
 
   /** Finish recording and send once the audio or transcript is in the owner's draft. */
@@ -260,7 +269,14 @@ export class VoiceInputSession {
     return true;
   }
 
+  /** A new recording replaces a failed one kept for `retry()`. */
   start(target: VoiceInputTarget): Promise<void> {
+    if (!this.dependencies.canStart(Boolean(target.recordingHandler))) return Promise.resolve();
+    if (this.controller.hasRetryRecording) this.controller.cancel();
+    return this.begin(target);
+  }
+
+  private begin(target: VoiceInputTarget): Promise<void> {
     const rawAudio = Boolean(target.recordingHandler);
     if (!this.dependencies.canStart(rawAudio)) return Promise.resolve();
     if (voiceInputBlocksSubmission(this.controller.currentState)) return Promise.resolve();
@@ -317,6 +333,7 @@ export class VoiceInputSession {
       label: this.label,
       elapsedSeconds,
       pendingSendOwnerKey: this.pendingSend?.ownerKey ?? null,
+      canTranscribeAgain: this.controller.hasRetryRecording,
     });
     if (sendStep === "send") pendingSend?.send();
     if (state.phase === "recording" && previousPhase !== "recording") {
