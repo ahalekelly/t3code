@@ -1,10 +1,11 @@
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { useAtomValue } from "@effect/atom-react";
-import { AudioModule, RecordingPresets, type RecordingStatus } from "expo-audio";
+import { AudioModule, AudioQuality, type RecordingStatus } from "expo-audio";
 import { File } from "expo-file-system";
+import * as Haptics from "expo-haptics";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { useSyncExternalStore } from "react";
-import { Platform } from "react-native";
+import { AppState, Platform } from "react-native";
 import { Effect } from "effect";
 import { Atom, AtomRegistry, AsyncResult } from "effect/reactivity";
 import { makeMutable } from "react-native-reanimated";
@@ -15,19 +16,28 @@ import {
   preferredMicrophoneInput,
   rememberMicrophones,
 } from "../../lib/microphonePriority";
+import {
+  VOICE_TRANSCRIPTION_SOURCE_LABELS,
+  type CloudTranscriptionSource,
+} from "../../lib/voiceTranscriptionSources";
+import { holdBackgroundTime } from "../../native/voiceBackgroundTime";
 import { getLocalVoiceTranscriber } from "../../native/voiceTranscription";
 import { createVoiceRecorder } from "../../native/voiceRecorder";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
+import { voiceInputSettingsAtom } from "../../state/voiceSettings";
 import { getNativeShowcaseScene } from "../showcase/nativeShowcaseScene";
 import {
+  VoiceTranscriptionError,
   voiceInputBlocksSubmission,
   type VoiceTranscriber,
 } from "@t3tools/client-runtime/voice-input";
+import { createCloudVoiceTranscriber } from "./cloudVoiceTranscriber";
 import { createLazyVoiceRecorder } from "./lazyVoiceRecorder";
 import { VOICE_WAVEFORM_SAMPLE_COUNT } from "./voiceInputMetering";
 import { VoiceInputSession } from "./voiceInputSession";
 import { createVoiceRecordingPermission } from "./voiceRecordingPermission";
 import { voiceRouteAtom } from "./voiceDestination";
+import { logVoiceInput } from "./voiceInputLog";
 import { makePermissionStatusAtom } from "../../lib/permissionStatusAtom";
 import {
   acquireAudioSession,
@@ -35,17 +45,33 @@ import {
   releaseAudioSession,
 } from "../../lib/audioSession";
 
-// The native constructor expects platform-flattened options, as built by useAudioRecorder.
-const { ios: IOS_RECORDING_OPTIONS, android: ANDROID_RECORDING_OPTIONS } =
-  RecordingPresets.HIGH_QUALITY;
+// MAI-Transcribe reads FLAC and Ogg Opus but not AAC. iOS can't write Ogg; Android can't encode
+// FLAC. The native constructor expects platform-flattened options, as built by useAudioRecorder.
 const VOICE_RECORDING_OPTIONS = {
-  extension: RecordingPresets.HIGH_QUALITY.extension,
-  sampleRate: RecordingPresets.HIGH_QUALITY.sampleRate,
-  numberOfChannels: RecordingPresets.HIGH_QUALITY.numberOfChannels,
-  bitRate: RecordingPresets.HIGH_QUALITY.bitRate,
+  sampleRate: 16_000,
+  numberOfChannels: 1,
   isMeteringEnabled: true,
-  ...(Platform.OS === "ios" ? IOS_RECORDING_OPTIONS : ANDROID_RECORDING_OPTIONS),
+  ...(Platform.OS === "ios"
+    ? {
+        extension: ".flac",
+        outputFormat: "flac",
+        audioQuality: AudioQuality.MAX,
+        linearPCMBitDepth: 16,
+      }
+    : { extension: ".ogg", outputFormat: "ogg", audioEncoder: "opus", bitRate: 32_000 }),
 };
+
+/** Selecting a cloud source without its key is a setup mistake, not a reason to fall back. */
+function missingKeyTranscriber(source: CloudTranscriptionSource): VoiceTranscriber {
+  return {
+    prepare: async () => {
+      throw new VoiceTranscriptionError({
+        code: "unavailable",
+        message: `Add your ${VOICE_TRANSCRIPTION_SOURCE_LABELS[source]} API key in Settings → Voice.`,
+      });
+    },
+  };
+}
 
 function keepScreenAwake(tag: string): () => void {
   const activation = activateKeepAwakeAsync(tag);
@@ -66,9 +92,12 @@ export const localVoiceTranscriberAtom = makePermissionStatusAtom<
   read: () => getLocalVoiceTranscriber().catch(() => null),
 }).pipe(Atom.keepAlive);
 
+// Each foreground re-probe yields a new transcriber; composers re-render only when availability flips.
 const voiceInputAvailableAtom = Atom.make((get) => {
   const route = get(voiceRouteAtom);
-  if (route) return route.transcriber !== null;
+  if (route) return route.createTranscriber !== null;
+  const { transcriptionSource, transcriptionKeys } = get(voiceInputSettingsAtom);
+  if (transcriptionSource !== "local") return transcriptionKeys.length > 0;
   const transcriber = get(localVoiceTranscriberAtom);
   return transcriber !== null && transcriber !== "checking";
 });
@@ -81,6 +110,9 @@ export const voiceInputAtom = Atom.make((get) => {
   const registry = get.registry;
   // Mounted so the recorder can read known microphones synchronously.
   get.mount(mobilePreferencesAtom);
+  get.mount(localVoiceTranscriberAtom);
+  get.mount(voiceInputSettingsAtom);
+  let sendRequested = false;
   const audioLevels = makeMutable<ReadonlyArray<number>>(
     Array<number>(VOICE_WAVEFORM_SAMPLE_COUNT).fill(0),
   );
@@ -91,17 +123,23 @@ export const voiceInputAtom = Atom.make((get) => {
     void session.controller.appMovedToBackground();
   });
   const recorder = createLazyVoiceRecorder({
-    getDestination: () => (registry.get(voiceRouteAtom) === null ? "local" : "environment"),
+    // Cloud sources upload a recorded file, as environments do.
+    getDestination: () =>
+      registry.get(voiceRouteAtom) === null &&
+      registry.get(voiceInputSettingsAtom).transcriptionSource === "local"
+        ? "local"
+        : "environment",
     create: (destination) =>
       destination === "local"
         ? createVoiceRecorder(VOICE_RECORDING_OPTIONS)
         : new AudioModule.AudioRecorder(VOICE_RECORDING_OPTIONS),
     onStatus: (status: RecordingStatus) => {
-      session.controller.handleRecorderStatus({
+      void session.controller.handleRecorderStatus({
         isFinished: status.isFinished,
         hasError: status.hasError || status.mediaServicesDidReset === true,
         error: status.error,
         url: status.url,
+        interrupted: status.interrupted === true,
       });
     },
     selectInput: (inputs) => {
@@ -122,9 +160,19 @@ export const voiceInputAtom = Atom.make((get) => {
     recorder,
     getTranscriber: () => {
       const route = registry.get(voiceRouteAtom);
-      if (route) return route.transcriber;
-      const transcriber = registry.get(localVoiceTranscriberAtom);
-      return transcriber === "checking" ? null : transcriber;
+      const { transcriptionSource, transcriptionKeys } = registry.get(voiceInputSettingsAtom);
+      logVoiceInput("source", { source: route ? "environment" : transcriptionSource });
+      if (route) return route.createTranscriber?.(session.vocabulary) ?? null;
+      if (transcriptionSource === "local") {
+        const transcriber = registry.get(localVoiceTranscriberAtom);
+        return transcriber === "checking" ? null : transcriber;
+      }
+      if (transcriptionKeys.length === 0) return missingKeyTranscriber(transcriptionSource);
+      return createCloudVoiceTranscriber(
+        transcriptionSource,
+        transcriptionKeys,
+        session.vocabulary,
+      );
     },
     requestPermission: permission.requestPermission,
     configureRecording: async () => {
@@ -156,6 +204,7 @@ export const voiceInputAtom = Atom.make((get) => {
     },
     deleteRecording: (uri) => new File(uri).delete(),
     sampleRecording: () => {
+      if (AppState.currentState !== "active") return null;
       const status = recorder.getStatus();
       return status?.isRecording
         ? { durationMillis: status.durationMillis, metering: status.metering }
@@ -163,18 +212,42 @@ export const voiceInputAtom = Atom.make((get) => {
     },
     publishAudioLevels: (levels) => audioLevels.set(levels),
     keepAwake: () => keepScreenAwake(`voice-input:${++keepAwakeSequence}`),
+    onRecordingInterrupted: () => {
+      // What was captured lands in the draft for review instead of being sent.
+      sendRequested = false;
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    },
+    log: logVoiceInput,
+    holdBackgroundTime: () => holdBackgroundTime("Voice transcription"),
   });
+  // Settling without a commit (cancel, empty transcript, failed transcription)
+  // must not leave a later manual finish armed.
+  const unsubscribeSettled = session.subscribe(() => {
+    const { phase } = session.getSnapshot().state;
+    if (phase === "error" || phase === "idle") sendRequested = false;
+  });
+  const stopAndSend = () => {
+    if (session.controller.currentState.phase !== "recording") return;
+    sendRequested = true;
+    return session.controller.stop();
+  };
+  const takeSendRequest = () => {
+    const send = sendRequested;
+    sendRequested = false;
+    return send;
+  };
   get.subscribe(voiceRouteAtom, () => session.controller.cancel());
   get.addFinalizer(() => {
     permission.dispose();
+    unsubscribeSettled();
     session.dispose();
     recorder.release();
   });
-  return { session, audioLevels };
+  return { session, audioLevels, stopAndSend, takeSendRequest };
 }).pipe(Atom.keepAlive, Atom.withLabel("mobile:voice-input"));
 
 export function useGlobalVoiceInput() {
-  const { session, audioLevels } = useAtomValue(voiceInputAtom);
+  const { session, audioLevels, stopAndSend, takeSendRequest } = useAtomValue(voiceInputAtom);
   const isTranscriberAvailable = useAtomValue(voiceInputAvailableAtom);
   const snapshot = useSyncExternalStore(session.subscribe, session.getSnapshot);
   return {
@@ -184,6 +257,9 @@ export function useGlobalVoiceInput() {
     isBusy: voiceInputBlocksSubmission(snapshot.state),
     session,
     stop: () => session.controller.stop(),
+    stopAndSend,
+    transcribeAgain: () => void session.retry(),
+    takeSendRequest,
     cancel: () => session.controller.cancel(),
   };
 }

@@ -18,9 +18,11 @@ import {
   type EnvironmentId,
   MessageId,
   type ModelSelection,
+  type OrchestrationMessageContext,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   type RunId,
   type ThreadId,
+  withMessageDictation,
 } from "@t3tools/contracts";
 import { restoreAttachmentOnlyBootstrapPrompt } from "@t3tools/shared/composerContextReferences";
 import { trimMessageText } from "@t3tools/shared/model";
@@ -153,6 +155,8 @@ export interface QueuedRunEdit {
   readonly messageId: MessageId;
   readonly originalText: string;
   readonly existingAttachments: ReadonlyArray<ChatAttachment>;
+  /** The message's context, sent back with the edit so its records survive. */
+  readonly context: OrchestrationMessageContext | undefined;
   readonly modelSelection: ModelSelection;
   readonly followsThreadSelection: boolean;
 }
@@ -214,6 +218,7 @@ export function removeQueuedRunEditAttachment(ref: ThreadRef, attachmentId: stri
 export async function saveQueuedRunEdit(
   ref: ThreadRef,
   text: string,
+  dictated: boolean,
   added: ReadonlyArray<ChatAttachment> = [],
 ): Promise<string | null> {
   const key = threadKey(ref);
@@ -237,7 +242,11 @@ export async function saveQueuedRunEdit(
       runId: edit.runId,
       text: restoreAttachmentOnlyBootstrapPrompt(trimMessageText(text), attachments.length > 0),
       ...(edit.followsThreadSelection ? {} : { modelSelection: edit.modelSelection }),
-      edit: { messageId: edit.messageId, attachments },
+      edit: {
+        messageId: edit.messageId,
+        attachments,
+        context: withMessageDictation(edit.context, dictated),
+      },
     },
   });
   if (result._tag === "Success") {
