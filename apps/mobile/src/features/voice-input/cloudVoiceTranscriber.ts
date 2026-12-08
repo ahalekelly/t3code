@@ -14,15 +14,11 @@ import {
   VOICE_TRANSCRIPTION_SOURCE_LABELS,
   type CloudTranscriptionSource,
 } from "../../lib/voiceTranscriptionSources";
+import { withUploadRecording } from "../../native/voiceUploadRecording";
 import { logVoiceInput } from "./voiceInputLog";
 import type { SpeechVocabulary } from "./voiceInputSession";
 
 const isVoiceTranscriptionError = Schema.is(VoiceTranscriptionError);
-
-const RECORDING_MIME_TYPES: Readonly<Record<string, string>> = {
-  flac: "audio/flac",
-  ogg: "audio/ogg",
-};
 
 const PROVIDERS = {
   openai: {
@@ -88,7 +84,10 @@ export function createCloudVoiceTranscriber(
       const locale = Intl.DateTimeFormat().resolvedOptions().locale;
       return {
         locale,
-        transcribe: (uri, options) => transcribe(source, uri, locale, phrases, apiKeys, options),
+        transcribe: (uri, options) =>
+          withUploadRecording(uri, (ogg) =>
+            transcribe(source, ogg, locale, phrases, apiKeys, options),
+          ),
       };
     },
   };
@@ -102,9 +101,6 @@ async function transcribe(
   apiKeys: readonly string[],
   { signal }: VoiceTranscriptionOptions,
 ): Promise<string> {
-  const extension = uri.split(".").pop() ?? "";
-  const mimeType = RECORDING_MIME_TYPES[extension];
-  if (mimeType === undefined) throw new Error(`Unexpected recording format: ${uri}`);
   const provider = PROVIDERS[source];
   const label = VOICE_TRANSCRIPTION_SOURCE_LABELS[source];
   const now = new Date();
@@ -130,7 +126,8 @@ async function transcribe(
         httpMethod: "POST",
         uploadType: UploadType.MULTIPART,
         fieldName: provider.fieldName,
-        mimeType,
+        // OpenAI documents Ogg Opus; MAI-Transcribe reads it too.
+        mimeType: "audio/ogg",
         headers: provider.headers(apiKey),
         parameters: provider.parameters(locale, phrases),
         signal: upload.signal,

@@ -45,8 +45,10 @@ import {
   releaseAudioSession,
 } from "../../lib/audioSession";
 
-// MAI-Transcribe reads FLAC and Ogg Opus but not AAC. iOS can't write Ogg; Android can't encode
-// FLAC. The native constructor expects platform-flattened options, as built by useAudioRecorder.
+// Cloud sources upload 24 kb/s Ogg Opus. Android records it directly; iOS can't write Ogg, so it
+// records FLAC, which Apple Speech and environment decoding read, and encodes Ogg Opus for upload
+// (voiceUploadRecording). The native constructor expects platform-flattened options, as built by
+// useAudioRecorder.
 const VOICE_RECORDING_OPTIONS = {
   sampleRate: 16_000,
   numberOfChannels: 1,
@@ -58,7 +60,7 @@ const VOICE_RECORDING_OPTIONS = {
         audioQuality: AudioQuality.MAX,
         linearPCMBitDepth: 16,
       }
-    : { extension: ".ogg", outputFormat: "ogg", audioEncoder: "opus", bitRate: 32_000 }),
+    : { extension: ".ogg", outputFormat: "ogg", audioEncoder: "opus", bitRate: 24_000 }),
 };
 
 /** Selecting a cloud source without its key is a setup mistake, not a reason to fall back. */
