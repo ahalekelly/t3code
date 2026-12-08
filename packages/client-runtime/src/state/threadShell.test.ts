@@ -18,6 +18,7 @@ import { v2Now, v2ShellSnapshot, v2ThreadShell } from "./orchestrationV2TestFixt
 import { presentThreadShell } from "./models.ts";
 import { applyShellStreamEvent } from "./shellReducer.ts";
 import { isThreadWorking } from "./threadInbox.ts";
+import { resolveThreadListStatus } from "./threadStatus.ts";
 import { filterVisibleThreadListThreads } from "./threadList.ts";
 import { childThreadInputsTitle, createEnvironmentThreadShellAtoms } from "./threadShell.ts";
 
@@ -400,6 +401,59 @@ describe("v2 thread shell lists", () => {
     expect(isThreadWorking(registry.get(parent)!)).toBe(true);
     disposeInputs();
     disposeParent();
+    registry.dispose();
+  });
+
+  it("shows a parent working while any subagent below it works and waiting once all wait", () => {
+    const { registry, threads, snapshotAtom } = makeHarness();
+    const waitingOnThreads = {
+      status: "running" as const,
+      activeRunId: RunId.make("wait-run"),
+      latestRunId: RunId.make("wait-run"),
+      blockedOnThreadWait: true,
+    };
+    const subagentOf = (id: string, parentThreadId: ThreadId) => ({
+      ...v2ThreadShell,
+      id: ThreadId.make(id),
+      creationSource: "mcp" as const,
+      lineage: {
+        ...v2ThreadShell.lineage,
+        parentThreadId,
+        relationshipToParent: "subagent" as const,
+      },
+    });
+    const root = { ...v2ThreadShell, ...waitingOnThreads };
+    const child = { ...subagentOf("child", root.id), ...waitingOnThreads };
+    const grandchild = {
+      ...subagentOf("grandchild", child.id),
+      status: "running" as const,
+      activeRunId: RunId.make("grandchild-run"),
+      latestRunId: RunId.make("grandchild-run"),
+    };
+    const status = () =>
+      resolveThreadListStatus(
+        registry.get(threads.threadShellAtom({ environmentId, threadId: root.id }))!,
+      );
+    const dispose = registry.mount(threads.threadShellAtom({ environmentId, threadId: root.id }));
+    const show = (...shells: ReadonlyArray<OrchestrationV2ThreadShell>) =>
+      registry.set(snapshotAtom(environmentId), { ...v2ShellSnapshot, threads: shells });
+
+    show(root, child, grandchild);
+    expect(status()).toBe("working");
+
+    show(root, child, { ...grandchild, ...waitingOnThreads });
+    expect(status()).toBe("waiting");
+
+    const native = { ...subagentOf("native", child.id), creationSource: "provider" as const };
+    const childHoldingNative = {
+      ...child,
+      pendingBackgroundTasks: [
+        { taskId: "native", kind: "subagent" as const, childThreadId: native.id },
+      ],
+    };
+    show(root, childHoldingNative, native);
+    expect(status()).toBe("working");
+    dispose();
     registry.dispose();
   });
 
