@@ -1,4 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
+import { PROVIDER_PROCESS_SIGKILLED } from "@t3tools/contracts";
 
 import { Provider, Story, Thread } from "../Story.ts";
 
@@ -121,6 +122,36 @@ describe("Spec: Server Restart Continuation & Recovery", () => {
         assert.equal(p.runs.length, 1);
         assert.notEqual(p.runs[0]?.status, "running");
       }),
+    );
+  });
+
+  it.effect("continues a turn whose agent SIGKILL ended, until the crash budget runs out", () => {
+    const t1 = Thread.ref("sigkilled");
+    const killed = Provider.turnFailed(t1, {
+      class: "transport_error",
+      message: "Killed.",
+      code: PROVIDER_PROCESS_SIGKILLED,
+    });
+    const continues = [
+      Story.emit(killed),
+      ...Story.turnStarts(t1, /SIGKILL ended the agent runtime process[\s\S]*Continue where/),
+    ];
+    return autoContinueStory(
+      Story.runningTurn(t1, "run the tests"),
+      continues,
+      continues,
+      continues,
+      Story.emit(killed),
+      Story.runs(t1, ["failed", "failed", "failed", "failed"]),
+    );
+  });
+
+  it.effect("does not continue a turn that failed for another reason", () => {
+    const t1 = Thread.ref("failed-otherwise");
+    return autoContinueStory(
+      Story.runningTurn(t1, "run the tests"),
+      Story.emit(Provider.turnFailed(t1, { message: "Bad request." })),
+      Story.runs(t1, ["failed"]),
     );
   });
 });

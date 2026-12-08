@@ -1906,6 +1906,12 @@ export const GoogleAccountVerificationUrl = TrimmedNonEmptyString.check(
   ),
 );
 
+/**
+ * Failure code of a turn whose provider process died from SIGKILL, usually an out-of-memory
+ * killer. The server continues such turns.
+ */
+export const PROVIDER_PROCESS_SIGKILLED = "process_sigkilled";
+
 /** Producers must redact credentials from diagnostic text before construction. */
 export const OrchestrationV2ProviderFailure = Schema.Struct({
   class: OrchestrationV2ProviderFailureClass,
