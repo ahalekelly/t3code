@@ -2163,7 +2163,6 @@ function renderFeedEntry(
     return (
       <ThreadGuestPendingMessage
         threadRef={scopeThreadRef(props.environmentId, props.threadId)}
-        guestName={entry.guestName}
         message={entry.message}
         bubbleMaxWidth={props.duoColumns ? "85%" : props.userBubbleMaxWidth}
         renderAttachments={(attachments) => (
@@ -4142,7 +4141,6 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       m,
     ),
     guestShare,
-    m,
   );
   const pendingFoldMessageId =
     presentedFeed.findLast((entry) => entry.type === "pending-fold")?.messageId ?? null;

@@ -379,7 +379,7 @@ it.effect("hands out a link code or a guest link only within what the session it
       ),
     ).toMatchObject({ requiredPermission: AuthOrchestrationReadScope });
     expect(
-      yield* manager[WS_METHODS.guestShareCreate]({ threadId }).pipe(Effect.flip),
+      yield* manager[WS_METHODS.guestShareCreate]({ threadId, open: false }).pipe(Effect.flip),
     ).toMatchObject({ requiredPermission: AuthOrchestrationReadScope });
 
     const supervisor = yield* clientWith([
@@ -399,7 +399,7 @@ it.effect("hands out a link code or a guest link only within what the session it
       (yield* supervisor[WS_METHODS.peerLinksPairLink]({ environmentId, access: "auto" })).type,
     ).toBe("unsupported");
     expect(handled).toBe(1);
-    yield* supervisor[WS_METHODS.guestShareCreate]({ threadId }).pipe(Effect.exit);
+    yield* supervisor[WS_METHODS.guestShareCreate]({ threadId, open: false }).pipe(Effect.exit);
     expect(handled).toBe(2);
   }).pipe(Effect.scoped),
 );
