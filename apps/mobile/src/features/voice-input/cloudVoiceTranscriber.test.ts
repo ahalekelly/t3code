@@ -8,6 +8,9 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("./voiceInputLog", () => ({ logVoiceInput: vi.fn() }));
+vi.mock("../../native/voiceUploadRecording", () => ({
+  withUploadRecording: (uri: string, upload: (uri: string) => Promise<string>) => upload(uri),
+}));
 
 vi.mock("expo-file-system", () => ({
   File: class {
