@@ -23,7 +23,8 @@ export const GuestShareView = Schema.Struct({
   shareId: GuestShareId,
   title: Schema.String,
   guestName: TrimmedNonEmptyString,
-  expiresAt: IsoDateTime,
+  expiresAt: Schema.NullOr(IsoDateTime),
+  /** Only this guest's own messages. */
   messages: Schema.Array(ThreadGuestMessage),
   model: GuestThreadModel,
 });
