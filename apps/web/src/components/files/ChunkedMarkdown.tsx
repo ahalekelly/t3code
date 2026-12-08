@@ -25,7 +25,6 @@ import { selectRenderedContentOnSelectAll } from "./fileSurfaceChrome";
 import { createPositionMemory, previewPositionKey } from "./previewPosition";
 import { serverEnvironment } from "~/state/server";
 import { fileLinkLabel } from "@t3tools/shared/fileLinks";
-import { tildeHomePath } from "@t3tools/shared/path";
 import { maskMarkdownFrontmatter } from "@t3tools/shared/markdownFrontmatter";
 import { chatMarkdownImageSource } from "@t3tools/shared/markdownHast";
 import {
@@ -121,12 +120,15 @@ export function renderedMarkdownText(
   };
   collect(root);
   const chipLabel = (meta: MarkdownFileLinkMeta) =>
-    fileLinkLabel({
-      path: tildeHomePath(meta.filePath, base.homeDirectory),
-      ...(meta.line !== undefined ? { line: meta.line } : {}),
-      ...(meta.column !== undefined ? { column: meta.column } : {}),
-      ...(meta.endLine !== undefined ? { endLine: meta.endLine } : {}),
-    });
+    fileLinkLabel(
+      {
+        path: meta.filePath,
+        ...(meta.line !== undefined ? { line: meta.line } : {}),
+        ...(meta.column !== undefined ? { column: meta.column } : {}),
+        ...(meta.endLine !== undefined ? { endLine: meta.endLine } : {}),
+      },
+      base.homeDirectory,
+    );
 
   const blocks: string[] = [];
   let text = "";
@@ -276,8 +278,8 @@ export function ChunkedMarkdown(props: {
   const listRef = useRef<LegendListRef | null>(null);
   const math = useClientSettings((settings) => settings.mathRenderingEnabled);
   const homeDirectory = useAtomValue(
-    serverEnvironment.configValueAtom(props.threadRef.environmentId),
-  )?.homeDirectory;
+    serverEnvironment.homeDirectoryAtom(props.threadRef.environmentId),
+  );
   const positionKey = previewPositionKey(
     props.threadRef.environmentId,
     props.threadRef.threadId,

@@ -211,11 +211,12 @@ function markdownThreadFindText(
         if (node.tagName === "a" && !isMarkdownFileLinkLabel(labelText(node), candidate)) {
           node.children?.forEach((child) => visit(child, inPre, false, true, rawBreak));
         } else {
-          const path = tildeHomePath(resolved.position.path, homeDirectory);
           // A chip inside a link would nest links, so ChatMarkdown shows the alt text instead.
           if (node.tagName === "img" && inAnchor)
-            text += String(node.properties?.alt ?? "") || path;
-          else text += fileLinkLabel({ ...resolved.position, path });
+            text +=
+              String(node.properties?.alt ?? "") ||
+              tildeHomePath(resolved.position.path, homeDirectory);
+          else text += fileLinkLabel(resolved.position, homeDirectory);
         }
         return;
       }
