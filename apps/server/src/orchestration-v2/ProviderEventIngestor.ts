@@ -20,6 +20,7 @@ import {
   type OrchestrationV2Run,
   type OrchestrationV2Subagent,
   type OrchestrationV2ThreadProjection,
+  PROVIDER_PROCESS_OOM_KILLED,
 } from "@t3tools/contracts/orchestrationV2";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as Context from "effect/Context";
@@ -957,7 +958,7 @@ export const layer: Layer.Layer<
               }
               const occurredAt = yield* DateTime.now;
               const reported = (yield* agentScope.oomKilled(input.threadId))
-                ? { ...input.event.failure, message: "Killed: out of memory.", code: "oom_kill" }
+                ? { ...input.event.failure, message: "Killed: out of memory.", code: PROVIDER_PROCESS_OOM_KILLED }
                 : input.event.failure;
               // A proxied CLI can drop the reset time; the hub still knows when its pool refills.
               const endpoint =

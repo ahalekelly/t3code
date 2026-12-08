@@ -142,6 +142,7 @@ import {
   parseGoalCommand,
   OrchestrationV2ProviderGoal,
   isDelegatedAppThread,
+  PROVIDER_PROCESS_SIGKILLED,
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2ExecutionNode,
   type OrchestrationV2ProviderFailure,
@@ -1040,11 +1041,14 @@ function claudeProcessExit(
   sdkError: unknown,
 ): { readonly status: string; readonly code: string } | undefined {
   if (typeof sdkError !== "object" || sdkError === null) return undefined;
-  const { errorClass, telemetryMessage } = sdkError as Record<string, unknown>;
+  const { errorClass, telemetryMessage, signal } = sdkError as Record<string, unknown>;
   return typeof errorClass === "string" &&
     CLAUDE_PROCESS_EXIT_ERROR_CLASSES.has(errorClass) &&
     typeof telemetryMessage === "string"
-    ? { status: telemetryMessage, code: errorClass }
+    ? {
+        status: telemetryMessage,
+        code: signal === "SIGKILL" ? PROVIDER_PROCESS_SIGKILLED : errorClass,
+      }
     : undefined;
 }
 
