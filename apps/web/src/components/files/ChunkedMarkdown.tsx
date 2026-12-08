@@ -19,6 +19,7 @@ import { countLineBreaks } from "./fullFileText";
 import { findMarkdownFragment, type MarkdownPiece } from "./markdownPieces";
 import { createPositionMemory, previewPositionKey } from "./previewPosition";
 import { RenderedMarkdownFind } from "./RenderedMarkdownFind";
+import { tildeHomePath } from "@t3tools/shared/path";
 
 const ESTIMATED_LINE_PX = 24;
 
@@ -31,7 +32,7 @@ export function renderedMarkdownText(tree: Root, base: MarkdownLinkBase): string
   const chips = markdownFileChips(tree, base);
   const chipLabel = (meta: MarkdownFileLinkMeta) =>
     fileLinkLabel({
-      path: meta.workspaceRelativePath ?? meta.filePath,
+      path: tildeHomePath(meta.filePath, base.homeDirectory),
       ...(meta.line !== undefined ? { line: meta.line } : {}),
       ...(meta.column !== undefined ? { column: meta.column } : {}),
       ...(meta.endLine !== undefined ? { endLine: meta.endLine } : {}),

@@ -20,7 +20,7 @@ import {
   shouldRenderMarkdownImageAsFileLink,
 } from "./markdownLinks.ts";
 import { mediaKindFromPath } from "./mediaPreview.ts";
-import { isWindowsDrivePath, workspaceRelativeFilePath } from "./path.ts";
+import { isWindowsDrivePath, tildeHomePath } from "./path.ts";
 import { upgradeLegacyContextMessage } from "./composerContextLegacy.ts";
 import {
   isAttachmentOnlyBootstrapPrompt,
@@ -162,26 +162,29 @@ function plainTextThreadFindSegments(markdown: string, preserveBreaks: boolean):
   return segments;
 }
 
+/** Where file links resolve from, the home directory chips write as `~`, and whether the host opens `C:\x`. */
+interface FindPaths {
+  readonly cwd?: string | undefined;
+  readonly homeDirectory?: string | undefined;
+  readonly windowsDrivePaths?: boolean | undefined;
+}
+
 function markdownThreadFindText(
   markdown: string,
   {
     userMessage = false,
-    cwd,
+    paths: { cwd, homeDirectory, windowsDrivePaths },
     skills = [],
     lineBreaks = false,
     renderInsights = false,
     theme,
-    windowsDrivePaths,
-    homeDirectory,
   }: {
     userMessage?: boolean;
-    cwd: string | undefined;
+    paths: FindPaths;
     skills?: readonly InlineSkill[];
     lineBreaks?: boolean;
     renderInsights?: boolean;
     theme: "dark" | "light" | undefined;
-    windowsDrivePaths: boolean | undefined;
-    homeDirectory: string | undefined;
   },
 ): string[] {
   const fast = plainTextThreadFindSegments(markdown, userMessage || lineBreaks);
@@ -275,8 +278,7 @@ function markdownThreadFindText(
         if (node.tagName === "a" && !isMarkdownFileLinkLabel(labelText(node), candidate)) {
           node.children?.forEach((child) => visit(child, inPre, false, true, rawBreak));
         } else {
-          const path =
-            workspaceRelativeFilePath(resolved.position.path, cwd) ?? resolved.position.path;
+          const path = tildeHomePath(resolved.position.path, homeDirectory);
           // A chip inside a link would nest links, so ChatMarkdown shows the alt text instead.
           if (node.tagName === "img" && inAnchor)
             text += String(node.properties?.alt ?? "") || path;
@@ -359,53 +361,35 @@ function markdownThreadFindText(
 /** Plans render `$skill` tokens literally (no skill chips), so they are indexed as written. */
 export function searchablePlanSegments(
   markdown: string,
-  cwd?: string,
+  paths: FindPaths = {},
   theme?: "dark" | "light",
-  windowsDrivePaths?: boolean,
-  homeDirectory?: string,
 ): readonly string[] {
   return [
     proposedPlanTitle(markdown) ?? "Proposed plan",
-    ...markdownThreadFindText(stripDisplayedPlanMarkdown(markdown), {
-      cwd,
-      theme,
-      windowsDrivePaths,
-      homeDirectory,
-    }),
+    ...markdownThreadFindText(stripDisplayedPlanMarkdown(markdown), { paths, theme }),
   ];
 }
 
 export function searchableMessageSegments(
   message: Pick<OrchestrationV2ConversationMessage, "role" | "text" | "streaming" | "context">,
-  cwd?: string,
+  paths: FindPaths = {},
   skills: readonly InlineSkill[] = [],
   theme?: "dark" | "light",
-  windowsDrivePaths?: boolean,
-  homeDirectory?: string,
 ): readonly string[] | null {
   if (message.role === "user") {
     // Clients hide this prompt, so find must not match text nobody can see.
     if (isAttachmentOnlyBootstrapPrompt(message.text)) return [];
     const text = message.context ? message.text : upgradeLegacyContextMessage(message.text).text;
-    return markdownThreadFindText(text, {
-      userMessage: true,
-      cwd,
-      skills,
-      theme,
-      windowsDrivePaths,
-      homeDirectory,
-    });
+    return markdownThreadFindText(text, { userMessage: true, paths, skills, theme });
   }
   if (message.role !== "assistant") return null;
   const text =
     !message.streaming && message.text.trim().length === 0 ? "(empty response)" : message.text;
   return markdownThreadFindText(blankCodexQuestionFences(text), {
-    cwd,
+    paths,
     skills,
     lineBreaks: shouldPreserveAssistantLineBreaks(message.text),
     renderInsights: true,
     theme,
-    windowsDrivePaths,
-    homeDirectory,
   });
 }
