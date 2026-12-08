@@ -17,7 +17,7 @@ import {
 } from "@t3tools/shared/markdownLinks";
 import { maskMarkdownFrontmatter } from "@t3tools/shared/markdownFrontmatter";
 import { taskListMarkerOffset } from "@t3tools/shared/markdownTaskEdits";
-import { isHostPath, resolveWorkspaceFilePath } from "@t3tools/shared/path";
+import { isHostPath, resolveWorkspaceFilePath, tildeHomePath } from "@t3tools/shared/path";
 import { usePullRequestLinking } from "~/hooks/usePullRequestLinking";
 import {
   AuthFilesystemReadScope,
@@ -472,6 +472,7 @@ function markdownServerConfigFields(config: ServerConfig | null, serverBrowser: 
     issuesEnabled: config?.environment.capabilities.issues === true,
     serverBrowser,
     isMacOS: config?.environment.platform.os === "darwin",
+    homeDirectory: config?.homeDirectory,
     availableEditors: config?.availableEditors ?? NO_MARKDOWN_EDITORS,
     revealInFileManager:
       config?.shellRevealInFileManager === true && config.availableEditors.includes("file-manager")
@@ -489,6 +490,7 @@ function markdownServerConfigFieldsEqual(
     previous.issuesEnabled === next.issuesEnabled &&
     previous.serverBrowser === next.serverBrowser &&
     previous.isMacOS === next.isMacOS &&
+    previous.homeDirectory === next.homeDirectory &&
     previous.revealInFileManager === next.revealInFileManager &&
     previous.availableEditors.length === next.availableEditors.length &&
     previous.availableEditors.every((editor, index) => editor === next.availableEditors[index])
@@ -746,6 +748,7 @@ function useChatMarkdownState(
     availableEditors,
     revealInFileManager,
     isMacOS,
+    homeDirectory,
     serverBrowser,
   } = useAtomValue(markdownServerConfigFieldsAtom(environmentId));
   const canPreviewFiles =
@@ -1069,7 +1072,7 @@ function useChatMarkdownState(
         panelPath={isAppBundle ? null : panelPath}
         line={fileLinkMeta.line}
         label={fileLinkLabel({
-          path: fileLinkMeta.workspaceRelativePath ?? fileLinkMeta.filePath,
+          path: tildeHomePath(fileLinkMeta.filePath, homeDirectory),
           ...(fileLinkMeta.line !== undefined ? { line: fileLinkMeta.line } : {}),
           ...(fileLinkMeta.column !== undefined ? { column: fileLinkMeta.column } : {}),
           ...(fileLinkMeta.endLine !== undefined ? { endLine: fileLinkMeta.endLine } : {}),
