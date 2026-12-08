@@ -3858,6 +3858,7 @@
   "1772cf06f647b1bf": "Röstinspelningen avbröts.",
   "5b8c82da953a2290": "Röstinmatningen stoppades när appen flyttades till bakgrunden.",
   "1d14864a4e15c953": "Kunde inte slutföra röstinspelningen.",
+  "f45f9e76b6c3d133": "Inspelningen avbröts och kunde inte transkriberas.",
   "30ddc1e7b6b674a5": "Utkastet ändrades medan röstinmatningen pågick. Transkriptionen lades inte till.",
   "b41988d3bac56d0c": "Inget tal upptäcktes.",
   "7f312331e19e4fea": "Livetranskriberingen slutade svara.",
@@ -10878,6 +10879,7 @@
   "a15d535be88d2ed9": "Ögonblicksbilden är för stor för att kopieras.",
   "dfcaa7a8efd41b6e": "Du",
   "62ded9fcbceb5b7b": [["name"], " (gäst)"],
+  "7128577d087935ba": "Dikterat",
   "2f61fd8d7d7dc60d": "Väntar på att agenten ska läsa det här. Den läser omstyrningar mellan stegen, efter att ett körande kommando är klart.",
   "90005ecaf617a07c": "Köades först och flyttades sedan upp för att styra om den aktiva omgången",
   "ad7ed8b0d622f0f2": "Styrde om den aktiva omgången",
@@ -20819,6 +20821,13 @@
       "v": "v"
     }
   ],
+  "299c9dc2b1cf077f": [
+    "Hantera nyckel för ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "625f25278bc683ba": "Vald miljö (inte tillgänglig)",
   "e69e34d4f44d4136": "Inbyggd",
   "cddc988a3dec56bf": "Använder den senaste commiten i basgrenens spårade fjärrgren, även om namnet skiljer sig. Annars används grenen med samma namn på origin. Använder din lokala gren om fjärrgrenen saknas.",
@@ -22959,6 +22968,40 @@
   "394673f8222519ae": "eller klistra in en API-nyckel",
   "06b1ecea7b15828d": ["Läsa upp svar med ", ["name"], "?"],
   "bee4ec4cd3cfddf7": "Uppläsningen förblir på när du uppdaterar nyckeln.",
+  "2c1ae478fe97e3fa": [
+    "Alla som använder ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " för uppläsning på ",
+    {
+      "c": {
+        "i": 3,
+        "v": "v"
+      },
+      "i": 2,
+      "t": "strong"
+    },
+    " förlorar åtkomsten."
+  ],
+  "66d2133afce0f47a": [
+    "Svar som du spelar upp skickas till ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " via ",
+    {
+      "c": {
+        "i": 3,
+        "v": "v"
+      },
+      "i": 2,
+      "t": "strong"
+    },
+    ", som debiterar sin API-nyckel."
+  ],
   "d714166664a03cf0": [
     "Alla som använder ",
     {
@@ -23030,7 +23073,6 @@
   "6245b7bc0bbe2c25": "Uppläsningsleverantör",
   "16686b85fec51704": "Systemröster",
   "dae732e30148d98c": "Av",
-  "d5d3f2346f187a20": "Hantera uppläsningsnyckel",
   "b4ce3aedbbaf7da7": "Modell",
   "22ad648f364e866c": [["company"], "-modellen som läser upp svar."],
   "46358e5ef2c56554": "Uppläsningsmodell",
@@ -23069,7 +23111,6 @@
     }
   ],
   "26aafec418058787": "På den här enheten",
-  "6793112a0a873441": "Hantera nyckel",
   "172bd168010e1783": "Ingen talmodell matchar.",
   "15cf1e5f6faf65ee": "Ingen röst matchar.",
   "466fedece1f482ae": "Modell",

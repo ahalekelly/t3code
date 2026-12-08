@@ -15232,5 +15232,32 @@
     ")"
   ],
   "c868b348e6b2f4b0": "Usuń z kolejki",
-  "a8edc9a3b31cf829": "Usuń z kolejki?"
+  "a8edc9a3b31cf829": "Usuń z kolejki?",
+  "f45f9e76b6c3d133": "Nagranie zostało przerwane i nie udało się go przetranskrybować.",
+  "f0b9a0503c9a9b0a": "Azure Speech bezpłatny (F0)",
+  "b14dbbd299fa1bea": "Klucz F0 z West US 2",
+  "db5ff7363c091dbb": "Azure Speech płatny (S0)",
+  "c261a5e12c9efb1d": "Klucz S0 z West US 2",
+  "961e036016b73b93": "Kopiuj dziennik wprowadzania głosowego",
+  "a3f0f8b236ff45c6": "Dziennik wprowadzania głosowego pokazuje każdy krok dyktowania z czasem trwania i ewentualnymi błędami. Nigdy nie zawiera tego, co powiedziałeś.",
+  "06fd2393dc9c225c": ["Usunąć klucz API ", ["label"], "?"],
+  "35522abd50d2f4ba": "Najpierw go skopiuj, jeśli nie masz go zapisanego gdzie indziej.",
+  "d312be5557672592": "Usuń",
+  "f65f505771ee2ad2": ["Nagrania są wysyłane do ", ["company"], " z kluczem API podanym poniżej."],
+  "0a9da88de55937b9": "Klucze API",
+  "0a83947662ffaa9e": "Klucze pozostają w bezpiecznym magazynie tego urządzenia. Klucze Azure pochodzą z zasobów Speech w West US 2; bezpłatny klucz F0 jest używany do wyczerpania miesięcznego limitu, a potem płatny klucz S0 do czasu jego odnowienia.",
+  "4147e2b727ce84bb": ["Klucz API ", ["label"]],
+  "a728e94cde6c8de9": ["Kopiuj klucz API ", ["label"]],
+  "24d8f6a402daa863": ["Usuń klucz API ", ["label"]],
+  "3f7e3d5f5b5599ae": "klucze api",
+  "7128577d087935ba": "Podyktowane",
+  "0a00fa18d854f371": "Przetranskrybuj nagranie ponownie",
+  "55bbd402830cec51": "Transkrybuj ponownie",
+  "1ab99e26ac33b4ae": [
+    "Odtwarzane odpowiedzi są wysyłane do ",
+    ["company"],
+    " przez ",
+    ["environment"],
+    ", które płaci za nie swoim kluczem API."
+  ]
 }
