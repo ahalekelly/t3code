@@ -81,7 +81,9 @@ import {
 import {
   clearComposerDraft,
   composerDraftContext,
+  composerDraftMessageContext,
   freshSessionAtom,
+  setComposerDraftDictated,
   readComposerDraft,
   restoreComposerDraft,
   setComposerDraftText,
@@ -383,16 +385,20 @@ const citationInserters = new Map<string, (citation: AssistantCitation) => void>
 
 const draftKeyOf = (ref: ScopedThreadRef) => `${ref.environmentId}:${ref.threadId}`;
 
-/** Puts `text` in the thread's composer, if it is on screen. */
-export function loadComposerDraft(ref: ScopedThreadRef, text: string): void {
-  draftLoaders.get(draftKeyOf(ref))?.(text);
+/** Puts `text`, dictated or not, in the thread's composer, if it is on screen. */
+export function loadComposerDraft(ref: ScopedThreadRef, text: string, dictated: boolean): void {
+  const loader = draftLoaders.get(draftKeyOf(ref));
+  if (!loader) return;
+  loader(text);
+  setComposerDraftDictated(draftKeyOf(ref), dictated);
 }
 
-/** Puts `text` in the thread's composer now if it is on screen, else its saved draft. */
-export function queueComposerDraft(ref: ScopedThreadRef, text: string): void {
+/** Puts `text`, dictated or not, in the thread's composer now if on screen, else its saved draft. */
+export function queueComposerDraft(ref: ScopedThreadRef, text: string, dictated: boolean): void {
   const loader = draftLoaders.get(draftKeyOf(ref));
   if (loader) loader(text);
   else setComposerDraftText(draftKeyOf(ref), text);
+  setComposerDraftDictated(draftKeyOf(ref), dictated);
 }
 
 /** Inserts an assistant citation chip into the thread's composer and focuses it. */
@@ -621,6 +627,7 @@ export function Composer(props: {
       } else {
         setComposerDraftText(composerKey, text);
       }
+      setComposerDraftDictated(composerKey, true);
     },
   });
   const phase = dictation.state.phase;
@@ -697,6 +704,8 @@ export function Composer(props: {
     const sending = attachments;
     const text = draftRef.current.trim();
     const records = composerDraftContext(composerKey, text);
+    const { dictated } = readComposerDraft(composerKey);
+    const context = composerDraftMessageContext({ records, dictated });
     const approvals = props.run?.approvals ?? [];
     // A redirect's text answers its approval, so a command there is that text.
     const threadCommand =
@@ -777,20 +786,18 @@ export function Composer(props: {
       setError(failure);
       if (restoreText) {
         replaceDraft(text);
-        restoreComposerDraft(composerKey, text, records);
+        restoreComposerDraft(composerKey, text, records, dictated);
       }
       restoreDraftAttachments(composerKey, environmentId, sending);
     };
     if (queuedEdit !== null) {
-      const failure = await saveQueuedRunEdit(props.threadRef, text, references);
+      const failure = await saveQueuedRunEdit(props.threadRef, text, dictated, references);
       if (failure === null) clearDraft();
       settle(failure, false);
       return;
     }
     clearDraft();
     editor.current?.blur();
-    const context: OrchestrationMessageContext | undefined =
-      records.length > 0 ? { version: 1, records } : undefined;
     if (sideChat) {
       const started = await startSideChat({
         source: props.threadRef,
@@ -830,7 +837,7 @@ export function Composer(props: {
       if (!declined) {
         release();
         replaceDraft(text);
-        restoreComposerDraft(composerKey, text, records);
+        restoreComposerDraft(composerKey, text, records, dictated);
         restoreDraftAttachments(composerKey, environmentId, sending);
         return;
       }
@@ -850,7 +857,7 @@ export function Composer(props: {
       ...props.threadRef,
       text: reviewComments.text,
       attachments: references,
-      ...(mergedRecords.length > 0 ? { context: { version: 1, records: mergedRecords } } : {}),
+      context: composerDraftMessageContext({ records: mergedRecords, dictated }),
       ...(approvals.length > 0 ? { followUp: "steer" as const } : followUp ? { followUp } : {}),
       ...(controls ? { canSteer: controls.canSteer } : {}),
       ...(freshContext ? { freshContext: true } : {}),

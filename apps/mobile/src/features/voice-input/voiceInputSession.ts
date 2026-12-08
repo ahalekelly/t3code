@@ -1,5 +1,4 @@
 import {
-  VOICE_RECORDING_LIMIT_SECONDS,
   VoiceInputController,
   voiceInputBlocksSubmission,
   type VoiceDraftSnapshot,
@@ -8,6 +7,10 @@ import {
   type VoiceInputState,
 } from "@t3tools/client-runtime/voice-input";
 
+import type { ProjectId, ServerSettings } from "@t3tools/contracts";
+import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+import { resolveSpeechVocabulary } from "@t3tools/shared/speech";
+
 import { m } from "../../i18n/messages";
 import { normalizeVoiceInputDecibels, VOICE_WAVEFORM_SAMPLE_COUNT } from "./voiceInputMetering";
 
@@ -15,9 +18,26 @@ const VOICE_METERING_INTERVAL_MS = 80;
 const IDLE_STATE: VoiceInputState = { phase: "idle", error: null, errorAction: null };
 const SILENT_LEVELS: ReadonlyArray<number> = Array<number>(VOICE_WAVEFORM_SAMPLE_COUNT).fill(0);
 
+export type SpeechVocabulary = ReturnType<typeof resolveSpeechVocabulary>;
+
+/** A project's dictionary, with its name as a hint. Mobile has no personal dictionary. */
+export function projectSpeechVocabulary(project: {
+  readonly settings: ServerSettings;
+  readonly id: ProjectId;
+  readonly title: string;
+}): SpeechVocabulary {
+  return resolveSpeechVocabulary({
+    personal: [],
+    project: resolveProjectSettings(project.settings, project.id).settings.speechProjectCustomWords,
+    hints: [project.title],
+  });
+}
+
 export type VoiceInputTarget = {
   readonly ownerKey: string;
   readonly label?: string;
+  /** Recognition hints from the draft's project; a draft without one has none. */
+  readonly vocabulary?: SpeechVocabulary;
   readonly readDraft: () => VoiceDraftSnapshot | null;
   readonly commitDraft: VoiceInputControllerDependencies["commitDraft"];
 };
@@ -28,6 +48,8 @@ export type VoiceInputSnapshot = {
   readonly label: string | null;
   readonly elapsedSeconds: number;
   readonly focusedOwners: ReadonlySet<string>;
+  /** The failed recording is kept, so `retry()` transcribes it again. */
+  readonly canTranscribeAgain: boolean;
 };
 
 export type VoiceRecordingSample = {
@@ -78,6 +100,7 @@ export class VoiceInputSession {
     label: null,
     elapsedSeconds: 0,
     focusedOwners: new Set(),
+    canTranscribeAgain: false,
   };
   private readonly listeners = new Set<() => void>();
   private audioLevels = SILENT_LEVELS;
@@ -89,6 +112,7 @@ export class VoiceInputSession {
     this.controller = new VoiceInputController({
       resolve: m,
       ...dependencies,
+      retryFailedRecording: true,
       onStateChange: (state) => this.handleStateChange(state),
       // The target's selection is fixed at start, so a draft changed since refuses the transcript.
       readDraft: () => {
@@ -105,6 +129,10 @@ export class VoiceInputSession {
 
   get label(): string | null {
     return this.target?.label ?? null;
+  }
+
+  get vocabulary(): SpeechVocabulary | undefined {
+    return this.target?.vocabulary;
   }
 
   readonly subscribe = (listener: () => void): (() => void) => {
@@ -127,10 +155,16 @@ export class VoiceInputSession {
   }
 
   retry(): Promise<void> {
-    return this.target ? this.start(this.target) : Promise.resolve();
+    return this.target ? this.begin(this.target) : Promise.resolve();
   }
 
+  /** A new recording replaces a failed one kept for `retry()`. */
   start(target: VoiceInputTarget): Promise<void> {
+    if (this.controller.hasRetryRecording) this.controller.cancel();
+    return this.begin(target);
+  }
+
+  private begin(target: VoiceInputTarget): Promise<void> {
     if (voiceInputBlocksSubmission(this.controller.currentState)) return Promise.resolve();
     this.target = target;
     this.startText = target.readDraft()?.text ?? null;
@@ -159,6 +193,7 @@ export class VoiceInputSession {
       ownerKey: this.ownerKey,
       label: this.label,
       elapsedSeconds,
+      canTranscribeAgain: this.controller.hasRetryRecording,
     });
     if (state.phase === "recording" && previousPhase !== "recording") {
       this.startRecordingActivity();
@@ -189,7 +224,7 @@ export class VoiceInputSession {
     }
 
     const elapsedSeconds = Math.min(
-      VOICE_RECORDING_LIMIT_SECONDS,
+      this.controller.recordingLimitSeconds,
       Math.max(0, Math.floor(sample.durationMillis / 1_000)),
     );
     if (elapsedSeconds !== this.snapshot.elapsedSeconds) {

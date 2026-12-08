@@ -1,3 +1,4 @@
+import { withMessageDictation } from "@t3tools/contracts";
 import type { QueuedThreadMessage } from "./thread-outbox-model";
 import type { DraftComposerAttachment } from "../lib/composerImages";
 import { scopedThreadKey } from "../lib/scopedEntities";
@@ -22,7 +23,7 @@ export async function recoverFailedThreadDraft(message: QueuedThreadMessage): Pr
 
   await mergeComposerDraftContent(targetKey, {
     text: source.text,
-    context: source.context,
+    context: withMessageDictation(source.context, source.dictated ? "plain" : undefined),
     attachments: [],
   });
   // Recovery may exceed caps; preserve every file and leave trimming to the editor.
