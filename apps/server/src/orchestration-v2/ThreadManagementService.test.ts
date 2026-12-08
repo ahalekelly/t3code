@@ -717,6 +717,7 @@ it.effect.each([
   "live",
   "no-match",
   "no-match-clear",
+  "finished",
   "no-session",
   "unsupported-runtime",
 ] as const)(
@@ -765,7 +766,12 @@ it.effect.each([
                     providerThreadId: input.providerThread.id,
                     awaited: input.awaited,
                   });
-                  return { matched: input.taskIds.filter((taskId) => taskId === "tests") };
+                  return {
+                    matched: input.taskIds.filter((taskId) => taskId === "tests"),
+                    finished: input.taskIds
+                      .filter((taskId) => taskId === "done")
+                      .map((taskId) => ({ taskId, outputFile: `/tmp/${taskId}.output` })),
+                  };
                 }),
             }),
       } as unknown as ProviderAdapter.ProviderAdapterV2SessionRuntime;
@@ -797,7 +803,12 @@ it.effect.each([
         return yield* service
           .awaitBackgroundTasks({
             threadId,
-            taskIds: state.startsWith("no-match") ? ["finished"] : ["tests", "finished"],
+            taskIds:
+              state === "finished"
+                ? ["done", "finished"]
+                : state.startsWith("no-match")
+                  ? ["finished"]
+                  : ["tests", "finished"],
             awaited: state !== "no-match-clear",
           })
           .pipe(Effect.result);
@@ -816,6 +827,15 @@ it.effect.each([
       } else if (state === "no-match-clear") {
         expect(result).toMatchObject({ success: { matched: [], unmatched: ["finished"] } });
         expect(calls).toEqual([{ providerThreadId, awaited: false }]);
+      } else if (state === "finished") {
+        expect(result).toMatchObject({
+          success: {
+            matched: [],
+            finished: [{ taskId: "done", outputFile: "/tmp/done.output" }],
+            unmatched: ["finished"],
+          },
+        });
+        expect(calls).toEqual([{ providerThreadId, awaited: true }]);
       } else {
         expect(result).toMatchObject({
           failure: {
