@@ -6,12 +6,22 @@ import { AsyncResult } from "effect/reactivity";
 import { getRecordingPermissionsAsync, requestRecordingPermissionsAsync } from "expo-audio";
 import { useNavigation } from "@react-navigation/native";
 import { useState } from "react";
-import { Linking, Platform, useWindowDimensions, View } from "react-native";
+import { Linking, Platform, Pressable, useWindowDimensions, View } from "react-native";
 import Reanimated, { ReduceMotion, useAnimatedStyle, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { type AppSymbolName } from "../../components/ui/AppSymbol";
-import { AppText as Text } from "../../components/ui/AppText";
+import { type AppSymbolName, SymbolView } from "../../components/ui/AppSymbol";
+import { AppText as Text, AppTextInput as TextInput } from "../../components/ui/AppText";
+import { copyTextWithHaptic } from "../../lib/copyTextWithHaptic";
+import { voiceInputSettingsAtom } from "../../state/voiceSettings";
+import { setVoiceApiKeyAtom, voiceApiKeyAtom } from "../../state/voiceApiKeys";
+import {
+  CLOUD_TRANSCRIPTION_SOURCES,
+  VOICE_API_KEYS,
+  VOICE_TRANSCRIPTION_SOURCE_LABELS,
+  type VoiceApiKey,
+  type VoiceTranscriptionSource,
+} from "../../lib/voiceTranscriptionSources";
 import { cn } from "../../lib/cn";
 import { m } from "../../i18n/messages";
 import { makePermissionStatusAtom } from "../../lib/permissionStatusAtom";
@@ -247,8 +257,16 @@ export function SettingsVoiceRouteScreen() {
   );
   const insets = useSafeAreaInsets();
   const { permission, request: requestPermission } = useMicrophonePermission();
+  const savePreferences = useAtomCommand(saveMobilePreferences);
+  const { transcriptionSource } = useAtomValue(voiceInputSettingsAtom);
+  const source = grant ? null : transcriptionSource;
+  const chooseSource = (next: VoiceTranscriptionSource) => {
+    if (grant) saveDestination(null);
+    savePreferences({ voiceTranscriptionSource: next });
+  };
   const destination = grant?.destination;
   const status = !destination ? (
+    source !== "local" ? null : (
     <VoiceStatusRow
       label={gt`On-device transcription`}
       description={
@@ -259,6 +277,7 @@ export function SettingsVoiceRouteScreen() {
             : gt`Ready`
       }
     />
+    )
   ) : !hasEnvironmentVoiceCapture || !grantEnvironment ? null : destination.kind === "cloud" ? (
     <CloudVoiceStatus environment={grantEnvironment} active={destination} />
   ) : (
@@ -282,12 +301,25 @@ export function SettingsVoiceRouteScreen() {
           <ListChoiceRow
             label={gt`This device`}
             description={gt`Audio stays on this device and is transcribed here.`}
-            selected={!grant && !sheetEnvironment}
+            selected={source === "local" && !sheetEnvironment}
             onPress={() => {
               setCloudSheet(null);
-              saveDestination(null);
+              chooseSource("local");
             }}
           />
+          {CLOUD_TRANSCRIPTION_SOURCES.map((cloud) => (
+            <ListChoiceRow
+              key={cloud}
+              label={VOICE_TRANSCRIPTION_SOURCE_LABELS[cloud]}
+              description={gt`Recordings upload to ${{ company: VOICE_TRANSCRIPTION_SOURCE_LABELS[cloud] }} with its API key below.`}
+              selected={source === cloud && !sheetEnvironment}
+              separated
+              onPress={() => {
+                setCloudSheet(null);
+                chooseSource(cloud);
+              }}
+            />
+          ))}
           {hasEnvironmentVoiceCapture &&
             environments.map((environment) => (
               <EnvironmentChoice
@@ -314,7 +346,7 @@ export function SettingsVoiceRouteScreen() {
         </SettingsSection>
         {status ? (
           <SettingsSection
-            footer={!grant && transcriber === null ? m(UNAVAILABLE_EXPLANATION) : undefined}
+            footer={source === "local" && transcriber === null ? m(UNAVAILABLE_EXPLANATION) : undefined}
           >
             {status}
           </SettingsSection>
@@ -467,6 +499,14 @@ export function SettingsVoiceAdvancedRouteScreen() {
             );
           })}
         </SettingsSection>
+        <SettingsSection
+          title={gt`API keys`}
+          footer={gt`Keys stay in this device's secure storage. Azure keys come from Speech resources in West US 2; the free F0 key is used until its monthly quota runs out, then the paid S0 key until it refills.`}
+        >
+          {(Object.keys(VOICE_API_KEYS) as VoiceApiKey[]).map((key) => (
+            <ApiKeyField key={key} slot={key} />
+          ))}
+        </SettingsSection>
         <ReadAloudSection />
       </ScrollView>
     </SettingsScreen>
@@ -571,4 +611,87 @@ function MicrophoneRow(props: {
       )}
     </Reanimated.View>
   );
+}
+
+function ApiKeyField({ slot }: { slot: VoiceApiKey }) {
+  const gt = useGT();
+  const m = useMessages();
+  const label = m(VOICE_API_KEYS[slot].label);
+  const placeholder = m(VOICE_API_KEYS[slot].placeholder);
+  const storedResult = useAtomValue(voiceApiKeyAtom(slot));
+  const saveApiKey = useAtomSet(setVoiceApiKeyAtom(slot));
+  const storedKey = AsyncResult.isSuccess(storedResult) ? storedResult.value : null;
+  // A new key typed or pasted from scratch; the stored key is never edited in place.
+  const [draft, setDraft] = useState("");
+
+  const commitDraft = () => {
+    if (draft.trim() !== "" && draft.trim() !== storedKey) saveApiKey(draft);
+    setDraft("");
+  };
+
+  return (
+    <View className="gap-2 p-4">
+      <Text className="text-lg text-foreground">{label}</Text>
+      <View className="flex-row items-center gap-3">
+        <TextInput
+          accessibilityLabel={gt`${{ label }} API key`}
+          autoCapitalize="none"
+          autoCorrect={false}
+          className="flex-1"
+          editable={AsyncResult.isSuccess(storedResult)}
+          onBlur={commitDraft}
+          onChangeText={setDraft}
+          onSubmitEditing={commitDraft}
+          placeholder={storedKey ? maskApiKey(storedKey) : placeholder}
+          placeholderTextColorClassName={storedKey ? "accent-foreground" : "accent-placeholder"}
+          returnKeyType="done"
+          value={draft}
+        />
+        {storedKey ? (
+          <>
+            <Pressable
+              accessibilityLabel={gt`Copy ${{ label }} API key`}
+              accessibilityRole="button"
+              hitSlop={8}
+              onPress={() => copyTextWithHaptic(storedKey, { target: gt`${{ label }} API key` })}
+            >
+              <SymbolView
+                name="doc.on.doc"
+                size={18}
+                tintColorClassName="accent-icon"
+                type="monochrome"
+              />
+            </Pressable>
+            <Pressable
+              accessibilityLabel={gt`Remove ${{ label }} API key`}
+              accessibilityRole="button"
+              hitSlop={8}
+              onPress={() => confirmRemoveApiKey(label, () => saveApiKey(""))}
+            >
+              <SymbolView
+                name="xmark.circle.fill"
+                size={18}
+                tintColorClassName="accent-icon"
+                type="monochrome"
+              />
+            </Pressable>
+          </>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+function confirmRemoveApiKey(label: string, onConfirm: () => void) {
+  Dialog.confirm({
+    title: m(msg`Remove ${{ label }} API key?`),
+    message: m(msg("Copy it first if you don't have it saved elsewhere.")),
+    confirmText: m(msg({ context: "verb, deletes a saved API key" })`Remove`),
+    destructive: true,
+    onConfirm,
+  });
+}
+
+function maskApiKey(key: string): string {
+  return key.length > 24 ? `${key.slice(0, 8)}...${key.slice(-8)}` : "...";
 }

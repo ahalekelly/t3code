@@ -296,6 +296,9 @@ export function IssueCommentComposer(props: {
                 error={voiceInput.state.phase === "error" ? voiceInput.state.error : null}
                 code={voiceInput.state.errorCode}
                 onDismiss={voiceInput.cancel}
+                onTranscribeAgain={
+                  voiceInput.canTranscribeAgain ? voiceInput.transcribeAgain : null
+                }
               />
               {props.audiences ? (
                 <View>

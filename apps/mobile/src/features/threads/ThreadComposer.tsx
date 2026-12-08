@@ -502,6 +502,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         error={voiceInput.state.error}
         code={voiceInput.state.errorCode}
         onDismiss={voiceInput.cancel}
+        onTranscribeAgain={voiceInput.canTranscribeAgain ? voiceInput.transcribeAgain : null}
       />
     ) : null;
   const [compactRowWidth, setCompactRowWidth] = useState(0);
