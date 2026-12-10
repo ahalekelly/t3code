@@ -3881,6 +3881,7 @@
   "1772cf06f647b1bf": "Se interrumpió la grabación de voz.",
   "5b8c82da953a2290": "La entrada de voz se detuvo al pasar la app a segundo plano.",
   "1d14864a4e15c953": "No se pudo terminar la grabación de voz.",
+  "f45f9e76b6c3d133": "La grabación se interrumpió y no se pudo transcribir.",
   "30ddc1e7b6b674a5": "El borrador cambió mientras la entrada de voz estaba activa. No se añadió la transcripción.",
   "b41988d3bac56d0c": "No se detectó voz.",
   "7f312331e19e4fea": "La transcripción en directo dejó de responder.",
@@ -10870,6 +10871,7 @@
   "a15d535be88d2ed9": "La instantánea es demasiado grande para copiarla.",
   "dfcaa7a8efd41b6e": "Tú",
   "62ded9fcbceb5b7b": [["name"], " (invitado)"],
+  "7128577d087935ba": "Dictado",
   "2f61fd8d7d7dc60d": "Esperando a que el agente lea esto. Lee las redirecciones entre pasos, cuando termina un comando en ejecución.",
   "90005ecaf617a07c": "Se puso en cola y luego se promovió para redirigir el turno activo",
   "ad7ed8b0d622f0f2": "Redirigió el turno activo",
@@ -20815,6 +20817,13 @@
       "v": "v"
     }
   ],
+  "299c9dc2b1cf077f": [
+    "Gestionar la clave de ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "625f25278bc683ba": "Entorno elegido (no disponible)",
   "e69e34d4f44d4136": "Integrado",
   "cddc988a3dec56bf": "Usa el último commit de la rama remota a la que sigue la rama base, aunque su nombre sea distinto. Si no, usa la rama con el mismo nombre en origin. Usa tu rama local si falta esa rama remota.",
@@ -22913,6 +22922,40 @@
   "394673f8222519ae": "o pega una clave de API",
   "06b1ecea7b15828d": ["¿Leer las respuestas en voz alta con ", ["name"], "?"],
   "bee4ec4cd3cfddf7": "Actualizar la clave mantiene activada la lectura en voz alta.",
+  "2c1ae478fe97e3fa": [
+    "Todas las personas que usan ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " para lectura en voz alta en ",
+    {
+      "c": {
+        "i": 3,
+        "v": "v"
+      },
+      "i": 2,
+      "t": "strong"
+    },
+    " perderán el acceso."
+  ],
+  "66d2133afce0f47a": [
+    "Las respuestas que reproduces se envían a ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " a través de ",
+    {
+      "c": {
+        "i": 3,
+        "v": "v"
+      },
+      "i": 2,
+      "t": "strong"
+    },
+    ", que paga con su clave de API."
+  ],
   "d714166664a03cf0": [
     "Todas las personas que usan ",
     {
@@ -22984,7 +23027,6 @@
   "6245b7bc0bbe2c25": "Proveedor de lectura en voz alta",
   "16686b85fec51704": "Voces del sistema",
   "dae732e30148d98c": "Desactivado",
-  "d5d3f2346f187a20": "Gestionar la clave de lectura en voz alta",
   "b4ce3aedbbaf7da7": "Modelo",
   "22ad648f364e866c": ["El modelo de ", ["company"], " que lee las respuestas en voz alta."],
   "46358e5ef2c56554": "Modelo de lectura en voz alta",
@@ -23023,7 +23065,6 @@
     }
   ],
   "26aafec418058787": "En este dispositivo",
-  "6793112a0a873441": "Gestionar clave",
   "172bd168010e1783": "Ningún modelo de voz coincide.",
   "15cf1e5f6faf65ee": "Ninguna voz coincide.",
   "466fedece1f482ae": "Modelo",

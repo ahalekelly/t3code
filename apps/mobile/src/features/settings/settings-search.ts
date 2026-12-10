@@ -92,6 +92,9 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`preferred microphone`,
     msg({ context: "settings search keyword" })`microphone order`,
     msg({ context: "settings search keyword" })`bluetooth`,
+    msg({ context: "settings search keyword" })`api keys`,
+    "openai",
+    "azure",
   ],
   SettingsScheduledTasks: [
     msg({ context: "settings search keyword" })`automations`,

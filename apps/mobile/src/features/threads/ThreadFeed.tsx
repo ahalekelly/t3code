@@ -2771,6 +2771,14 @@ function renderFeedEntry(
                   ·
                 </Text>
               ) : null}
+              {message.context?.dictated ? (
+                <SymbolView
+                  accessibilityLabel={m(msg("Dictated"))}
+                  name="mic"
+                  size={12}
+                  tintColor={iconSubtleColor}
+                />
+              ) : null}
               <Text className="font-t3-medium text-xs tabular-nums text-foreground-secondary">
                 {entry.pendingMessage &&
                 !entry.acknowledged &&
