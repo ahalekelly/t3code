@@ -133,6 +133,20 @@ describe("createCloudVoiceTranscriber", () => {
     ]);
   });
 
+  it("resends once when the upload fails at once, as on a connection the provider closed", async () => {
+    mocks.upload
+      .mockRejectedValueOnce(new Error("The network connection was lost."))
+      .mockResolvedValueOnce(response(200, { text: "Hej." }))
+      .mockRejectedValueOnce(new Error("The network connection was lost."))
+      .mockRejectedValueOnce(new Error("The network connection was lost."));
+
+    await expect(transcribe(new AbortController().signal)).resolves.toBe("Hej.");
+    await expect(transcribe(new AbortController().signal)).rejects.toThrow(
+      "The recording could not be uploaded to OpenAI.",
+    );
+    expect(mocks.upload).toHaveBeenCalledTimes(4);
+  });
+
   it("abandons an upload that stops progressing, then one the provider never answers", async () => {
     vi.useFakeTimers();
     try {
