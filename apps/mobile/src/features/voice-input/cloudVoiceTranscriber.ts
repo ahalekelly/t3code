@@ -1,6 +1,6 @@
 import * as Schema from "effect/Schema";
 import { azureQuotaRefill } from "@t3tools/shared/azureSpeech";
-import { File, UploadType, type UploadResult } from "expo-file-system";
+import { File, UploadType, type UploadOptions, type UploadResult } from "expo-file-system";
 
 import {
   VoiceTranscriptionError,
@@ -114,56 +114,26 @@ async function transcribe(
   let response: UploadResult | undefined;
   for (const [position, apiKey] of keys.entries()) {
     throwIfVoiceTranscriptionAborted(signal);
-    const upload = new AbortController();
-    const abortUpload = () => upload.abort();
-    signal?.addEventListener("abort", abortUpload, { once: true });
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const abortAfter = (ms: number) => {
-      clearTimeout(timer);
-      timer = setTimeout(abortUpload, ms);
-    };
-    let sent = false;
-    const started = Date.now();
-    abortAfter(UPLOAD_STALL_TIMEOUT_MS);
-    try {
-      response = await new File(uri).upload(provider.url, {
-        httpMethod: "POST",
-        uploadType: UploadType.MULTIPART,
-        fieldName: provider.fieldName,
-        // OpenAI documents Ogg Opus; MAI-Transcribe reads it too.
-        mimeType: "audio/ogg",
-        headers: provider.headers(apiKey),
-        parameters: provider.parameters(locale, phrases),
-        signal: upload.signal,
-        // iOS background sessions sometimes never start a transfer and wait silently instead of
-        // failing. The controller holds background time, which keeps this upload going after a lock.
-        sessionType: "foreground",
-        // Native events carry Int64 counts, which expo-modules-jsi delivers as BigInt.
-        onProgress: ({ bytesSent, totalBytes }) => {
-          if (sent) return;
-          sent = Number(bytesSent) >= Number(totalBytes);
-          if (sent)
-            logVoiceInput("upload-sent", { bytes: Number(totalBytes), ms: Date.now() - started });
-          abortAfter(sent ? RESPONSE_TIMEOUT_MS : UPLOAD_STALL_TIMEOUT_MS);
-        },
-      });
-      logVoiceInput("upload-response", { status: response.status, ms: Date.now() - started });
-    } catch (error) {
-      throwIfVoiceTranscriptionAborted(signal);
-      if (isVoiceTranscriptionError(error)) throw error;
+    const options = {
+      httpMethod: "POST",
+      uploadType: UploadType.MULTIPART,
+      fieldName: provider.fieldName,
+      // OpenAI documents Ogg Opus; MAI-Transcribe reads it too.
+      mimeType: "audio/ogg",
+      headers: provider.headers(apiKey),
+      parameters: provider.parameters(locale, phrases),
+    } as const;
+    // A reused connection the provider already closed fails at once, and iOS never retries a POST.
+    const result =
+      (await sendRecording(uri, provider.url, options, label, signal)) ??
+      (await sendRecording(uri, provider.url, options, label, signal));
+    if (result === null) {
       throw new VoiceTranscriptionError({
         code: "transcription-failed",
-        message: !upload.signal.aborted
-          ? `The recording could not be uploaded to ${label}.`
-          : sent
-            ? `${label} did not answer within ${RESPONSE_TIMEOUT_MS / 60_000} minutes of receiving the recording.`
-            : `The upload to ${label} stopped making progress.`,
-        cause: error,
+        message: `The recording could not be uploaded to ${label}.`,
       });
-    } finally {
-      clearTimeout(timer);
-      signal?.removeEventListener("abort", abortUpload);
     }
+    response = result;
     throwIfVoiceTranscriptionAborted(signal);
     if (![403, 429].includes(response.status) || position === keys.length - 1) break;
     if (response.status === 403) spentKeys.set(apiKey, azureQuotaRefill(retryAfter(response), now));
@@ -185,6 +155,63 @@ async function transcribe(
     });
   }
   return text;
+}
+
+/** Null when the upload failed without being abandoned, as on a dropped connection. */
+async function sendRecording(
+  uri: string,
+  url: string,
+  options: Omit<UploadOptions, "signal" | "onProgress" | "sessionType">,
+  label: string,
+  signal: AbortSignal,
+): Promise<UploadResult | null> {
+  const upload = new AbortController();
+  const abortUpload = () => upload.abort();
+  signal.addEventListener("abort", abortUpload, { once: true });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const abortAfter = (ms: number) => {
+    clearTimeout(timer);
+    timer = setTimeout(abortUpload, ms);
+  };
+  let sent = false;
+  const started = Date.now();
+  abortAfter(UPLOAD_STALL_TIMEOUT_MS);
+  try {
+    const response = await new File(uri).upload(url, {
+      ...options,
+      signal: upload.signal,
+      // iOS background sessions sometimes never start a transfer and wait silently instead of
+      // failing. The controller holds background time, which keeps this upload going after a lock.
+      sessionType: "foreground",
+      // Native events carry Int64 counts, which expo-modules-jsi delivers as BigInt.
+      onProgress: ({ bytesSent, totalBytes }) => {
+        if (sent) return;
+        sent = Number(bytesSent) >= Number(totalBytes);
+        if (sent)
+          logVoiceInput("upload-sent", { bytes: Number(totalBytes), ms: Date.now() - started });
+        abortAfter(sent ? RESPONSE_TIMEOUT_MS : UPLOAD_STALL_TIMEOUT_MS);
+      },
+    });
+    logVoiceInput("upload-response", { status: response.status, ms: Date.now() - started });
+    return response;
+  } catch (error) {
+    throwIfVoiceTranscriptionAborted(signal);
+    if (isVoiceTranscriptionError(error)) throw error;
+    if (!upload.signal.aborted) {
+      logVoiceInput("upload-failed", { error: String(error), ms: Date.now() - started });
+      return null;
+    }
+    throw new VoiceTranscriptionError({
+      code: "transcription-failed",
+      message: sent
+        ? `${label} did not answer within ${RESPONSE_TIMEOUT_MS / 60_000} minutes of receiving the recording.`
+        : `The upload to ${label} stopped making progress.`,
+      cause: error,
+    });
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener("abort", abortUpload);
+  }
 }
 
 function retryAfter(response: UploadResult): string | undefined {
