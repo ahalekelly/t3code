@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useAtomValue } from "@effect/atom-react";
+import { AsyncResult } from "effect/reactivity";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Speech from "expo-speech";
@@ -33,6 +35,7 @@ import { saveMobilePreferences } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useEnvironments } from "../../state/environments";
 import { useEnvironmentScope, usePreparedConnection } from "../../state/session";
+import { voiceApiKeyAtom } from "../../state/voiceApiKeys";
 import { AppText as Text } from "../../components/ui/AppText";
 import { ListSection } from "../../components/ui/ListSection";
 import { ListActionRow } from "../../components/ui/ListActionRow";
@@ -51,6 +54,17 @@ const isCloudProvider = Schema.is(CloudSpeechSynthesisProvider);
 
 export function ReadAloudSection() {
   const gt = useGT();
+  const azureFreeResult = useAtomValue(voiceApiKeyAtom("azureFree"));
+  const azureResult = useAtomValue(voiceApiKeyAtom("azure"));
+  // Phone dictation keys for the Azure resources MAI-Voice reads with.
+  const dictationKeys = (
+    [
+      ["microsoftFree", azureFreeResult],
+      ["microsoft", azureResult],
+    ] as const
+  ).flatMap(([slot, result]) =>
+    AsyncResult.isSuccess(result) && result.value ? [[slot, result.value] as const] : [],
+  );
   const speedFormat = new Intl.NumberFormat(useFormattingLocale());
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const settings = useReadAloudSettings();
@@ -245,6 +259,23 @@ export function ReadAloudSection() {
       onConfirm: () => change({ provider, environmentId, model: "", voice: "" }),
     });
   };
+  const saveKeys = (keys: ReadonlyArray<readonly [SpeechKeyProvider, string]>) => {
+    if (!prepared) return;
+    const requestVersion = ++keyRequestVersion.current;
+    setError("");
+    void Promise.all(
+      keys.map(([keyProvider, key]) => runSpeech(setCloudSpeechKey(prepared, keyProvider, key))),
+    ).then(
+      () => {
+        if (requestVersion !== keyRequestVersion.current) return;
+        setKeyDrafts({});
+        setCatalogVersion((value) => value + 1);
+      },
+      () => {
+        if (requestVersion === keyRequestVersion.current) setError(gt`Could not save the API key.`);
+      },
+    );
+  };
   const removeKey = (keyProvider: SpeechKeyProvider) => {
     if (!prepared) return;
     const requestVersion = ++keyRequestVersion.current;
@@ -436,6 +467,15 @@ export function ReadAloudSection() {
               />
             </View>
           )}
+          {cloudProvider === "microsoft" && dictationKeys.length > 0 && (
+            <View className="p-4">
+              <Button
+                label={gt`Use this phone’s dictation keys`}
+                size="compact"
+                onPress={() => saveKeys(dictationKeys)}
+              />
+            </View>
+          )}
           {keyProviders.map((keyProvider) => (
             <View key={keyProvider} className="gap-3 p-4">
               {keyProviders.length > 1 && (
@@ -461,21 +501,7 @@ export function ReadAloudSection() {
                 disabled={!keyDrafts[keyProvider]?.trim()}
                 onPress={() => {
                   const key = keyDrafts[keyProvider]?.trim();
-                  if (!key) return;
-                  const requestVersion = ++keyRequestVersion.current;
-                  setError("");
-                  void runSpeech(setCloudSpeechKey(prepared, keyProvider, key)).then(
-                    () => {
-                      if (requestVersion !== keyRequestVersion.current) return;
-                      setError("");
-                      setKeyDrafts({});
-                      setCatalogVersion((value) => value + 1);
-                    },
-                    () => {
-                      if (requestVersion === keyRequestVersion.current)
-                        setError(gt`Could not save the API key.`);
-                    },
-                  );
+                  if (key) saveKeys([[keyProvider, key]]);
                 }}
               />
               {savedKeys?.[keyProvider] && (
