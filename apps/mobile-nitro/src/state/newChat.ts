@@ -13,6 +13,7 @@ import {
   type RuntimeMode,
   type ServerConfig,
   ThreadId,
+  withMessageDictation,
 } from "@t3tools/contracts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
@@ -252,7 +253,10 @@ export async function startNewChat(input: {
     messageId: MessageId.make(randomUUID()),
     commandId: CommandId.make(randomUUID()),
     text: chips.text,
-    ...(records.length > 0 ? { context: { version: 1 as const, records } } : {}),
+    context: withMessageDictation(
+      records.length > 0 ? { version: 1, records } : undefined,
+      input.mentions?.dictated === true,
+    ),
     ...(workspaceMode === "worktree" && draft.pullRequestReference
       ? { pullRequestReference: draft.pullRequestReference }
       : {}),
