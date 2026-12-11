@@ -127,7 +127,7 @@ reply to continue reading from it. You can also select text in a reply and choos
 here**.
 
 System voices run on your device. Grok TTS, OpenRouter, ElevenLabs, and MAI-Voice send the reply text
-through your selected environment and use API billing. All but MAI-Voice share the API keys saved for dictation. MAI-Voice reads in US English with Azure Speech keys from West US 2 resources: add a free F0 key, a paid S0 key, or both, and it uses F0 until its monthly quota runs out. Choose a model and
+through your selected environment and use API billing. All but MAI-Voice share the API keys saved for dictation. MAI-Voice reads in US English with Azure Speech keys from West US 2 resources: add a free F0 key, a paid S0 key, or both, and it uses F0 until its monthly quota runs out. On mobile, **Use this phone’s dictation keys** saves the phone's MAI dictation keys to the environment. Choose a model and
 voice, then use the preview to try it. For OpenRouter, you can choose **Sign in with OpenRouter**
 instead of pasting a key: OpenRouter creates a key for your environment after you approve it. If
 your environment isn't reachable over HTTPS or on this computer, OpenRouter shows a code to paste
