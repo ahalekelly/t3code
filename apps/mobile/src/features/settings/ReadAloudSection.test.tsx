@@ -22,8 +22,10 @@ const mocks = vi.hoisted(() => ({
   playback: { id: null, status: "idle" },
 }));
 vi.mock("@effect/atom-react", () => ({
-  useAtomValue: () => AsyncResult.success({ readAloud: mocks.settings }),
+  useAtomValue: (atom: unknown) =>
+    AsyncResult.success(atom === "dictation-key" ? null : { readAloud: mocks.settings }),
 }));
+vi.mock("../../state/voiceApiKeys", () => ({ voiceApiKeyAtom: () => "dictation-key" }));
 // Its provider logo loads Expo's image module, which this test environment does not run.
 vi.mock("./OpenRouterSignIn", () => ({ OpenRouterSignIn: () => null }));
 vi.mock("../../state/preferences", () => ({
