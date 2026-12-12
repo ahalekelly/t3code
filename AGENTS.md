@@ -169,4 +169,3 @@ This checkout is Adrian's fork. Its `main` is generated from a manifest of branc
 - When you finish, remove each worktree you created with `git worktree remove` and delete its local branch.
 - Routine in this fork, including in automated failure-report threads: rebasing fork branches onto the manifest's upstream tag, pushing and force-pushing them with `--force-with-lease`, running `t3-fork-main.py ship`, editing the manifest to add or drop branches, deleting fork branches and worktrees that `main` no longer needs, and uploading PR evidence as a prerelease on `ahalekelly/t3code`.
 - A `pr/<name>` branch heads an upstream PR once that PR is open. Pushing to it, and anything posted on `pingdotgg/t3code` or another upstream, waits for Adrian's approval of that push or that exact text. A fix that lands on a manifest branch with a `pr/<name>` twin belongs on the twin too: copy it there and ask Adrian to approve the push.
-
