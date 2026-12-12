@@ -176,7 +176,7 @@ const shareThreadFor = Effect.fn(function* (threadId: ThreadId) {
     creationSource: "web",
   });
   const guestShares = yield* GuestShareService.GuestShareService;
-  const { url } = yield* guestShares.create({ threadId });
+  const { url } = yield* guestShares.create({ threadId, open: false });
   assert.isTrue(url.startsWith("https://env.t3.test/guest#"));
   const credential = url.slice(url.indexOf("#") + 1);
   return { orchestrator, guestShares, credential };
@@ -280,7 +280,7 @@ it.effect("starts a stream with the runs and items already in the thread", () =>
 it.effect("redeems only a short invite whose signature and share id are both current", () =>
   Effect.gen(function* () {
     const { guestShares, credential: replaced } = yield* shareThread;
-    const { url } = yield* guestShares.create({ threadId });
+    const { url } = yield* guestShares.create({ threadId, open: false });
     const credential = url.slice(url.indexOf("#") + 1);
     assert.match(credential, /^[\w-]{22}\.[\w-]{22}$/);
 
@@ -329,7 +329,10 @@ it.effect("refuses new links and every guest request while the beta is off", () 
     // An open stream closes at the next access check.
     yield* TestClock.adjust("30 seconds");
     yield* Fiber.join(collecting);
-    assert.equal((yield* Effect.flip(guestShares.create({ threadId }))).reason, "disabled");
+    assert.equal(
+      (yield* Effect.flip(guestShares.create({ threadId, open: false }))).reason,
+      "disabled",
+    );
     assert.equal((yield* Effect.flip(guestShares.check(session))).reason, "inactive");
     // Turning it back on lets the same guest back in.
     yield* settings.updateSettings({ guestSharingEnabled: true });
@@ -344,7 +347,7 @@ it.effect("ends an open guest stream when the link expires", () =>
     const collecting = yield* Stream.runCollect(yield* guestShares.stream(session)).pipe(
       Effect.forkChild,
     );
-    yield* TestClock.adjust("25 hours");
+    yield* TestClock.adjust("8 days");
     const received = Array.from(yield* Fiber.join(collecting));
     assert.equal(received.at(-1)?.type, "ended");
   }).pipe(Effect.provide(layerTest)),
@@ -724,6 +727,81 @@ const waitingMessages = Effect.gen(function* () {
   return thread.guestShare?.messages ?? [];
 });
 
+it.effect("admits any number of guests to an open link, which never expires", () =>
+  Effect.gen(function* () {
+    const { orchestrator, guestShares } = yield* shareThread;
+    const { url, share } = yield* guestShares.create({ threadId, open: true });
+    assert.isNull(share.expiresAt);
+    const credential = url.slice(url.indexOf("#") + 1);
+    const sam = yield* guestShares.redeem({ credential, name: "Sam" });
+    const eve = yield* guestShares.redeem({ credential, name: "Eve" });
+
+    yield* guestShares.submit(
+      sam.token,
+      { shareId: sam.shareId, text: "From Sam" },
+      yield* uploadsOf([png("sam.png")]),
+    );
+    for (const text of ["Two", "Three"]) {
+      yield* guestShares.submit(sam.token, { shareId: sam.shareId, text }, []);
+    }
+    const busy = yield* Effect.flip(
+      guestShares.submit(sam.token, { shareId: sam.shareId, text: "Four" }, []),
+    );
+    assert.equal(busy.reason, "busy");
+    // One guest's waiting messages never block another's.
+    yield* guestShares.submit(eve.token, { shareId: eve.shareId, text: "From Eve" }, []);
+    const waiting = yield* waitingMessages;
+    assert.deepEqual(
+      waiting.map((message) => [message.guestName, message.text]),
+      [
+        ["Sam", "From Sam"],
+        ["Sam", "Two"],
+        ["Sam", "Three"],
+        ["Eve", "From Eve"],
+      ],
+    );
+
+    yield* TestClock.adjust("400 days");
+    const [view, snapshot] = Array.from(
+      yield* Stream.runCollect(Stream.take(yield* guestShares.stream(eve.token), 2)),
+    );
+    if (view?.type !== "view") return assert.fail("Expected the share view first.");
+    if (snapshot?.type !== "thread" || snapshot.item.kind !== "snapshot") {
+      return assert.fail("Expected the thread snapshot second.");
+    }
+    // The thread record carries every guest's waiting messages, so guests never get it.
+    assert.isNull(snapshot.item.projection.thread.guestShare ?? null);
+    assert.equal(view.view.guestName, "Eve");
+    assert.deepEqual(
+      view.view.messages.map((message) => message.text),
+      ["From Eve"],
+    );
+    // Another guest's waiting files stay theirs.
+    const samFile = waiting[0]!.attachments![0]!.id;
+    assert.equal((yield* guestShares.attachment(sam.token, samFile)).attachment.id, samFile);
+    const refused = yield* Effect.flip(guestShares.attachment(eve.token, samFile));
+    assert.equal(refused.reason, "unavailable");
+
+    const live = yield* guestShares.stream(eve.token);
+    yield* orchestrator.dispatch({
+      type: "thread.metadata.update",
+      commandId: CommandId.make("rename-open-share"),
+      threadId,
+      title: "Renamed",
+    });
+    yield* orchestrator.dispatch({
+      type: "thread.guest-share.close",
+      commandId: CommandId.make("close-open-share"),
+      threadId,
+    });
+    const liveText = JSON.stringify(
+      Array.from(yield* Stream.runCollect(live)).filter((event) => event.type === "thread"),
+    );
+    assert.include(liveText, "Renamed");
+    assert.notInclude(liveText, "From Sam");
+  }).pipe(Effect.scoped, Effect.provide(layerTest)),
+);
+
 it.effect("refuses too many files, too many bytes, and images that are not what they say", () =>
   Effect.gen(function* () {
     const { guestShares, session, shareId } = yield* joinedGuest;
@@ -1029,7 +1107,7 @@ it.effect("gives a fork's guest the files on messages the fork shows from its so
       creationSource: "web",
     });
     const later = yield* ownerImage("after.png");
-    const { url } = yield* guestShares.create({ threadId: forkId });
+    const { url } = yield* guestShares.create({ threadId: forkId, open: false });
     const { token: session } = yield* guestShares.redeem({
       credential: url.slice(url.indexOf("#") + 1),
       name: "Sam",
@@ -1137,7 +1215,7 @@ it.effect("serves an image on the host only when an agent reply the guest sees s
       createdBy: "user",
       creationSource: "web",
     });
-    const { url } = yield* guestShares.create({ threadId: forkId });
+    const { url } = yield* guestShares.create({ threadId: forkId, open: false });
     const { token: session } = yield* guestShares.redeem({
       credential: url.slice(url.indexOf("#") + 1),
       name: "Sam",
