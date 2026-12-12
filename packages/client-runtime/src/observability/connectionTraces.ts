@@ -144,6 +144,7 @@ class RecordedSpan implements Tracer.Span {
     if (Exit.isSuccess(exit)) {
       status = { code: 1 };
     } else if (Cause.hasInterruptsOnly(exit.cause)) {
+      // oxlint-disable-next-line t3code/no-untranslated-copy -- an OTLP span status, not UI copy
       status = { code: 1, message: "Interrupted" };
       attributes.push({ key: "status.interrupted", value: { boolValue: true } });
     } else {
@@ -236,10 +237,10 @@ export function makeConnectionTraceRecorder(
         );
       }
       expected = now + STALL_INTERVAL_NANOS;
-      // @effect-diagnostics-next-line globalTimers:off - a late plain timer is the stall being measured
+      // oxlint-disable-next-line effecttsgo/global-timers -- a late plain timer is the stall being measured
       stallTimer = setTimeout(tick, STALL_INTERVAL_MS);
     };
-    // @effect-diagnostics-next-line globalTimers:off - a late plain timer is the stall being measured
+    // oxlint-disable-next-line effecttsgo/global-timers -- a late plain timer is the stall being measured
     stallTimer = setTimeout(tick, STALL_INTERVAL_MS);
   };
 
