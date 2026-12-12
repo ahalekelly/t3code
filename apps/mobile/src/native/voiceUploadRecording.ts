@@ -2,8 +2,8 @@ import { requireNativeModule } from "expo";
 import { File } from "expo-file-system";
 import { msg } from "gt-react-native";
 
+import { translatableMessage } from "@t3tools/client-runtime/errors";
 import { VoiceTranscriptionError } from "@t3tools/client-runtime/voice-input";
-import { m } from "../i18n/messages";
 
 type OggOpusModule = { encodeOggOpus(uri: string): Promise<string> };
 
@@ -17,7 +17,7 @@ export async function withUploadRecording<T>(
   const ogg = await native.encodeOggOpus(uri).catch((cause: unknown) => {
     throw new VoiceTranscriptionError({
       code: "transcription-failed",
-      message: m(msg("This recording couldn’t be read. Try recording again.")),
+      ...translatableMessage(msg("This recording couldn’t be read. Try recording again.")),
       cause,
     });
   });

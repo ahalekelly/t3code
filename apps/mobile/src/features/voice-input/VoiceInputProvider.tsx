@@ -45,7 +45,7 @@ import {
   voiceRouteAtom,
   voiceSpeechStatusAtom,
 } from "./voiceDestination";
-import { logVoiceInput } from "./voiceInputLog";
+import { archiveRecording, logVoiceInput } from "./voiceInputLog";
 import { subscribeAppActive } from "../../lib/appState";
 import { makePermissionStatusAtom } from "../../lib/permissionStatusAtom";
 import { whenLaunchSettled } from "../../lib/launchSettled";
@@ -263,7 +263,7 @@ export const voiceInputAtom = Atom.make((get) => {
       if (audioToken) await releaseAudioSession(audioToken);
       audioToken = null;
     },
-    deleteRecording: (uri) => new File(uri).delete(),
+    deleteRecording: archiveRecording,
     sampleRecording: () => {
       if (AppState.currentState !== "active") return null;
       const status = recorder.getStatus();

@@ -166,8 +166,8 @@ export function SettingsDiagnosticsRouteScreen() {
           </Text>
           <Text className="px-2 text-sm leading-normal text-foreground-muted">
             <T>
-              The voice input log lists each dictation step with its timing and any error. It never
-              includes what you said.
+              The voice input log lists each dictation step with its timing, any error, and the
+              transcript. The last 50 recordings stay on this device.
             </T>
           </Text>
         </View>
