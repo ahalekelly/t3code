@@ -142,7 +142,7 @@ jobs:
           sparse-checkout-cone-mode: false
       - uses: ./.github/actions/setup-ci-deps
       - run: vp run --filter @t3tools/desktop ensure:electron
-      - run: vp run typecheck
+      - run: vp run check
 
   # The three slowest packages take about as long as all the others together.
   test:
