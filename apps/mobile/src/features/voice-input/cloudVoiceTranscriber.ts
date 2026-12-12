@@ -1,11 +1,12 @@
 import * as Schema from "effect/Schema";
 import { azureQuotaRefill } from "@t3tools/shared/azureSpeech";
-import { File, UploadType, type UploadOptions, type UploadResult } from "expo-file-system";
+import type { UploadOptions, UploadResult } from "expo-file-system";
 
 import {
   VoiceTranscriptionError,
   throwIfVoiceTranscriptionAborted,
   type PreparedVoiceTranscription,
+  type VoiceInputLogFields,
   type VoiceTranscriber,
   type VoiceTranscriptionOptions,
 } from "@t3tools/client-runtime/voice-input";
@@ -14,9 +15,18 @@ import {
   VOICE_TRANSCRIPTION_SOURCE_LABELS,
   type CloudTranscriptionSource,
 } from "../../lib/voiceTranscriptionSources";
-import { withUploadRecording } from "../../native/voiceUploadRecording";
-import { logVoiceInput } from "./voiceInputLog";
 import type { SpeechVocabulary } from "./voiceInputSession";
+
+/** The native file, upload, and log calls, passed in so tests run without native modules. */
+export interface CloudTranscriptionIO {
+  readonly withUploadRecording: <T>(uri: string, upload: (uri: string) => Promise<T>) => Promise<T>;
+  readonly uploadMultipart: (
+    uri: string,
+    url: string,
+    options: UploadOptions,
+  ) => Promise<UploadResult>;
+  readonly log: (event: string, fields?: VoiceInputLogFields) => void;
+}
 
 const isVoiceTranscriptionError = Schema.is(VoiceTranscriptionError);
 
@@ -70,6 +80,7 @@ export function createCloudVoiceTranscriber(
   source: CloudTranscriptionSource,
   apiKeys: readonly string[],
   vocabulary: SpeechVocabulary | undefined,
+  io: CloudTranscriptionIO,
 ): VoiceTranscriber {
   // Hints first, so they survive the cap, as the server sends them.
   const phrases = vocabulary
@@ -86,8 +97,8 @@ export function createCloudVoiceTranscriber(
         locale,
         transcribe: async (uri, options) => {
           throwIfVoiceTranscriptionAborted(options.signal);
-          return withUploadRecording(uri, (ogg) =>
-            transcribe(source, ogg, locale, phrases, apiKeys, options),
+          return io.withUploadRecording(uri, (ogg) =>
+            transcribe(io, source, ogg, locale, phrases, apiKeys, options),
           );
         },
       };
@@ -96,6 +107,7 @@ export function createCloudVoiceTranscriber(
 }
 
 async function transcribe(
+  io: CloudTranscriptionIO,
   source: CloudTranscriptionSource,
   uri: string,
   locale: string,
@@ -114,7 +126,6 @@ async function transcribe(
     throwIfVoiceTranscriptionAborted(signal);
     const options = {
       httpMethod: "POST",
-      uploadType: UploadType.MULTIPART,
       fieldName: provider.fieldName,
       // OpenAI documents Ogg Opus; MAI-Transcribe reads it too.
       mimeType: "audio/ogg",
@@ -123,8 +134,8 @@ async function transcribe(
     } as const;
     // A reused connection the provider already closed fails at once, and iOS never retries a POST.
     const result =
-      (await sendRecording(uri, provider.url, options, label, signal)) ??
-      (await sendRecording(uri, provider.url, options, label, signal));
+      (await sendRecording(io, uri, provider.url, options, label, signal)) ??
+      (await sendRecording(io, uri, provider.url, options, label, signal));
     if (result === null) {
       throw new VoiceTranscriptionError({
         code: "transcription-failed",
@@ -157,6 +168,7 @@ async function transcribe(
 
 /** Null when the upload failed without being abandoned, as on a dropped connection. */
 async function sendRecording(
+  io: CloudTranscriptionIO,
   uri: string,
   url: string,
   options: Omit<UploadOptions, "signal" | "onProgress" | "sessionType">,
@@ -175,7 +187,7 @@ async function sendRecording(
   const started = Date.now();
   abortAfter(UPLOAD_STALL_TIMEOUT_MS);
   try {
-    const response = await new File(uri).upload(url, {
+    const response = await io.uploadMultipart(uri, url, {
       ...options,
       signal: upload.signal,
       // iOS background sessions sometimes never start a transfer and wait silently instead of
@@ -185,18 +197,17 @@ async function sendRecording(
       onProgress: ({ bytesSent, totalBytes }) => {
         if (sent) return;
         sent = Number(bytesSent) >= Number(totalBytes);
-        if (sent)
-          logVoiceInput("upload-sent", { bytes: Number(totalBytes), ms: Date.now() - started });
+        if (sent) io.log("upload-sent", { bytes: Number(totalBytes), ms: Date.now() - started });
         abortAfter(sent ? RESPONSE_TIMEOUT_MS : UPLOAD_STALL_TIMEOUT_MS);
       },
     });
-    logVoiceInput("upload-response", { status: response.status, ms: Date.now() - started });
+    io.log("upload-response", { status: response.status, ms: Date.now() - started });
     return response;
   } catch (error) {
     throwIfVoiceTranscriptionAborted(signal);
     if (isVoiceTranscriptionError(error)) throw error;
     if (!upload.signal.aborted) {
-      logVoiceInput("upload-failed", { error: String(error), ms: Date.now() - started });
+      io.log("upload-failed", { error: String(error), ms: Date.now() - started });
       return null;
     }
     throw new VoiceTranscriptionError({
