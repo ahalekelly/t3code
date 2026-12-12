@@ -331,6 +331,8 @@ export type GuestMessageAttribution = typeof GuestMessageAttribution.Type;
 export const OrchestrationMessageContext = Schema.Struct({
   version: Schema.Literal(1),
   guest: Schema.optional(GuestMessageAttribution),
+  /** The user dictated the message, so the provider's copy warns of misheard words. */
+  dictated: Schema.optional(Schema.Literal(true)),
   records: Schema.Array(Schema.Unknown)
     .check(
       Schema.isMaxLength(COMPOSER_CONTEXT_MAX_RECORDS),
@@ -350,3 +352,13 @@ export const OrchestrationMessageContext = Schema.Struct({
     ),
 });
 export type OrchestrationMessageContext = typeof OrchestrationMessageContext.Type;
+
+/** `context` marked dictated or not by the draft alone, whatever mark it carried before. */
+export function withMessageDictation(
+  context: OrchestrationMessageContext | undefined,
+  dictated: boolean,
+): OrchestrationMessageContext | undefined {
+  if (context === undefined) return dictated ? { version: 1, records: [], dictated } : undefined;
+  const { dictated: _previous, ...rest } = context;
+  return dictated ? { ...rest, dictated } : rest;
+}
