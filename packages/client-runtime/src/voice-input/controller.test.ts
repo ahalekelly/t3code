@@ -427,7 +427,6 @@ describe("VoiceInputController", () => {
     },
   );
 
-
   it("holds background time from before the microphone is released until the transcript lands", async () => {
     const events: string[] = [];
     const harness = createHarness({

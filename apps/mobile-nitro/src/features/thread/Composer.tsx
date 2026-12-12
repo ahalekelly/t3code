@@ -945,13 +945,7 @@ export function Composer(props: {
       restoreDraftAttachments(composerKey, environmentId, sending);
     };
     if (queuedEdit !== null) {
-      const failure = await saveQueuedRunEdit(
-        props.threadRef,
-        text,
-        dictated,
-        references,
-        records,
-      );
+      const failure = await saveQueuedRunEdit(props.threadRef, text, dictated, references, records);
       if (failure === null) clearDraft();
       settle(failure, false);
       return;
