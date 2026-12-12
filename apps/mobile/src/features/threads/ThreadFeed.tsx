@@ -1,4 +1,7 @@
 import { CollapsibleUserMessageBody } from "./CollapsibleUserMessageBody";
+import { useAtomValue } from "@effect/atom-react";
+import { fileLinkLabel } from "@t3tools/shared/fileLinks";
+import { resolveMarkdownFileLink } from "@t3tools/shared/markdownLinks";
 import { msg, T, useGT, useLocale, useMessages } from "gt-react-native";
 import { m } from "../../i18n/messages";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
@@ -1360,6 +1363,7 @@ interface MarkdownLinkHandlers {
   ) => void;
   readonly resolveImageSource?: MarkdownImageSourceResolver;
   readonly fileEmbedLabel?: (href: string, standalone: boolean) => string | null;
+  readonly fileLinkText?: (href: string) => string | null;
   readonly linkCustomization?: (href: string) => MarkdownLinkCustomization | undefined;
 }
 
@@ -3336,6 +3340,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const { listRef, onIsAtEndChange, onHeaderMaterialVisibilityChange } = props;
   const workflowOpening = useWorkflowOpening(props.detailRef);
   const guestShare = useThreadGuestShare(props.detailRef);
+  const homeDirectory = useAtomValue(serverEnvironment.homeDirectoryAtom(props.environmentId));
   const deviceType = useDeviceType();
   const duoColumns = useNativeWorkspaceColumnsSupported() && isDuoDevice(deviceType);
   const openPullRequest = useOpenPullRequest();
@@ -3760,6 +3765,10 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
         },
         standalone,
       ),
+    fileLinkText: (href) => {
+      const link = resolveMarkdownFileLink(href, props.workspaceRoot ?? undefined);
+      return link ? fileLinkLabel(link.position, homeDirectory) : null;
+    },
     onLinkPress: (href, reply) => onMarkdownLinkPress(href, false, reply),
     linkCustomization: enrichedThreadLinkCustomization,
     onImagePress: (href, withGallery) => onMarkdownLinkPress(href, true, undefined, withGallery),
