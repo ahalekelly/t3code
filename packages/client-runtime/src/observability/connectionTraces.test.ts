@@ -71,7 +71,7 @@ describe("ConnectionTraceRecorder", () => {
   it.effect("reports failures and interruptions in the span status", () =>
     Effect.gen(function* () {
       const { recorder, tracer } = makeRecorder();
-      // @effect-diagnostics-next-line globalErrorInEffectFailure:off - any failure exercises the span status
+      // oxlint-disable-next-line effecttsgo/global-error-in-effect-failure -- any failure exercises the span status
       yield* Effect.fail(new Error("boom")).pipe(
         Effect.withSpan("failing"),
         Effect.ignore,
