@@ -25,6 +25,21 @@ public class T3VoiceTranscriptionModule: Module {
       return try await AppleSpeechEngine.transcribe(locale, file: uri)
     }
 
+    AsyncFunction("beginBackgroundTask") { (name: String) -> Int in
+      MainActor.assumeIsolated { BackgroundTasks.begin(name) }
+    }.runOnQueue(.main)
+
+    AsyncFunction("endBackgroundTask") { (task: Int) in
+      MainActor.assumeIsolated { BackgroundTasks.end(task) }
+    }.runOnQueue(.main)
+
+    AsyncFunction("encodeOggOpus") { (uri: URL) throws -> String in
+      guard uri.isFileURL else { throw CocoaError(.fileReadUnsupportedScheme) }
+      let ogg = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).ogg")
+      try OggOpusEncoder.encode(uri).write(to: ogg)
+      return ogg.absoluteString
+    }
+
     AsyncFunction("decodeRecording") { (uri: URL) throws -> Data in
       guard uri.isFileURL else { throw CocoaError(.fileReadUnsupportedScheme) }
       var opened: ExtAudioFileRef?
