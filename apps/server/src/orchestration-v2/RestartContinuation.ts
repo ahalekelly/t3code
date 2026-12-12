@@ -31,6 +31,7 @@ import {
   isRestartContinuationSource,
   cancelledBeforeStart,
   isRestartNoteSource,
+  continuesSigkilledTurn,
   neverStarted,
   restartCancelledBackgroundWorkNote,
   restartContinuationNote,
@@ -38,6 +39,9 @@ import {
 
 const CONTINUE_PROMPT =
   "Continue where you left off. Your last turn was cut short, so a command or other action it started may have finished or may still be running. Before you repeat one that changes state, confirm it did not take effect and is not still running; if you cannot tell, say so instead of repeating it.";
+
+const KILLED_NOTE =
+  "Note: SIGKILL ended the agent runtime process mid-turn, usually from the system's out-of-memory killer. Every process it started, such as dev servers and builds, was killed with it. Avoid repeating a step that may have used too much memory; find a lighter way or tell the user.";
 
 const MAX_CONTINUATION_CHAIN = 3;
 const CONTINUATION_LOOP_WINDOW_MS = 5 * 60 * 1_000;
@@ -255,7 +259,7 @@ export const continueRestartedRun = Effect.fn("RestartContinuation.continueResta
     const projection = yield* threads.getThreadRecords(
       input.threadId,
       ["messages", "runs", "providerTurns", "attempts", "runtimeRequests", "turnItems"],
-      { messageIds: [messageId], turnItemTypes: ["secret_request"] },
+      { messageIds: [messageId], turnItemTypes: ["secret_request", "error"] },
     );
     if (
       !resolveProjectSettings(enabled, projection.thread.projectId).settings
@@ -264,9 +268,16 @@ export const continueRestartedRun = Effect.fn("RestartContinuation.continueResta
       return;
     if (projection.messages.some((message) => message.id === messageId)) return;
     const source = projection.runs.find((run) => run.id === input.sourceRunId);
+    if (!source) return;
+    const killed = continuesSigkilledTurn(
+      source,
+      projection.runs,
+      projection.providerTurns,
+      projection.turnItems,
+    );
     if (
-      !source ||
       !(
+        killed ||
         isRestartContinuationSource(source, projection.providerTurns) ||
         continuationFailedBeforePrompt(source, projection.providerTurns)
       ) ||
@@ -274,7 +285,7 @@ export const continueRestartedRun = Effect.fn("RestartContinuation.continueResta
         projection,
         source,
         yield* DateTime.now,
-        isRestartNoteSource(source, projection.providerTurns),
+        killed || isRestartNoteSource(source, projection.providerTurns),
       )
     )
       return;
@@ -328,12 +339,11 @@ export const continueRestartedRun = Effect.fn("RestartContinuation.continueResta
       note.work.length === 0
         ? undefined
         : restartCancelledBackgroundWorkNote(note.work, input.cause);
-    const text =
-      noteText === undefined
-        ? CONTINUE_PROMPT
-        : note.settled
-          ? noteText
-          : `${noteText}\n\n${CONTINUE_PROMPT}`;
+    const text = [
+      ...(killed ? [KILLED_NOTE] : []),
+      ...(noteText === undefined ? [] : [noteText]),
+      ...(noteText !== undefined && note.settled && !killed ? [] : [CONTINUE_PROMPT]),
+    ].join("\n\n");
     yield* threads
       .dispatch({
         type: "message.dispatch",
@@ -344,8 +354,9 @@ export const continueRestartedRun = Effect.fn("RestartContinuation.continueResta
         notification: {
           source: { kind: "system" },
           outcome: "updated",
-          summary:
-            input.cause === "provider_exit"
+          summary: killed
+            ? "The agent runtime was killed, and this turn resumed"
+            : input.cause === "provider_exit"
               ? "The agent runtime exited and stopped background work"
               : note.settled
                 ? "T3 Code restarted and stopped background work"
