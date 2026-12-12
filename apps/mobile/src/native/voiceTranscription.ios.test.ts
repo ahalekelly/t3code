@@ -38,7 +38,7 @@ function useLanguages(preferred: ReadonlyArray<string>, appLocale: string) {
 async function transcribeOnce(signal = new AbortController().signal) {
   const transcriber = (await getLocalVoiceTranscriber())!;
   return transcriber
-    .prepare({ signal })
+    .prepare({ signal, audio: "live" })
     .then(async (prepared) => {
       const text = await prepared.transcribe("file:///voice.m4a", { signal });
       return { text, locale: prepared.locale };
