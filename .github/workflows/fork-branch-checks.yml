@@ -70,8 +70,8 @@ jobs:
       - run: vp run --filter @t3tools/desktop ensure:electron
 
       - id: check
-        name: Check and typecheck
-        run: vp check && vp run typecheck
+        name: Check
+        run: vp run check
 
       # Only a finished check is recorded; a setup failure or cancellation leaves the tip
       # unchecked, so the next run retries it.
