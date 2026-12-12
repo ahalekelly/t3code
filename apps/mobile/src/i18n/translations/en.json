@@ -13923,7 +13923,7 @@
   "db5ff7363c091dbb": "Azure Speech paid (S0)",
   "c261a5e12c9efb1d": "West US 2 S0 key",
   "961e036016b73b93": "Copy voice input log",
-  "a3f0f8b236ff45c6": "The voice input log lists each dictation step with its timing and any error. It never includes what you said.",
+  "4e5eebc472f606e2": "The voice input log lists each dictation step with its timing, any error, and the transcript. The last 50 recordings stay on this device.",
   "06fd2393dc9c225c": ["Remove ", ["label"], " API key?"],
   "35522abd50d2f4ba": "Copy it first if you don't have it saved elsewhere.",
   "d312be5557672592": "Remove",

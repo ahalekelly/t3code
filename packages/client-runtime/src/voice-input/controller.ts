@@ -137,7 +137,7 @@ export type VoiceInputControllerDependencies = {
   readonly onRecordingInterrupted?: () => void;
   /** Keeps a backgrounded app running until the transcript lands; returns the release. */
   readonly holdBackgroundTime?: () => Promise<() => void>;
-  /** Records each step and state change, without transcript text, for diagnosing stuck input. */
+  /** Records each step, state change, and transcript with its recording, for diagnosing dictation. */
   readonly log?: (event: string, fields?: VoiceInputLogFields) => void;
 };
 
@@ -680,7 +680,7 @@ export class VoiceInputController {
                 : transcription.transcribe(recordingUri!, { signal }),
             ),
           ));
-        this.log("transcript", { characters: transcript.length });
+        this.log("transcript", { recording: recordingUri, text: transcript });
       } catch (error) {
         if (this.isCurrent(operationToken)) {
           if (

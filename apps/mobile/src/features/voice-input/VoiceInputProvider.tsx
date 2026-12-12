@@ -38,7 +38,7 @@ import { VOICE_WAVEFORM_SAMPLE_COUNT } from "./voiceInputMetering";
 import { VoiceInputSession } from "./voiceInputSession";
 import { createVoiceRecordingPermission } from "./voiceRecordingPermission";
 import { voiceRouteAtom } from "./voiceDestination";
-import { logVoiceInput } from "./voiceInputLog";
+import { archiveRecording, logVoiceInput } from "./voiceInputLog";
 import { makePermissionStatusAtom } from "../../lib/permissionStatusAtom";
 import {
   acquireAudioSession,
@@ -212,7 +212,7 @@ export const voiceInputAtom = Atom.make((get) => {
       if (audioToken) await releaseAudioSession(audioToken);
       audioToken = null;
     },
-    deleteRecording: (uri) => new File(uri).delete(),
+    deleteRecording: archiveRecording,
     sampleRecording: () => {
       if (AppState.currentState !== "active") return null;
       const status = recorder.getStatus();

@@ -14004,7 +14004,7 @@
   "db5ff7363c091dbb": "Azure Speech betald (S0)",
   "c261a5e12c9efb1d": "S0-nyckel från West US 2",
   "961e036016b73b93": "Kopiera röstinmatningsloggen",
-  "a3f0f8b236ff45c6": "Röstinmatningsloggen visar varje dikteringssteg med dess tid och eventuella fel. Den innehåller aldrig det du sa.",
+  "4e5eebc472f606e2": "Röstinmatningsloggen visar varje dikteringssteg med tidsåtgång, eventuella fel och transkriberingen. De senaste 50 inspelningarna sparas på den här enheten.",
   "06fd2393dc9c225c": ["Ta bort API-nyckeln för ", ["label"], "?"],
   "35522abd50d2f4ba": "Kopiera den först om du inte har sparat den någon annanstans.",
   "d312be5557672592": "Ta bort",

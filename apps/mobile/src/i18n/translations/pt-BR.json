@@ -14130,7 +14130,7 @@
   "db5ff7363c091dbb": "Azure Speech pago (S0)",
   "c261a5e12c9efb1d": "Chave S0 do West US 2",
   "961e036016b73b93": "Copiar registro de entrada de voz",
-  "a3f0f8b236ff45c6": "O registro de entrada de voz lista cada etapa do ditado com sua duração e qualquer erro. Ele nunca inclui o que você disse.",
+  "4e5eebc472f606e2": "O registro de entrada de voz lista cada etapa do ditado com a duração, eventuais erros e a transcrição. As últimas 50 gravações ficam neste dispositivo.",
   "06fd2393dc9c225c": ["Remover a chave de API de ", ["label"], "?"],
   "35522abd50d2f4ba": "Copie-a antes se você não a tiver salva em outro lugar.",
   "d312be5557672592": "Remover",
