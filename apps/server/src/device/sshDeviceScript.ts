@@ -141,7 +141,7 @@ async function install(name, version, entry) {
   try {
     if (complete()) return file;
     staging = fs.mkdtempSync(path.join(path.dirname(dir), '.install-'));
-    const result = run('npm', ['install', '--prefix', staging, '--no-fund', '--no-audit', name + '@' + version], { timeout: 600000, maxBuffer: 8 * 1024 * 1024 });
+    const result = run('npm', ['install', '--prefix', staging, '--no-fund', '--no-audit', '--min-release-age-exclude=' + name, name + '@' + version], { timeout: 600000, maxBuffer: 8 * 1024 * 1024 });
     if (result.status !== 0) {
       console.error(result.error?.message || result.stderr?.slice(-2000));
       const npmCode = npmErrorCode.exec(result.stderr || '')?.[1];

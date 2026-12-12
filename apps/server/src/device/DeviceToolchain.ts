@@ -46,7 +46,7 @@ export class DeviceToolchainInstallError extends Schema.TaggedError<DeviceToolch
     if (this.reason === "npm_not_found")
       return "Device support needs npm, which is not on the T3 server's PATH. Install npm (it comes with Node.js from nodejs.org), restart T3 Code, then retry.";
     if (this.npmCode === "ETARGET")
-      return `npm found no ${this.tool} release matching the version T3 Code pins. If .npmrc sets min-release-age or before, that release may be too new for it; retry once it is old enough, or exempt ${this.tool}.`;
+      return `npm found no release of ${this.tool} or one of its dependencies that its config allows. If .npmrc sets min-release-age or before, a dependency may be too new for it; retry once it is old enough.`;
     const details = [
       ...(this.exitCode === undefined ? [] : [`exit code ${this.exitCode}`]),
       ...(this.npmCode === undefined ? [] : [`npm error code ${this.npmCode}`]),
@@ -141,6 +141,8 @@ const installTool = Effect.fn("DeviceToolchain.installTool")(function* (
       stagingDir,
       "--no-fund",
       "--no-audit",
+      // T3 Code vets its pins, so an npm minimum release age applies only to their dependencies.
+      `--min-release-age-exclude=${spec.name}`,
       `${spec.name}@${spec.version}`,
     ];
     const result = yield* runner
