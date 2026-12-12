@@ -1,12 +1,11 @@
 import type { getActionFromState } from "@react-navigation/native";
 
 import type { NewTaskDraftRouteParams } from "../features/threads/thread-route-state";
-import { uuidv4 } from "./uuid";
 
 type LinkState = Parameters<typeof getActionFromState>[0];
 
 /** A link to a fresh composer opens a new draft, even when another draft is open. */
-export function freshDraftLinkState(state: LinkState): LinkState {
+export function freshDraftLinkState(state: LinkState, requestId: string): LinkState {
   const index = state.index ?? state.routes.length - 1;
   const route = state.routes[index];
   const draft =
@@ -21,6 +20,6 @@ export function freshDraftLinkState(state: LinkState): LinkState {
   ) {
     return state;
   }
-  const params = { draft: { ...draft, requestId: uuidv4() } };
+  const params = { draft: { ...draft, requestId } };
   return { ...state, routes: state.routes.with(index, { ...route, name: "Thread", params }) };
 }
