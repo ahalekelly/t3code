@@ -17799,6 +17799,110 @@ describe("ClaudeAdapterV2 background wake turns", () => {
     ),
   );
 
+  it.effect("takes a forked skill's result from its Skill call, not the notification", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        for (const [id, notificationFirst, outcome] of [
+          ["a", true, "completed"],
+          ["b", false, "completed"],
+          ["c", true, "stopped"],
+        ] as const) {
+          const harness = yield* makeWakeHarness;
+          const subagents = () =>
+            harness.events.flatMap((event) =>
+              event.type === "subagent.updated" ? [event.subagent] : [],
+            );
+          const subagentResults = () => subagents().map((subagent) => subagent.result);
+          yield* harness.runtime.startTurn(
+            makeClaudeTestTurnInput({
+              threadId: harness.threadId,
+              providerThread: harness.providerThread,
+              now: yield* DateTime.now,
+              attemptId: RunAttemptId.make(`attempt-claude-forked-skill-${id}`),
+              text: "/code-review",
+              attachments: [],
+            }),
+          );
+          yield* harness.offerAndWait(
+            claudeSdkFrame({
+              type: "assistant",
+              uuid: `00000000-0000-4000-8000-0000000009${id}1`,
+              session_id: WAKE_NATIVE_SESSION,
+              parent_tool_use_id: null,
+              message: {
+                id: `forked-skill-message-${id}`,
+                type: "message",
+                role: "assistant",
+                model: "claude-sonnet-4-6",
+                content: [
+                  {
+                    type: "tool_use",
+                    id: `toolu-skill-${id}`,
+                    name: "Skill",
+                    input: { skill: "code-review" },
+                  },
+                ],
+              },
+            }),
+          );
+          yield* harness.offerAndWait(
+            claudeSdkFrame({
+              ...makeSubagentTaskStartedFrame({
+                taskId: `agent-forked-skill-${id}`,
+                toolUseId: `toolu-skill-${id}`,
+                uuid: `00000000-0000-4000-8000-0000000009${id}2`,
+              }),
+              description: "/code-review",
+              is_backgrounded: false,
+            }),
+          );
+          const notification = claudeSdkFrame({
+            ...makeSubagentNotificationFrame({
+              taskId: `agent-forked-skill-${id}`,
+              toolUseId: `toolu-skill-${id}`,
+              summary: "/code-review",
+              uuid: `00000000-0000-4000-8000-0000000009${id}3`,
+            }),
+            status: outcome,
+          });
+          const skillResult = claudeSdkFrame({
+            type: "user",
+            message: {
+              role: "user",
+              content: [
+                {
+                  type: "tool_result",
+                  tool_use_id: `toolu-skill-${id}`,
+                  content:
+                    'Skill "code-review" completed (forked execution).\n\nResult:\nNo findings.',
+                },
+              ],
+            },
+            tool_use_result: {
+              success: true,
+              commandName: "code-review",
+              status: "forked",
+              agentId: `agent-forked-skill-${id}`,
+              result: "No findings.",
+            },
+            parent_tool_use_id: null,
+            uuid: `00000000-0000-4000-8000-0000000009${id}4`,
+            session_id: WAKE_NATIVE_SESSION,
+          });
+          for (const frame of notificationFirst
+            ? [notification, skillResult]
+            : [skillResult, notification]) {
+            yield* harness.offerAndWait(frame);
+          }
+          yield* harness.until(() => subagents().length === 3);
+          assert.equal(subagentResults().at(-1), "No findings.");
+          assert.notInclude(subagentResults(), "/code-review");
+          assert.equal(subagents().at(-1)?.status, outcome === "stopped" ? "cancelled" : outcome);
+        }
+      }).pipe(Effect.provide(layerAdapterTest)),
+    ),
+  );
+
   it.effect("releases the idle pin when a post-settle subagent stops without completing", () =>
     Effect.gen(function* () {
       const SUBAGENT_TASK_ID = "task-wake-subagent-stopped";
