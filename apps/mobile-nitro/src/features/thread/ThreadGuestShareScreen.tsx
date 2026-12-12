@@ -73,7 +73,7 @@ export function ThreadGuestShareScreen() {
   const threadLoadError = useAtomValue(environmentThreadDetails.errorAtom(threadRef));
   const guestShare = thread?.projection.thread.guestShare ?? null;
   const shareExpired = useDeadlinePassed(
-    guestShare === null ? null : Date.parse(guestShare.expiresAt),
+    guestShare?.expiresAt == null ? null : Date.parse(guestShare.expiresAt),
   );
   const activeShare = shareExpired ? null : guestShare;
   const hasPendingMessages =
@@ -95,7 +95,7 @@ export function ThreadGuestShareScreen() {
     const result = await runAtomCommand(
       appAtomRegistry,
       serverEnvironment.createGuestShare,
-      { environmentId, input: { threadId } },
+      { environmentId, input: { threadId, open: false } },
       { reportFailure: false },
     );
     if (result._tag === "Success") {
@@ -114,7 +114,9 @@ export function ThreadGuestShareScreen() {
   };
 
   const createdExpired = useDeadlinePassed(
-    state.status === "created" ? Date.parse(state.share.expiresAt) : null,
+    state.status === "created" && state.share.expiresAt !== null
+      ? Date.parse(state.share.expiresAt)
+      : null,
   );
   // A link stays shown until the thread moves on past it, or a guest redeems it.
   const createdLink =
