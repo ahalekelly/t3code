@@ -180,7 +180,7 @@ export function usePullRequestAgent(params: PullRequestParams, pr: PullRequestDe
       return;
     }
     const prompt = appendPullRequestAgentPrompt("", task, terminology);
-    if (prompt !== "") queueComposerDraft(ref, prompt);
+    if (prompt !== "") queueComposerDraft(ref, prompt, false);
     if (thread === undefined) navigation.push("NewChat");
     else openThread(thread);
   };
