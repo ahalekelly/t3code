@@ -608,7 +608,7 @@ index 0d63c9b949cfae7a101902fc3bb70fcf46094f68..a312b8fcdaf728220db3d6c04d92fd78
       * Replaces the current audio source with a new one.
       */
 diff --git a/ios/AudioModule.swift b/ios/AudioModule.swift
-index 6d26c72148005a36361168310dca6ebdeead8d85..06d340972f82a86d1398855feb816f98ec7de26d 100644
+index 6d26c72148005a36361168310dca6ebdeead8d85..90b5dc0feed29cb91128b8004c253e96ae4bf515 100644
 --- a/ios/AudioModule.swift
 +++ b/ios/AudioModule.swift
 @@ -6,6 +6,7 @@ public class AudioModule: Module {
@@ -673,7 +673,7 @@ index 6d26c72148005a36361168310dca6ebdeead8d85..06d340972f82a86d1398855feb816f98
      }
  #endif
  
-@@ -895,11 +907,15 @@ public class AudioModule: Module {
+@@ -895,11 +907,19 @@ public class AudioModule: Module {
          if !mode.shouldRouteThroughEarpiece {
            categoryOptions.insert(.defaultToSpeaker)
          }
@@ -681,6 +681,10 @@ index 6d26c72148005a36361168310dca6ebdeead8d85..06d340972f82a86d1398855feb816f98
  #if compiler(>=6.2) // Xcode 26
 -        categoryOptions.insert(.allowBluetoothHFP)
 +          categoryOptions.insert(.allowBluetoothHFP)
++          // AirPods with an H2 chip record full-bandwidth audio instead of the HFP call link.
++          if #available(iOS 26.0, *) {
++            categoryOptions.insert(.bluetoothHighQualityRecording)
++          }
  #else
 -        categoryOptions.insert(.allowBluetooth)
 +          categoryOptions.insert(.allowBluetooth)
@@ -691,7 +695,7 @@ index 6d26c72148005a36361168310dca6ebdeead8d85..06d340972f82a86d1398855feb816f98
        }
  #endif
  
-@@ -960,6 +976,7 @@ public class AudioModule: Module {
+@@ -960,6 +980,7 @@ public class AudioModule: Module {
      sessionQueue.asyncAfter(deadline: .now() + .milliseconds(100)) { [weak self] in
        guard let self,
          self.sessionIsActive,
