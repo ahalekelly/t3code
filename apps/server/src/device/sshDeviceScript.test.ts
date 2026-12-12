@@ -8,7 +8,12 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeUtil from "node:util";
 import { DEVICE_HUB_VERSION } from "./DeviceToolchain.ts";
-import { quoteRemoteArg, remoteDeviceEnvironment, remoteDeviceScript } from "./sshDeviceScript.ts";
+import {
+  quoteRemoteArg,
+  remoteDeviceEnvironment,
+  remoteDeviceScript,
+  remoteInstallError,
+} from "./sshDeviceScript.ts";
 
 const exec = NodeUtil.promisify(NodeChildProcess.execFile);
 
@@ -112,6 +117,40 @@ it.effect("preserves shell metacharacters and newlines in remote arguments", () 
       const value = "quotes ' \" ; $(echo expanded) $HOME\nnext line";
       const result = await exec("sh", ["-c", `printf %s ${quoteRemoteArg(value)}`]);
       expect(result.stdout).toBe(value);
+    });
+  }),
+);
+
+it.effect("reports npm's error code, and no registry output, when installing a tool fails", () =>
+  Effect.gen(function* () {
+    if ((yield* HostProcess.Platform) === "win32") return;
+    yield* Effect.promise(async () => {
+      const home = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3-ssh-npm-"));
+      try {
+        await completeSdk(NodePath.join(home, "sdk"));
+        await executable(
+          NodePath.join(home, "bin/npm"),
+          `echo "npm error code ETARGET" >&2
+echo "npm error notarget No matching version found for https://user:secret@registry.test" >&2
+exit 1`,
+        );
+        const started = NodeChildProcess.spawnSync(process.execPath, [], {
+          input: remoteDeviceScript("owner", "start"),
+          env: {
+            HOME: home,
+            PATH: `${NodePath.join(home, "bin")}:/usr/bin:/bin`,
+            ANDROID_HOME: NodePath.join(home, "sdk"),
+          },
+          encoding: "utf8",
+        });
+        expect(started.status).toBe(1);
+        expect(remoteInstallError(started.stderr, null)?.message).toBe(
+          "npm found no expo-device-hub release matching the version T3 Code pins. If .npmrc sets min-release-age or before, that release may be too new for it; retry once it is old enough, or exempt expo-device-hub.",
+        );
+        expect(remoteInstallError(started.stderr, null)?.message).not.toContain("secret");
+      } finally {
+        await NodeFSP.rm(home, { recursive: true, force: true });
+      }
     });
   }),
 );

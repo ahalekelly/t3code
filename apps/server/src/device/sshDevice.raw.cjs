@@ -189,10 +189,17 @@ async function install(name, version, entry) {
       ["install", "--prefix", staging, "--no-fund", "--no-audit", name + "@" + version],
       { timeout: 600000, maxBuffer: 8 * 1024 * 1024 },
     );
-    if (result.status !== 0)
+    if (result.status !== 0) {
+      console.error(result.error?.message || result.stderr?.slice(-2000));
+      const npmCode = npmErrorCode.exec(result.stderr || "")?.[1];
       throw Error(
-        "Installing " + name + ": " + (result.error?.message || result.stderr?.slice(-2000)),
+        "Installing " +
+          name +
+          " with npm failed" +
+          (npmCode ? " (npm error code " + npmCode + ")" : "") +
+          ".",
       );
+    }
     if (!fs.existsSync(path.join(staging, "node_modules", name, entry)))
       throw Error("Missing installed entry for " + name);
     fs.writeFileSync(path.join(staging, ".install-complete"), version);
