@@ -1,8 +1,10 @@
 import type { VoiceInputLogFields } from "@t3tools/client-runtime/voice-input";
-import { File, Paths } from "expo-file-system";
+import { Directory, File, Paths } from "expo-file-system";
 
-// Kept on the device and never sent anywhere; Settings → Diagnostics copies it.
-const MAX_LOG_BYTES = 256 * 1024;
+// Kept on the device and never sent anywhere; Settings → Diagnostics copies the log. Its
+// `transcript` lines name the recording, which stays in the dictations directory.
+const MAX_LOG_BYTES = 1024 * 1024;
+const MAX_RECORDINGS = 50;
 const logFile = () => new File(Paths.document, "voice-input-log.jsonl");
 
 // File.write is async, so appends are chained to keep lines in order.
@@ -27,4 +29,16 @@ export async function readVoiceInputLog(): Promise<string> {
   await pending;
   const file = logFile();
   return file.exists ? file.text() : "";
+}
+
+/** Moves a finished recording into the dictations directory, keeping the newest few. */
+export function archiveRecording(uri: string): void {
+  const directory = new Directory(Paths.document, "dictations");
+  directory.create({ idempotent: true });
+  new File(uri).move(directory);
+  const recordings = directory
+    .list()
+    .filter((entry) => entry instanceof File)
+    .sort((a, b) => (b.modificationTime ?? 0) - (a.modificationTime ?? 0));
+  for (const old of recordings.slice(MAX_RECORDINGS)) old.delete();
 }
