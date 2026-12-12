@@ -1,11 +1,10 @@
 import {
-  fileBasename,
   isAbsolutePath,
   isHostPath,
   isNetworkPath,
-  isPosixAbsolutePath,
   isWindowsAbsolutePath,
   stripSlashPrefixedWindowsDrive,
+  tildeHomePath,
 } from "./path.ts";
 
 const POSITION_SUFFIX_CAPTURE_PATTERN = /:(\d+)(?::(\d+)|-(\d+))?$/;
@@ -179,75 +178,10 @@ export function resolveMarkdownLinkPath(path: string, baseDir: string): string {
   return isNetworkPath(resolved) === isNetworkPath(baseDir) ? resolved : joined;
 }
 
-function fileLinkPathKey(path: string): string {
-  return isPosixAbsolutePath(path) ? path : path.replaceAll("\\", "/");
-}
-
-function pathParentSegments(pathKey: string): string[] {
-  const segments = pathKey.split("/").filter((segment) => segment.length > 0);
-  return segments.slice(0, -1);
-}
-
-export function buildFileLinkParentSuffixByPath(
-  filePaths: ReadonlyArray<string>,
-): Map<string, string> {
-  const groups = new Map<string, Set<string>>();
-  for (const filePath of filePaths) {
-    const pathKey = fileLinkPathKey(filePath);
-    const pathSegments = pathKey.split("/").filter((segment) => segment.length > 0);
-    // Group by the composed name the label shows, so NFC and NFD spellings get suffixes.
-    const basename = pathSegments[pathSegments.length - 1]?.normalize("NFC");
-    if (!basename) continue;
-    const group = groups.get(basename) ?? new Set<string>();
-    group.add(pathKey);
-    groups.set(basename, group);
-  }
-
-  const suffixByPath = new Map<string, string>();
-  for (const group of groups.values()) {
-    const uniquePaths = [...group];
-    if (uniquePaths.length < 2) continue;
-
-    // Compare folders as displayed so canonically equivalent names reach a deeper suffix.
-    const parentSegmentsByPath = new Map(
-      uniquePaths.map((filePath) => [filePath, pathParentSegments(filePath.normalize("NFC"))]),
-    );
-    const suffixCounts = new Map<string, number>();
-    for (const segments of parentSegmentsByPath.values()) {
-      for (let depth = 1; depth <= segments.length; depth += 1) {
-        const suffix = segments.slice(-depth).join("/");
-        suffixCounts.set(suffix, (suffixCounts.get(suffix) ?? 0) + 1);
-      }
-    }
-
-    for (const filePath of uniquePaths) {
-      const segments = parentSegmentsByPath.get(filePath) ?? [];
-      let resolvedDepth = segments.length;
-      for (let depth = 1; depth <= segments.length; depth += 1) {
-        const candidate = segments.slice(-depth).join("/");
-        if (suffixCounts.get(candidate) === 1) {
-          resolvedDepth = depth;
-          break;
-        }
-      }
-      if (segments.length === 0) continue;
-      const suffixDepth = Math.min(segments.length, Math.max(resolvedDepth, 2));
-      suffixByPath.set(filePath, segments.slice(-suffixDepth).join("/"));
-    }
-  }
-
-  return suffixByPath;
-}
-
-export function fileLinkLabel(
-  file: FilePathPosition,
-  parentSuffixByPath: ReadonlyMap<string, string>,
-): string {
-  const suffix = parentSuffixByPath.get(fileLinkPathKey(file.path));
+export function fileLinkLabel(file: FilePathPosition, homeDirectory: string | undefined): string {
   return (
     [
-      fileBasename(file.path),
-      suffix,
+      tildeHomePath(file.path, homeDirectory),
       file.line
         ? `L${file.line}${file.endLine ? `–${file.endLine}` : file.column ? `:C${file.column}` : ""}`
         : undefined,
@@ -266,8 +200,8 @@ export function fileLinkLabel(
 export function fileLinkLabelParts(label: string): Array<{ start: number; end: number }> {
   const lines = / · L(\d+)(?:–(\d+)|:C\d+)?$/.exec(label);
   const head = lines ? label.slice(0, lines.index) : label;
-  const folder = head.indexOf(" · ");
-  const parts = [{ start: 0, end: folder === -1 ? head.length : folder }];
+  const name = Math.max(head.lastIndexOf("/"), head.lastIndexOf("\\")) + 1;
+  const parts = [{ start: name, end: head.length }];
   let at = (lines?.index ?? 0) + " · L".length;
   for (const line of lines?.slice(1) ?? []) {
     if (!line) continue;
