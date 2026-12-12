@@ -1,19 +1,5 @@
 import * as NodeModule from "node:module";
-import { describe, expect, it, vi } from "vite-plus/test";
-import { getStateFromPath, StackRouter } from "@react-navigation/native";
-
-vi.mock("@react-navigation/native", () => {
-  const require = NodeModule.createRequire(import.meta.url);
-  const requireFromNative = NodeModule.createRequire(
-    require.resolve("@react-navigation/native/package.json"),
-  );
-  return requireFromNative("@react-navigation/core");
-});
-
-vi.mock("./uuid", () => {
-  let count = 0;
-  return { uuidv4: () => `request-${++count}` };
-});
+import { describe, expect, it } from "vite-plus/test";
 
 import { restoreDraftLinkState } from "./appLinking";
 import {
@@ -21,6 +7,15 @@ import {
   workspaceDetailRouter,
 } from "../features/layout/workspace/workspace-detail-selection";
 import { freshDraftLinkState } from "./freshDraftLinkState";
+
+// @react-navigation/native loads React Native, so take its routing from the core package.
+const require = NodeModule.createRequire(import.meta.url);
+const requireFromNative = NodeModule.createRequire(
+  require.resolve("@react-navigation/native/package.json"),
+);
+const { getStateFromPath, StackRouter } = requireFromNative(
+  "@react-navigation/core",
+) as typeof import("@react-navigation/native");
 
 const config = {
   initialRouteName: "Home",
@@ -57,9 +52,8 @@ describe("project chat links", () => {
     };
     let state = router.getInitialState(options);
     const link = parse("new/draft?environmentId=env-1&projectId=project-1");
-    const requestIds = new Set<unknown>();
     for (let tap = 0; tap < 3; tap++) {
-      const action = workspaceDetailLinkAction(freshDraftLinkState(link));
+      const action = workspaceDetailLinkAction(freshDraftLinkState(link, `request-${tap}`));
       if (!action) throw new Error("Missing navigation action");
       const next = router.getStateForAction(state, action as never, options);
       if (!next) throw new Error("Navigation action was not handled");
@@ -69,11 +63,9 @@ describe("project chat links", () => {
       expect(params.draft).toEqual({
         environmentId: "env-1",
         projectId: "project-1",
-        requestId: expect.any(String),
+        requestId: `request-${tap}`,
       });
-      requestIds.add(params.draft.requestId);
     }
-    expect(requestIds.size).toBe(3);
   });
 
   it.each([
@@ -83,6 +75,6 @@ describe("project chat links", () => {
     "new/draft?environmentId=env-1&projectId=project-1&incomingShareId=share",
   ])("leaves %s unchanged", (path) => {
     const state = parse(path);
-    expect(freshDraftLinkState(state)).toBe(state);
+    expect(freshDraftLinkState(state, "request")).toBe(state);
   });
 });
