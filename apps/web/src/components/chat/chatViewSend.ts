@@ -342,6 +342,7 @@ export function restoreComposerDraft(
     current?.prompt.trim() ? `${current.prompt}\n\n${snapshot.draftText}` : snapshot.draftText,
   );
   store.setReplyTo(draftTarget, current?.replyTo ?? snapshot.replyTo);
+  store.setDictated(draftTarget, current?.dictated === true || snapshot.dictated);
   store.addImages(draftTarget, images);
   store.addFiles(draftTarget, snapshot.files);
   store.setTerminalContexts(

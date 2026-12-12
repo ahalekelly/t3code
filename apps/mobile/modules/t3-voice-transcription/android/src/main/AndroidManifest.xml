@@ -2,4 +2,8 @@
     xmlns:tools="http://schemas.android.com/tools">
   <!-- Recognition is gated to API 31; older devices retain the rest of the app. -->
   <uses-sdk tools:overrideLibrary="com.google.mlkit.genai.speechrecognition,com.google.mlkit.genai.common" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <application>
+    <service android:name=".BackgroundTaskService" android:exported="false" android:foregroundServiceType="shortService" />
+  </application>
 </manifest>

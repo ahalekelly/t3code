@@ -1,0 +1,238 @@
+import * as Schema from "effect/Schema";
+import { azureQuotaRefill } from "@t3tools/shared/azureSpeech";
+import { File, UploadType, type UploadOptions, type UploadResult } from "expo-file-system";
+
+import {
+  VoiceTranscriptionError,
+  throwIfVoiceTranscriptionAborted,
+  type PreparedVoiceTranscription,
+  type VoiceTranscriber,
+  type VoiceTranscriptionOptions,
+} from "@t3tools/client-runtime/voice-input";
+
+import {
+  VOICE_TRANSCRIPTION_SOURCE_LABELS,
+  type CloudTranscriptionSource,
+} from "../../lib/voiceTranscriptionSources";
+import { withUploadRecording } from "../../native/voiceUploadRecording";
+import { logVoiceInput } from "./voiceInputLog";
+import type { SpeechVocabulary } from "./voiceInputSession";
+
+const isVoiceTranscriptionError = Schema.is(VoiceTranscriptionError);
+
+const PROVIDERS = {
+  openai: {
+    url: "https://api.openai.com/v1/audio/transcriptions",
+    fieldName: "file",
+    headers: (apiKey: string) => ({ Authorization: `Bearer ${apiKey}` }),
+    parameters: (locale: string) => ({
+      model: "gpt-transcribe",
+      language: locale.split(/[-_]/)[0] ?? locale,
+      response_format: "json",
+    }),
+    readText: (body: Record<string, unknown>) => body.text,
+  },
+  // MAI-Transcribe-2 detects the language itself. West US 2 serves MAI-Transcribe and the MAI
+  // voices, so one key covers both.
+  azure: {
+    url: "https://westus2.api.cognitive.microsoft.com/speechtotext/transcriptions:transcribe?api-version=2025-10-15",
+    fieldName: "audio",
+    headers: (apiKey: string) => ({ "Ocp-Apim-Subscription-Key": apiKey }),
+    parameters: (_locale: string, phrases: readonly string[]) => ({
+      definition: JSON.stringify({
+        enhancedMode: {
+          enabled: true,
+          model: "MAI-Transcribe-2",
+          // Drops fillers and false starts, as dictation wants.
+          modelOptions: { transcribeStyle: "clean" },
+        },
+        ...(phrases.length > 0 ? { phraseList: { phrases } } : {}),
+      }),
+    }),
+    readText: (body: Record<string, unknown>) => {
+      const phrases = body.combinedPhrases;
+      return Array.isArray(phrases) ? (phrases[0]?.text ?? "") : undefined;
+    },
+  },
+} satisfies Record<CloudTranscriptionSource, unknown>;
+
+/**
+ * Keys whose quota ran out, mapped to when it refills; skipped until then. Azure's free
+ * tier answers 403 once its monthly quota is spent and 429 while over its rate limit.
+ */
+const spentKeys = new Map<string, number>();
+
+// The upload is abandoned when it stops progressing, or when the provider sits on a finished upload.
+const UPLOAD_STALL_TIMEOUT_MS = 60 * 1000;
+const RESPONSE_TIMEOUT_MS = 3 * 60 * 1000;
+
+export function createCloudVoiceTranscriber(
+  source: CloudTranscriptionSource,
+  apiKeys: readonly string[],
+  vocabulary: SpeechVocabulary | undefined,
+): VoiceTranscriber {
+  // Hints first, so they survive the cap, as the server sends them.
+  const phrases = vocabulary
+    ? [...vocabulary.speechHints, ...vocabulary.speechCustomWords.map(({ term }) => term)].slice(
+        0,
+        100,
+      )
+    : [];
+  return {
+    prepare: async ({ signal }: VoiceTranscriptionOptions): Promise<PreparedVoiceTranscription> => {
+      throwIfVoiceTranscriptionAborted(signal);
+      const locale = Intl.DateTimeFormat().resolvedOptions().locale;
+      return {
+        locale,
+        // OpenAI rejects recordings over about 23 minutes.
+        recordingLimitSeconds: 20 * 60,
+        transcribe: async (uri, options) => {
+          throwIfVoiceTranscriptionAborted(options.signal);
+          return withUploadRecording(uri, (ogg) =>
+            transcribe(source, ogg, locale, phrases, apiKeys, options),
+          );
+        },
+      };
+    },
+  };
+}
+
+async function transcribe(
+  source: CloudTranscriptionSource,
+  uri: string,
+  locale: string,
+  phrases: readonly string[],
+  apiKeys: readonly string[],
+  { signal }: VoiceTranscriptionOptions,
+): Promise<string> {
+  const provider = PROVIDERS[source];
+  const label = VOICE_TRANSCRIPTION_SOURCE_LABELS[source];
+  const now = new Date();
+  const keys = apiKeys.filter(
+    (key, index) => index === apiKeys.length - 1 || (spentKeys.get(key) ?? 0) <= now.getTime(),
+  );
+  let response: UploadResult | undefined;
+  for (const [position, apiKey] of keys.entries()) {
+    throwIfVoiceTranscriptionAborted(signal);
+    const options = {
+      httpMethod: "POST",
+      uploadType: UploadType.MULTIPART,
+      fieldName: provider.fieldName,
+      // OpenAI documents Ogg Opus; MAI-Transcribe reads it too.
+      mimeType: "audio/ogg",
+      headers: provider.headers(apiKey),
+      parameters: provider.parameters(locale, phrases),
+    } as const;
+    // A reused connection the provider already closed fails at once, and iOS never retries a POST.
+    const result =
+      (await sendRecording(uri, provider.url, options, label, signal)) ??
+      (await sendRecording(uri, provider.url, options, label, signal));
+    if (result === null) {
+      throw new VoiceTranscriptionError({
+        code: "transcription-failed",
+        message: `The recording could not be uploaded to ${label}.`,
+      });
+    }
+    response = result;
+    throwIfVoiceTranscriptionAborted(signal);
+    if (![403, 429].includes(response.status) || position === keys.length - 1) break;
+    if (response.status === 403) spentKeys.set(apiKey, azureQuotaRefill(retryAfter(response), now));
+  }
+  if (response === undefined) throw new Error("Cloud transcription needs at least one API key.");
+
+  const body = readJsonBody(response.body);
+  if (response.status < 200 || response.status >= 300) {
+    throw new VoiceTranscriptionError({
+      code: "transcription-failed",
+      message: `${label} transcription failed (${response.status}): ${readErrorMessage(body) ?? response.body}`,
+    });
+  }
+  const text = provider.readText(body);
+  if (typeof text !== "string") {
+    throw new VoiceTranscriptionError({
+      code: "transcription-failed",
+      message: `${label} returned a transcription response without any text.`,
+    });
+  }
+  return text;
+}
+
+/** Null when the upload failed without being abandoned, as on a dropped connection. */
+async function sendRecording(
+  uri: string,
+  url: string,
+  options: Omit<UploadOptions, "signal" | "onProgress" | "sessionType">,
+  label: string,
+  signal: AbortSignal,
+): Promise<UploadResult | null> {
+  const upload = new AbortController();
+  const abortUpload = () => upload.abort();
+  signal.addEventListener("abort", abortUpload, { once: true });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const abortAfter = (ms: number) => {
+    clearTimeout(timer);
+    timer = setTimeout(abortUpload, ms);
+  };
+  let sent = false;
+  const started = Date.now();
+  abortAfter(UPLOAD_STALL_TIMEOUT_MS);
+  try {
+    const response = await new File(uri).upload(url, {
+      ...options,
+      signal: upload.signal,
+      // iOS background sessions sometimes never start a transfer and wait silently instead of
+      // failing. The controller holds background time, which keeps this upload going after a lock.
+      sessionType: "foreground",
+      // Native events carry Int64 counts, which expo-modules-jsi delivers as BigInt.
+      onProgress: ({ bytesSent, totalBytes }) => {
+        if (sent) return;
+        sent = Number(bytesSent) >= Number(totalBytes);
+        if (sent)
+          logVoiceInput("upload-sent", { bytes: Number(totalBytes), ms: Date.now() - started });
+        abortAfter(sent ? RESPONSE_TIMEOUT_MS : UPLOAD_STALL_TIMEOUT_MS);
+      },
+    });
+    logVoiceInput("upload-response", { status: response.status, ms: Date.now() - started });
+    return response;
+  } catch (error) {
+    throwIfVoiceTranscriptionAborted(signal);
+    if (isVoiceTranscriptionError(error)) throw error;
+    if (!upload.signal.aborted) {
+      logVoiceInput("upload-failed", { error: String(error), ms: Date.now() - started });
+      return null;
+    }
+    throw new VoiceTranscriptionError({
+      code: "transcription-failed",
+      message: sent
+        ? `${label} did not answer within ${RESPONSE_TIMEOUT_MS / 60_000} minutes of receiving the recording.`
+        : `The upload to ${label} stopped making progress.`,
+      cause: error,
+    });
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener("abort", abortUpload);
+  }
+}
+
+function retryAfter(response: UploadResult): string | undefined {
+  return Object.entries(response.headers).find(
+    ([name]) => name.toLowerCase() === "retry-after",
+  )?.[1];
+}
+
+/** Both providers answer with JSON on success and on error; a proxy may not. */
+function readJsonBody(body: string): Record<string, unknown> {
+  try {
+    const parsed: unknown = JSON.parse(body);
+    return typeof parsed === "object" && parsed !== null ? (parsed as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function readErrorMessage(body: Record<string, unknown>): string | null {
+  const error = body.error;
+  const message =
+    typeof error === "object" && error !== null ? Reflect.get(error, "message") : null;
+  return typeof message === "string" ? message : null;
+}
