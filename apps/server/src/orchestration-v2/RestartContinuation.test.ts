@@ -2,6 +2,7 @@ import { assert, it } from "@effect/vitest";
 import {
   MessageId,
   NodeId,
+  PROVIDER_PROCESS_SIGKILLED,
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
@@ -726,10 +727,11 @@ it.effect("does not cancel or resume a run that completes while shutdown intent 
 const continuationDispatches = (
   projection: OrchestrationV2ThreadProjection,
   sourceRunId: RunId = runId,
+  loss: Pick<Parameters<typeof continueRestartedRun>[0], "cause" | "processLossCount"> = {},
 ) =>
   Effect.gen(function* () {
     const dispatches: Array<Extract<OrchestrationV2Command, { type: "message.dispatch" }>> = [];
-    yield* continueRestartedRun({ threadId, sourceRunId }).pipe(
+    yield* continueRestartedRun({ threadId, sourceRunId, ...loss }).pipe(
       Effect.provide(
         Layer.merge(
           Layer.mock(ThreadManagementService.ThreadManagementService)({
@@ -933,6 +935,74 @@ it.effect("continues again after a continuation fails before its prompt", () =>
       dispatches.map((command) => command.restartContinuationOfRunId),
       [failedStart.id],
     );
+  }),
+);
+
+it.effect("continues a turn whose agent SIGKILL ended, up to the crash budget", () =>
+  Effect.gen(function* () {
+    const killedTurn = (code: string) => {
+      const base = makeProjection();
+      const rootNodeId = NodeId.make("node:root");
+      return {
+        ...base,
+        runs: [
+          {
+            ...base.runs[0]!,
+            rootNodeId,
+            status: "failed",
+            completedAt: now,
+            userMessageId: MessageId.make("message:user"),
+          },
+        ],
+        providerTurns: [{ ...base.providerTurns[0]!, status: "failed" }],
+        turnItems: [
+          {
+            id: "turn-item:error",
+            type: "error",
+            status: "failed",
+            runId,
+            nodeId: rootNodeId,
+            ordinal: 1,
+            updatedAt: now,
+            failure: { class: "transport_error", message: "Killed.", code, retryable: null },
+          },
+        ],
+      } as unknown as OrchestrationV2ThreadProjection;
+    };
+    const killed = yield* continuationDispatches(killedTurn(PROVIDER_PROCESS_SIGKILLED), runId, {
+      cause: "provider_exit",
+      processLossCount: 1,
+    });
+    assert.match(killed[0]?.text ?? "", /^Note: SIGKILL ended the agent runtime process/);
+    assert.match(killed[0]?.text ?? "", /\n\nContinue where you left off\./);
+    assert.deepEqual(
+      yield* continuationDispatches(killedTurn("process_killed_by_signal"), runId, {
+        cause: "provider_exit",
+        processLossCount: 1,
+      }),
+      [],
+    );
+    assert.deepEqual(
+      yield* continuationDispatches(killedTurn(PROVIDER_PROCESS_SIGKILLED), runId, {
+        cause: "provider_exit",
+        processLossCount: 4,
+      }),
+      [],
+    );
+    const sigkilled = killedTurn(PROVIDER_PROCESS_SIGKILLED);
+    const failedStart = {
+      ...sigkilled.runs[0]!,
+      id: RunId.make("run:failed-start"),
+      ordinal: 2,
+      activeAttemptId: RunAttemptId.make("attempt:failed-start"),
+      restartContinuationOfRunId: runId,
+    };
+    const retried = yield* continuationDispatches(
+      { ...sigkilled, runs: [...sigkilled.runs, failedStart] } as OrchestrationV2ThreadProjection,
+      failedStart.id,
+      { processLossCount: 1 },
+    );
+    assert.match(retried[0]?.text ?? "", /^Note: SIGKILL ended the agent runtime process/);
   }),
 );
 
