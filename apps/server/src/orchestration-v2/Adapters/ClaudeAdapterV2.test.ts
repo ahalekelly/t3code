@@ -8019,6 +8019,66 @@ describe("ClaudeAdapterV2 background wake turns", () => {
     }).pipe(Effect.provide(layerAdapterTest)),
   );
 
+  it.effect("holds a steer until streamed text ends so the reply is not cut off", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeWakeHarness;
+      const idAllocator = yield* IdAllocator.IdAllocatorV2;
+      const attemptId = RunAttemptId.make("attempt-steer-text-stream");
+      const input = makeClaudeTestTurnInput({
+        threadId: harness.threadId,
+        providerThread: harness.providerThread,
+        now: yield* DateTime.now,
+        attemptId,
+        text: "Summarize the audit.",
+        attachments: [],
+      });
+      yield* harness.runtime.startTurn(input);
+      const streamFrame = (event: unknown) =>
+        claudeSdkFrame({
+          type: "stream_event",
+          event,
+          parent_tool_use_id: null,
+          session_id: WAKE_NATIVE_SESSION,
+          uuid: "steer-text-stream-frame",
+        });
+      yield* harness.offerAndWait(
+        streamFrame({ type: "message_start", message: { id: "steer-text-stream" } }),
+      );
+      yield* harness.offerAndWait(
+        streamFrame({
+          type: "content_block_start",
+          index: 0,
+          content_block: { type: "text", text: "The audit" },
+        }),
+      );
+      const steer = yield* harness.runtime
+        .steerTurn({
+          threadId: harness.threadId,
+          runId: input.runId,
+          providerThread: harness.providerThread,
+          providerTurnId: idAllocator.derive.providerTurn({
+            driver: ClaudeAdapterV2.CLAUDE_PROVIDER,
+            nativeTurnId: `turn:${attemptId}`,
+          }),
+          message: {
+            createdBy: "user",
+            creationSource: "web",
+            messageId: MessageId.make("message-steer-text-stream"),
+            text: "Also list open questions.",
+            attachments: [],
+          },
+        })
+        .pipe(Effect.forkChild);
+      yield* harness.offerAndWait(streamFrame({ type: "content_block_stop", index: 0 }));
+      yield* TestClock.adjust("10 seconds");
+      assert.isUndefined(steer.pollUnsafe());
+      assert.lengthOf(harness.offeredMessages, 1);
+      yield* harness.offerAndWait(streamFrame({ type: "message_stop" }));
+      yield* Fiber.join(steer);
+      assert.equal(harness.offeredMessages[1]?.priority, "next");
+    }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
   it.effect("announces usage-limit pauses once per window and again on a new turn", () =>
     Effect.gen(function* () {
       const harness = yield* makeWakeHarness;
