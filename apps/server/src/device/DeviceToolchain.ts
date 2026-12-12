@@ -38,16 +38,26 @@ export class DeviceToolchainInstallError extends Schema.TaggedError<DeviceToolch
     step: Schema.String,
     exitCode: Schema.optional(Schema.Number),
     reason: Schema.optional(Schema.Literal("npm_not_found")),
+    npmCode: Schema.optional(Schema.String),
     cause: Schema.optional(Schema.Defect()),
   },
 ) {
   override get message(): string {
     if (this.reason === "npm_not_found")
       return "Device support needs npm, which is not on the T3 server's PATH. Install npm (it comes with Node.js from nodejs.org), restart T3 Code, then retry.";
-    const suffix = this.exitCode === undefined ? "" : ` (exit code ${this.exitCode})`;
+    if (this.npmCode === "ETARGET")
+      return `npm found no release of ${this.tool} or one of its dependencies that its config allows. If .npmrc sets min-release-age or before, a dependency may be too new for it; retry once it is old enough.`;
+    const details = [
+      ...(this.exitCode === undefined ? [] : [`exit code ${this.exitCode}`]),
+      ...(this.npmCode === undefined ? [] : [`npm error code ${this.npmCode}`]),
+    ];
+    const suffix = details.length === 0 ? "" : ` (${details.join(", ")})`;
     return `Installing ${this.tool} failed while ${this.step}${suffix}.`;
   }
 }
+
+// npm's error code is the one part of its stderr that cannot carry registry URLs or credentials.
+export const NPM_ERROR_CODE = /^npm error code (E[A-Z0-9]+)$/mu;
 
 interface ToolSpec {
   readonly name: string;
@@ -131,6 +141,8 @@ const installTool = Effect.fn("DeviceToolchain.installTool")(function* (
       stagingDir,
       "--no-fund",
       "--no-audit",
+      // T3 Code vets its pins, so an npm minimum release age applies only to their dependencies.
+      `--min-release-age-exclude=${spec.name}`,
       `${spec.name}@${spec.version}`,
     ];
     const result = yield* runner
@@ -162,6 +174,7 @@ const installTool = Effect.fn("DeviceToolchain.installTool")(function* (
         tool: spec.name,
         step: "running npm install",
         exitCode: Number(result.code),
+        npmCode: NPM_ERROR_CODE.exec(result.stderr)?.[1],
         cause: result,
       });
     }
