@@ -20,7 +20,7 @@ export function showPromptLinkNotice(notice: string): void {
 function replaceDraftWithPrompt(ref: ScopedThreadRef, draftKey: string, text: string): void {
   clearDraftAttachments(draftKey, ref.environmentId);
   clearComposerDraft(draftKey);
-  queueComposerDraft(ref, text);
+  queueComposerDraft(ref, text, false);
 }
 
 export async function applyLinkedPromptToThreadDraft(

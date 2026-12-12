@@ -224,6 +224,7 @@ export function ComposerDictationError(props: {
   readonly code?: VoiceInputErrorCode | undefined;
   readonly floating?: boolean;
   readonly onDismiss: () => void;
+  readonly onTranscribeAgain: (() => void) | null;
 }) {
   const gt = useGT();
   const heardNothing = props.error !== null && props.code === "no-speech";
@@ -253,6 +254,22 @@ export function ComposerDictationError(props: {
       >
         {props.error}
       </Text>
+      {props.onTranscribeAgain ? (
+        <Pressable
+          accessibilityLabel={gt`Transcribe the recording again`}
+          accessibilityRole="button"
+          className="size-7 items-center justify-center active:opacity-70"
+          hitSlop={8}
+          onPress={props.onTranscribeAgain}
+        >
+          <SymbolView
+            name="arrow.clockwise"
+            size={14}
+            tintColorClassName="accent-icon"
+            type="monochrome"
+          />
+        </Pressable>
+      ) : null}
       {heardNothing ? null : (
         <Pressable
           accessibilityLabel={gt`Dismiss voice input error`}
