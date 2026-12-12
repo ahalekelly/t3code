@@ -17348,16 +17348,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
           assert.equal(subagentResults().at(-1), "No findings.");
           assert.notInclude(subagentResults(), "/code-review");
         }
-      }).pipe(
-        Effect.provide(
-          Layer.mergeAll(
-            IdAllocator.layer,
-            McpProviderSessions.layer,
-            NodeServices.layer,
-            NodeCrypto.layer,
-          ),
-        ),
-      ),
+      }).pipe(Effect.provide(layerAdapterTest)),
     ),
   );
 
