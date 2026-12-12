@@ -20,6 +20,7 @@ import { mobilePreferencesAtom } from "../../state/preferences";
 import { environmentSession } from "../../state/session";
 import { createAudioPlaybackSession, disposeAudioPlayer } from "../../lib/audioSession";
 import { runSpeech } from "../voice-input/voiceDestination";
+import { createSpeechStream, type SpeechPlayer } from "./speechStream";
 
 function pauseInBackground(settings: ReadAloudSettings) {
   const shouldPause = !settings.backgroundPlayback && AppState.currentState !== "active";
@@ -157,7 +158,9 @@ export const readAloudController = createReadAloudController(
       });
     }
     const speech = await environmentReadAloud.start(text, settings, signal, from);
-    const player = createAudioPlayer(speech.url, { updateInterval: 500 });
+    const android =
+      Platform.OS === "android" ? createAudioPlayer(speech.url, { updateInterval: 500 }) : null;
+    const player: SpeechPlayer = android ?? createSpeechStream(speech.url);
     if (speech.rate(settings.speed) !== 1) player.setPlaybackRate(speech.rate(settings.speed));
     // Where in the speech the player's audio starts: Android opens it again to seek.
     let opensAt = 0;
@@ -240,10 +243,10 @@ export const readAloudController = createReadAloudController(
       seek: (at) => {
         const seconds = timed?.secondsAt(at);
         if (seconds === undefined) return false;
-        if (Platform.OS === "android") {
+        if (android) {
           // ExoPlayer cannot seek a stream of unknown length; the environment opens it there.
           opensAt = seconds;
-          player.replace(speech.urlAt(seconds));
+          android.replace(speech.urlAt(seconds));
           timed?.refresh();
         } else
           void player.seekTo(seconds).then(
