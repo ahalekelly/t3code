@@ -4233,16 +4233,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
       });
       yield* harness.firstTerminal;
       assert.equal(harness.terminalEvents()[0]?.status, "completed");
-    }).pipe(
-      Effect.provide(
-        Layer.mergeAll(
-          IdAllocator.layer,
-          McpProviderSessions.layer,
-          NodeServices.layer,
-          NodeCrypto.layer,
-        ),
-      ),
-    ),
+    }).pipe(Effect.provide(layerAdapterTest)),
   );
 
   it.effect("compacts Codex with the native RPC and completes the compaction turn", () =>
@@ -12480,6 +12471,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
           codexInput: text === undefined ? [] : [{ type: "text", text }],
           runtimePolicy: CODEX_TEST_RUNTIME_POLICY,
           modelSelection: CODEX_TEST_MODEL_SELECTION,
+          readConfiguredPermissions: Effect.die("unread"),
         });
         const transcript = makeCodexReplayTranscript({
           scenario: `goal-restart-${goal}-${late}-${other === true}-${stopped === true}`,
@@ -12694,6 +12686,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
           codexInput: text === undefined ? [] : [{ type: "text", text }],
           runtimePolicy: CODEX_TEST_RUNTIME_POLICY,
           modelSelection: CODEX_TEST_MODEL_SELECTION,
+          readConfiguredPermissions: Effect.die("unread"),
         });
         const goalOnLoad = notification("goal on load", "thread/goal/updated", {
           threadId: nativeThreadId,
