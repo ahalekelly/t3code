@@ -21,7 +21,8 @@ it.effect("failed installation cleans staging and exposes only a safe failure me
     const result = {
       code: ChildProcessSpawner.ExitCode(1),
       stdout: "",
-      stderr: "registry rejected https://private:credential@example.test/package",
+      stderr:
+        "npm error code E404\nnpm error 404 Not Found - GET https://private:credential@example.test/package",
       timedOut: false,
       stdoutTruncated: false,
       stderrTruncated: false,
@@ -35,7 +36,7 @@ it.effect("failed installation cleans staging and exposes only a safe failure me
       Effect.flip,
     );
     expect(error.message).toBe(
-      "Installing expo-device-hub failed while running npm install (exit code 1).",
+      "Installing expo-device-hub failed while running npm install (exit code 1, npm error code E404).",
     );
     expect(error.cause).toBe(result);
     expect(yield* isDeviceHubInstalled(baseDir)).toBe(false);
