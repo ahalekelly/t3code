@@ -391,9 +391,14 @@ jobs:
           GH_REPO: ${{ github.repository }}
           VERSION: ${{ needs.preflight.outputs.version }}
           BASE: ${{ needs.preflight.outputs.base }}
+        # A rerun of an older run publishes an older version, which must not take Latest from a newer one.
         run: |
+          set -euo pipefail
+          latest=$(gh release view --json tagName -q .tagName)
+          newest=$(printf '%s\n' "$latest" "v$VERSION" | sort -V | tail -1)
+          is_latest=$([ "$newest" = "v$VERSION" ] && echo true || echo false)
           gh release create "v$VERSION" release-assets/* \
-            --target "$GITHUB_SHA" --title "T3 Code $VERSION" --latest \
+            --target "$GITHUB_SHA" --title "T3 Code $VERSION" --latest="$is_latest" \
             --notes "Fork build of \`main\` at $GITHUB_SHA, on upstream $BASE."
 
   release_android:
