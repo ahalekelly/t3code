@@ -309,24 +309,30 @@ describe("remote environment authorization", () => {
     };
 
     const scriptedFetch = (
-      ...behaviors: ReadonlyArray<"hang" | "descriptor" | "reject" | "reject-later">
+      ...behaviors: ReadonlyArray<
+        "hang" | "descriptor" | "reject" | "descriptor-later" | "reject-later"
+      >
     ) => {
       const signals: Array<AbortSignal | undefined> = [];
-      const rejectLater: Array<() => void> = [];
+      const settleLater: Array<() => void> = [];
       const fetchFn = ((_input, init) => {
         signals.push(init?.signal ?? undefined);
         const behavior = behaviors[signals.length - 1];
         if (behavior === "descriptor") return Promise.resolve(Response.json(descriptorJson));
         if (behavior === "reject") return Promise.reject(new TypeError("Network request failed"));
-        if (behavior === "reject-later") {
-          return new Promise<Response>((_, reject) => {
-            rejectLater.push(() => reject(new TypeError("Network request failed")));
+        if (behavior === "descriptor-later" || behavior === "reject-later") {
+          return new Promise<Response>((resolve, reject) => {
+            settleLater.push(() =>
+              behavior === "descriptor-later"
+                ? resolve(Response.json(descriptorJson))
+                : reject(new TypeError("Network request failed")),
+            );
           });
         }
         if (behavior === "hang") return new Promise<Response>(() => undefined);
         return Promise.reject(new Error("Unexpected fetch call"));
       }) satisfies typeof fetch;
-      return { fetchFn, signals, rejectLater };
+      return { fetchFn, signals, settleLater };
     };
 
     const forkDescriptor = (fetchFn: typeof fetch) =>
@@ -386,18 +392,37 @@ describe("remote environment authorization", () => {
       }).pipe(Effect.provide(TestClock.layer())),
     );
 
-    it.effect("fails with the first attempt's error once it settles after the delay", () =>
+    it.effect("keeps a slow first attempt when the hedge fails", () =>
       Effect.gen(function* () {
-        const fetch = scriptedFetch("reject-later", "hang");
+        const fetch = scriptedFetch("descriptor-later", "reject");
+        const fiber = yield* forkDescriptor(fetch.fetchFn);
+        yield* Effect.yieldNow;
+        yield* TestClock.adjust(Duration.millis(2_100));
+        expect(fetch.signals).toHaveLength(2);
+        expect(fiber.pollUnsafe()).toBeUndefined();
+
+        fetch.settleLater[0]?.();
+        const result = yield* Fiber.join(fiber);
+
+        expect(result).toMatchObject({ success: { environmentId: "environment-remote" } });
+      }).pipe(Effect.provide(TestClock.layer())),
+    );
+
+    it.effect("keeps the hedge when the first attempt fails after the delay", () =>
+      Effect.gen(function* () {
+        const fetch = scriptedFetch("reject-later", "descriptor-later");
         const fiber = yield* forkDescriptor(fetch.fetchFn);
         yield* Effect.yieldNow;
         yield* TestClock.adjust(Duration.millis(2_500));
-        expect(fetch.signals).toHaveLength(2);
-        fetch.rejectLater[0]?.();
+        fetch.settleLater[0]?.();
+        yield* TestClock.adjust(Duration.millis(500));
+        expect(fiber.pollUnsafe()).toBeUndefined();
+
+        fetch.settleLater[1]?.();
         const result = yield* Fiber.join(fiber);
 
-        expect(result).toMatchObject({ failure: { _tag: "RemoteEnvironmentAuthFetchError" } });
-        expect(fetch.signals[1]?.aborted).toBe(true);
+        expect(result).toMatchObject({ success: { environmentId: "environment-remote" } });
+        expect(fetch.signals[1]?.aborted).toBe(false);
       }).pipe(Effect.provide(TestClock.layer())),
     );
 
