@@ -1289,16 +1289,7 @@ describe("ClaudeAdapterV2 escalated permissions", () => {
           (yield* Fiber.join(decision))?.behavior,
           response === "accept" ? "allow" : "deny",
         );
-      }).pipe(
-        Effect.provide(
-          Layer.mergeAll(
-            IdAllocator.layer,
-            McpProviderSessions.layer,
-            NodeServices.layer,
-            NodeCrypto.layer,
-          ),
-        ),
-      ),
+      }).pipe(Effect.provide(layerAdapterTest)),
     ),
   );
 });
