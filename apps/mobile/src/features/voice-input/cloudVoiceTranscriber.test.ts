@@ -3,27 +3,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import { VoiceTranscriptionError } from "@t3tools/client-runtime/voice-input";
 
-const mocks = vi.hoisted(() => ({
-  upload: vi.fn<(url: string, options: UploadOptions) => Promise<UploadResult>>(),
-  withUploadRecording:
-    vi.fn<(uri: string, upload: (uri: string) => Promise<string>) => Promise<string>>(),
-}));
-
-vi.mock("./voiceInputLog", () => ({ logVoiceInput: vi.fn() }));
-vi.mock("../../native/voiceUploadRecording", () => ({
-  withUploadRecording: mocks.withUploadRecording,
-}));
-
-vi.mock("expo-file-system", () => ({
-  File: class {
-    constructor(readonly uri: string) {}
-    upload = mocks.upload;
-  },
-  UploadType: { BINARY_CONTENT: 0, MULTIPART: 1 },
-}));
-
-import { createCloudVoiceTranscriber } from "./cloudVoiceTranscriber";
+import { createCloudVoiceTranscriber, type CloudTranscriptionIO } from "./cloudVoiceTranscriber";
 import type { SpeechVocabulary } from "./voiceInputSession";
+
+const mocks = {
+  upload: vi.fn<(url: string, options: UploadOptions) => Promise<UploadResult>>(),
+  encode: vi.fn<(uri: string) => void>(),
+};
+
+const io: CloudTranscriptionIO = {
+  withUploadRecording: (uri, upload) => {
+    mocks.encode(uri);
+    return upload(uri);
+  },
+  uploadMultipart: (_uri, url, options) => mocks.upload(url, options),
+  log: () => {},
+};
 
 function response(status: number, body: unknown): UploadResult {
   return { status, body: JSON.stringify(body), headers: {} };
@@ -53,14 +48,13 @@ async function transcribe(
   source: "openai" | "azure" = "openai",
   vocabulary?: SpeechVocabulary,
 ) {
-  const transcriber = createCloudVoiceTranscriber(source, ["sk-test"], vocabulary);
+  const transcriber = createCloudVoiceTranscriber(source, ["sk-test"], vocabulary, io);
   const prepared = await transcriber.prepare({ signal, audio: "live" });
   return prepared.transcribe("file:///voice.ogg", { signal });
 }
 
 beforeEach(() => {
   vi.resetAllMocks();
-  mocks.withUploadRecording.mockImplementation((uri, upload) => upload(uri));
   vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue({
     ...Intl.DateTimeFormat().resolvedOptions(),
     locale: "sv-FI",
@@ -80,7 +74,6 @@ describe("createCloudVoiceTranscriber", () => {
       "https://api.openai.com/v1/audio/transcriptions",
       expect.objectContaining({
         httpMethod: "POST",
-        uploadType: 1,
         fieldName: "file",
         mimeType: "audio/ogg",
         headers: { Authorization: "Bearer sk-test" },
@@ -122,7 +115,7 @@ describe("createCloudVoiceTranscriber", () => {
     mocks.upload
       .mockResolvedValueOnce(response(403, { error: { message: "Out of call volume quota." } }))
       .mockResolvedValueOnce(response(200, { combinedPhrases: [{ text: "Hej." }] }));
-    const transcriber = createCloudVoiceTranscriber("azure", ["free", "paid"], undefined);
+    const transcriber = createCloudVoiceTranscriber("azure", ["free", "paid"], undefined, io);
     const { signal } = new AbortController();
     const prepared = await transcriber.prepare({ signal, audio: "live" });
 
@@ -178,7 +171,7 @@ describe("createCloudVoiceTranscriber", () => {
       mocks.upload
         .mockResolvedValueOnce({ status: 403, body: "{}", headers: { "Retry-After": "3600" } })
         .mockResolvedValue(response(200, { combinedPhrases: [{ text: "Hej." }] }));
-      const transcriber = createCloudVoiceTranscriber("azure", ["spent", "paid"], undefined);
+      const transcriber = createCloudVoiceTranscriber("azure", ["spent", "paid"], undefined, io);
       const { signal } = new AbortController();
       const transcribeOnce = async () =>
         (await transcriber.prepare({ signal, audio: "live" })).transcribe("file:///voice.ogg", {
@@ -207,7 +200,7 @@ describe("createCloudVoiceTranscriber", () => {
       mocks.upload
         .mockResolvedValueOnce({ status: 403, body: "{}", headers: {} })
         .mockResolvedValue(response(200, { combinedPhrases: [{ text: "Hej." }] }));
-      const transcriber = createCloudVoiceTranscriber("azure", ["early", "paid"], undefined);
+      const transcriber = createCloudVoiceTranscriber("azure", ["early", "paid"], undefined, io);
       const { signal } = new AbortController();
       const transcribeOnce = async () =>
         (await transcriber.prepare({ signal, audio: "live" })).transcribe("file:///voice.ogg", {
@@ -264,7 +257,12 @@ describe("createCloudVoiceTranscriber", () => {
 
   it("does not encode a recording whose transcription was already cancelled", async () => {
     const controller = new AbortController();
-    const prepared = await createCloudVoiceTranscriber("openai", ["sk-test"], undefined).prepare({
+    const prepared = await createCloudVoiceTranscriber(
+      "openai",
+      ["sk-test"],
+      undefined,
+      io,
+    ).prepare({
       signal: controller.signal,
       audio: "live",
     });
@@ -273,7 +271,7 @@ describe("createCloudVoiceTranscriber", () => {
     await expect(
       prepared.transcribe("file:///voice.flac", { signal: controller.signal }),
     ).rejects.toMatchObject({ code: "cancelled" });
-    expect(mocks.withUploadRecording).not.toHaveBeenCalled();
+    expect(mocks.encode).not.toHaveBeenCalled();
   });
 
   it("fails when a successful response carries no transcript", async () => {

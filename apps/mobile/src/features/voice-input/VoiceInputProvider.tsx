@@ -2,7 +2,7 @@ import { useMessages } from "gt-react-native";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { useAtomValue } from "@effect/atom-react";
 import { AudioModule, AudioQuality, type RecordingStatus } from "expo-audio";
-import { File } from "expo-file-system";
+import { File, UploadType } from "expo-file-system";
 import * as Haptics from "expo-haptics";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { useCallback, useSyncExternalStore } from "react";
@@ -22,6 +22,7 @@ import {
   type CloudTranscriptionSource,
 } from "../../lib/voiceTranscriptionSources";
 import { holdBackgroundTime } from "../../native/voiceBackgroundTime";
+import { withUploadRecording } from "../../native/voiceUploadRecording";
 import { getLocalVoiceTranscriber } from "../../native/voiceTranscription";
 import { createVoiceRecorder } from "../../native/voiceRecorder";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
@@ -33,7 +34,7 @@ import {
   voiceInputBlocksSubmission,
   type VoiceTranscriber,
 } from "@t3tools/client-runtime/voice-input";
-import { createCloudVoiceTranscriber } from "./cloudVoiceTranscriber";
+import { createCloudVoiceTranscriber, type CloudTranscriptionIO } from "./cloudVoiceTranscriber";
 import { createLazyVoiceRecorder } from "./lazyVoiceRecorder";
 import { VOICE_WAVEFORM_SAMPLE_COUNT } from "./voiceInputMetering";
 import { VoiceInputSession } from "./voiceInputSession";
@@ -70,6 +71,13 @@ const VOICE_RECORDING_OPTIONS = {
         linearPCMBitDepth: 16,
       }
     : { extension: ".ogg", outputFormat: "ogg", audioEncoder: "opus", bitRate: 24_000 }),
+};
+
+const cloudTranscriptionIO: CloudTranscriptionIO = {
+  withUploadRecording,
+  uploadMultipart: (uri, url, options) =>
+    new File(uri).upload(url, { ...options, uploadType: UploadType.MULTIPART }),
+  log: logVoiceInput,
 };
 
 /** Selecting a cloud source without its key is a setup mistake, not a reason to fall back. */
@@ -220,6 +228,7 @@ export const voiceInputAtom = Atom.make((get) => {
         transcriptionSource,
         transcriptionKeys,
         session.vocabulary,
+        cloudTranscriptionIO,
       );
     },
     requestPermission: permission.requestPermission,
