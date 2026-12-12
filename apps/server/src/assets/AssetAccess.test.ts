@@ -1362,7 +1362,7 @@ describe("AssetAccess", () => {
       const input = yield* decodeCreateUrlInput({
         resource: { _tag: "workspace-file", threadId: "thread-1", path: filePath },
       });
-      const result = yield* issueAssetUrl({ ...input, workspaceRoot: root });
+      const result = yield* issueAssetUrl({ ...input, sessionId: sessionId1, workspaceRoot: root });
       yield* decodeCreateUrlResult(result);
     }).pipe(Effect.provide(layerTest)),
   );
