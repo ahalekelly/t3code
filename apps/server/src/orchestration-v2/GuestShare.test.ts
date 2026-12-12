@@ -1,6 +1,7 @@
 import { assert, it } from "@effect/vitest";
 import {
   CommandId,
+  GuestId,
   GuestMessageId,
   GuestShareId,
   MessageId,
@@ -75,6 +76,8 @@ const setup = Effect.gen(function* () {
   return orchestrator;
 });
 
+const guestId = GuestId.make("guest:sam");
+
 const sendGuestMessage = (orchestrator: Orchestrator.OrchestratorV2["Service"], id: string) =>
   orchestrator.dispatch({
     type: "message.dispatch",
@@ -110,6 +113,8 @@ it.effect("redeems a guest link once and sends each guest message once, with its
       threadId,
       shareId,
       guestMessageId,
+      guestId,
+      guestName: "Sam",
       text: "Why not keep the old cache?",
     });
     assert.equal((yield* projections.getThreadShell(threadId))?.pendingGuestMessageCount, 1);
@@ -163,6 +168,8 @@ it.effect("rejects guest messages until the link is redeemed and after archive",
       threadId,
       shareId,
       guestMessageId,
+      guestId,
+      guestName: "Sam",
       text: "Hello",
     });
     assert.isTrue(Exit.isFailure(yield* Effect.exit(submit)));
@@ -202,6 +209,8 @@ it.effect("brings a settled thread back when its guest sends a request", () =>
       threadId,
       shareId,
       guestMessageId,
+      guestId,
+      guestName: "Sam",
       text: "Why?",
     });
     const { thread } = yield* projections.getThreadProjection(threadId);
