@@ -3,6 +3,7 @@ package expo.modules.t3voicetranscription
 import android.content.res.Resources
 import android.os.Build
 import expo.modules.kotlin.Promise
+import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.functions.Coroutine
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
@@ -30,6 +31,14 @@ class T3VoiceTranscriptionModule : Module() {
     Name("T3VoiceTranscription")
 
     defineDecodeRecording()
+
+    AsyncFunction("beginBackgroundTask") { name: String ->
+      BackgroundTasks.begin(requireNotNull(appContext.reactContext), name)
+    }.runOnQueue(Queues.MAIN)
+
+    AsyncFunction("endBackgroundTask") { task: Int ->
+      BackgroundTasks.end(task)
+    }.runOnQueue(Queues.MAIN)
 
     AsyncFunction("checkAvailability").Coroutine<Boolean> {
       if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
