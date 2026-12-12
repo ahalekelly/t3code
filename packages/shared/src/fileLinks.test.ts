@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
-  buildFileLinkParentSuffixByPath,
   fileLinkLabel,
   fileLinkLabelParts,
   parseFileUrlHref,
@@ -9,43 +8,20 @@ import {
   resolvePathLinkTarget,
 } from "./fileLinks.ts";
 
-describe("buildFileLinkParentSuffixByPath", () => {
-  it.each([
-    {
-      paths: ["/repo/src/index.ts", "/repo/test/index.ts"],
-      suffixes: [
-        ["/repo/src/index.ts", "repo/src"],
-        ["/repo/test/index.ts", "repo/test"],
-      ],
-    },
-    {
-      paths: ["/repo/a/src/index.ts", "/repo/b/src/index.ts"],
-      suffixes: [
-        ["/repo/a/src/index.ts", "a/src"],
-        ["/repo/b/src/index.ts", "b/src"],
-      ],
-    },
-  ])("preserves suffixes for $paths", ({ paths, suffixes }) => {
-    expect([...buildFileLinkParentSuffixByPath(paths)]).toEqual(suffixes);
-  });
-});
-
 describe("fileLinkLabelParts", () => {
   it.each([
-    { file: { path: "/repo/src/app.ts" }, folder: undefined, parts: ["app.ts"] },
-    { file: { path: "/repo/src/app.ts", line: 12 }, folder: "repo/src", parts: ["app.ts", "12"] },
+    { file: { path: "/repo/src/app.ts" }, parts: ["app.ts"] },
+    { file: { path: "/repo/src/app.ts", line: 12 }, parts: ["app.ts", "12"] },
     {
       file: { path: "/repo/L1.ts", line: 3, endLine: 40 },
-      folder: undefined,
       parts: ["L1.ts", "3", "40"],
     },
     {
       file: { path: "/repo/a b.ts", line: 7, column: 9 },
-      folder: undefined,
       parts: ["a b.ts", "7"],
     },
-  ])("finds the name and lines in the label of $file", ({ file, folder, parts }) => {
-    const label = fileLinkLabel(file, new Map(folder ? [[file.path, folder]] : []));
+  ])("finds the name and lines in the label of $file", ({ file, parts }) => {
+    const label = fileLinkLabel(file, undefined);
     expect(fileLinkLabelParts(label).map((part) => label.slice(part.start, part.end))).toEqual(
       parts,
     );
@@ -137,4 +113,15 @@ describe("resolvePathLinkTarget", () => {
       expect(resolvePathLinkTarget("~/notes.md:3", cwd)).toBe(expected);
     },
   );
+});
+
+describe("fileLinkLabel", () => {
+  it.each([
+    [{ path: "src/http.ts", line: 42, column: 7 }, "src/http.ts · L42:C7"],
+    [{ path: "src/http.ts", line: 42, endLine: 64 }, "src/http.ts · L42–64"],
+    // macOS file names can be NFD (decomposed Hangul jamo); the label shows composed syllables.
+    [{ path: "/repo/\u1109\u1175\u110b\u1161\u11ab" }, "/repo/\uc2dc\uc548"],
+  ])("labels %o", (file, label) => {
+    expect(fileLinkLabel(file, undefined)).toBe(label);
+  });
 });
