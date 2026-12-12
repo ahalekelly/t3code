@@ -1,4 +1,4 @@
-// @effect-diagnostics globalTimers:off globalDate:off - Step deadlines race native promises outside an Effect runtime.
+// oxlint-disable effecttsgo/global-timers, effecttsgo/global-date -- Step deadlines race native promises outside an Effect runtime.
 import { errorDisplayMessage } from "../errors/translatable.ts";
 import * as Schema from "effect/Schema";
 import { replaceTextRange } from "@t3tools/shared/composerTrigger";
