@@ -101,7 +101,9 @@ export const fetchEnvironmentShellSnapshot = Effect.fn(
 
 const isShellResumable = Schema.is(OrchestrationV2ShellResumable);
 
-const decodeShellHttpAnswer = (json: unknown): Effect.Effect<ShellHttpAnswer, Schema.SchemaError> => {
+const decodeShellHttpAnswer = (
+  json: unknown,
+): Effect.Effect<ShellHttpAnswer, Schema.SchemaError> => {
   if (isShellResumable(json)) return Effect.succeed(json);
   const projectIdentities =
     Predicate.isObject(json) && typeof json.projectIdentities === "string"

@@ -156,13 +156,7 @@ const decodeJsonText = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.U
  * Decodes a snapshot response fetched with `responseMode: "response-only"`. A non-200 response
  * goes through `decodeOther`, a typed client that replays it for its declared error decoding.
  */
-export const decodeSnapshotResponse = <
-  Group extends EnvironmentHttpApiGroup,
-  A,
-  B,
-  E,
-  R,
->(input: {
+export const decodeSnapshotResponse = <Group extends EnvironmentHttpApiGroup, A, B, E, R>(input: {
   readonly response: HttpClientResponse.HttpClientResponse;
   readonly decode: (json: unknown) => Effect.Effect<A, Schema.SchemaError>;
   readonly counts: (value: A) => Record<string, number>;
