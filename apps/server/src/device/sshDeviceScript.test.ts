@@ -145,7 +145,7 @@ exit 1`,
         });
         expect(started.status).toBe(1);
         expect(remoteInstallError(started.stderr, null)?.message).toBe(
-          "npm found no expo-device-hub release matching the version T3 Code pins. If .npmrc sets min-release-age or before, that release may be too new for it; retry once it is old enough, or exempt expo-device-hub.",
+          "npm found no release of expo-device-hub or one of its dependencies that its config allows. If .npmrc sets min-release-age or before, a dependency may be too new for it; retry once it is old enough.",
         );
         expect(remoteInstallError(started.stderr, null)?.message).not.toContain("secret");
       } finally {
