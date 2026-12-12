@@ -1,4 +1,4 @@
-// @effect-diagnostics globalTimers:off globalDate:off - Step deadlines race native promises outside an Effect runtime.
+// oxlint-disable effecttsgo/global-timers, effecttsgo/global-date -- Step deadlines race native promises outside an Effect runtime.
 import {
   messageFromError,
   resolveMarkedText,
