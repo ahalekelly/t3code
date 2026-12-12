@@ -6,6 +6,7 @@ import { AppState, Platform } from "react-native";
 import { createAudioPlayer, setAudioModeAsync, type AudioStatus } from "expo-audio";
 import { acquireAudioSession, releaseAudioSession } from "../../lib/audioSession";
 import { readAloudController } from "./playback";
+import { createSpeechStream } from "./speechStream";
 
 vi.mock("react-native", () => ({
   AppState: {
@@ -33,6 +34,10 @@ vi.mock("expo-audio", () => ({
   setIsAudioActiveAsync: vi.fn(async () => {}),
   createAudioPlayer: vi.fn(),
 }));
+vi.mock("./speechStream", async () => {
+  const { createAudioPlayer } = await import("expo-audio");
+  return { createSpeechStream: vi.fn((url: string) => createAudioPlayer(url)) };
+});
 vi.mock("../../state/atom-registry", async () => {
   const Option = await import("effect/Option");
   return { appAtomRegistry: { get: () => Option.some({ environmentId: "host" }) } };
@@ -121,9 +126,8 @@ it.each(["ios", "android"] as const)("syncs system controls on %s", async (os) =
   // Audio the provider did not speed up follows a new speed through the player rate alone.
   await readAloudController.setSpeed(1.5);
   expect(player.setPlaybackRate).toHaveBeenLastCalledWith(1.5);
-  expect(createAudioPlayer).toHaveBeenLastCalledWith(
+  expect(vi.mocked(os === "ios" ? createSpeechStream : createAudioPlayer).mock.lastCall?.[0]).toBe(
     "https://host.test/api/voice/synthesis/audio?token=stream",
-    expect.anything(),
   );
   expect(startSpeechSynthesis).toHaveBeenLastCalledWith(
     expect.anything(),
