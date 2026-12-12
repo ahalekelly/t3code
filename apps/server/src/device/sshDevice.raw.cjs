@@ -186,7 +186,15 @@ async function install(name, version, entry) {
     staging = fs.mkdtempSync(path.join(path.dirname(dir), ".install-"));
     const result = run(
       "npm",
-      ["install", "--prefix", staging, "--no-fund", "--no-audit", name + "@" + version],
+      [
+        "install",
+        "--prefix",
+        staging,
+        "--no-fund",
+        "--no-audit",
+        "--min-release-age-exclude=" + name,
+        name + "@" + version,
+      ],
       { timeout: 600000, maxBuffer: 8 * 1024 * 1024 },
     );
     if (result.status !== 0) {
