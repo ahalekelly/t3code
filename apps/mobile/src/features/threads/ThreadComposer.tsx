@@ -46,6 +46,7 @@ import { armAgentAwarenessLiveActivityForLocalWork } from "../agent-awareness/re
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import {
   getComposerDraftSnapshot,
+  markComposerDraftDictated,
   setComposerDraftText,
   composerContextImportsAtom,
   countComposerDraftAttachmentsAfterSelection,
@@ -463,10 +464,15 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   const voiceInput = useVoiceInputController({
     ownerKey: composerDraftKey,
     label: props.selectedThread.title || gt`Untitled thread`,
+    project:
+      project && props.serverConfig ? { ...project, settings: props.serverConfig.settings } : null,
     readDraftMessage: () => getComposerDraftSnapshot(composerDraftKey).text,
     selection: composerMenu.selection,
     hidden: props.hidden,
-    onChangeDraftMessage: (text) => setComposerDraftText(composerDraftKey, text),
+    onChangeDraftMessage: (text) => {
+      setComposerDraftText(composerDraftKey, text);
+      markComposerDraftDictated(composerDraftKey);
+    },
     onChangeSelection: composerMenu.onSelectionChange,
   });
   const { isAvailable: canStartDictation, start: startDictation } = voiceInput;
@@ -512,6 +518,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         error={voiceInput.state.error}
         code={voiceInput.state.errorCode}
         onDismiss={voiceInput.cancel}
+        onTranscribeAgain={voiceInput.canTranscribeAgain ? voiceInput.transcribeAgain : null}
       />
     ) : null;
   const [compactRowWidth, setCompactRowWidth] = useState(0);

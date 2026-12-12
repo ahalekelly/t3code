@@ -13916,5 +13916,32 @@
     ")"
   ],
   "c868b348e6b2f4b0": "Remove from queue",
-  "a8edc9a3b31cf829": "Remove from queue?"
+  "a8edc9a3b31cf829": "Remove from queue?",
+  "f45f9e76b6c3d133": "The recording was interrupted and could not be transcribed.",
+  "f0b9a0503c9a9b0a": "Azure Speech free (F0)",
+  "b14dbbd299fa1bea": "West US 2 F0 key",
+  "db5ff7363c091dbb": "Azure Speech paid (S0)",
+  "c261a5e12c9efb1d": "West US 2 S0 key",
+  "961e036016b73b93": "Copy voice input log",
+  "a3f0f8b236ff45c6": "The voice input log lists each dictation step with its timing and any error. It never includes what you said.",
+  "06fd2393dc9c225c": ["Remove ", ["label"], " API key?"],
+  "35522abd50d2f4ba": "Copy it first if you don't have it saved elsewhere.",
+  "d312be5557672592": "Remove",
+  "f65f505771ee2ad2": ["Recordings upload to ", ["company"], " with its API key below."],
+  "0a9da88de55937b9": "API keys",
+  "0a83947662ffaa9e": "Keys stay in this device's secure storage. Azure keys come from Speech resources in West US 2; the free F0 key is used until its monthly quota runs out, then the paid S0 key until it refills.",
+  "4147e2b727ce84bb": [["label"], " API key"],
+  "a728e94cde6c8de9": ["Copy ", ["label"], " API key"],
+  "24d8f6a402daa863": ["Remove ", ["label"], " API key"],
+  "3f7e3d5f5b5599ae": "api keys",
+  "7128577d087935ba": "Dictated",
+  "0a00fa18d854f371": "Transcribe the recording again",
+  "55bbd402830cec51": "Transcribe again",
+  "1ab99e26ac33b4ae": [
+    "Replies you play are sent to ",
+    ["company"],
+    " through ",
+    ["environment"],
+    ", which bills its API key."
+  ]
 }

@@ -14123,5 +14123,36 @@
     ")"
   ],
   "c868b348e6b2f4b0": "Remover da fila",
-  "a8edc9a3b31cf829": "Remover da fila?"
+  "a8edc9a3b31cf829": "Remover da fila?",
+  "f45f9e76b6c3d133": "A gravação foi interrompida e não pôde ser transcrita.",
+  "f0b9a0503c9a9b0a": "Azure Speech gratuito (F0)",
+  "b14dbbd299fa1bea": "Chave F0 do West US 2",
+  "db5ff7363c091dbb": "Azure Speech pago (S0)",
+  "c261a5e12c9efb1d": "Chave S0 do West US 2",
+  "961e036016b73b93": "Copiar registro de entrada de voz",
+  "a3f0f8b236ff45c6": "O registro de entrada de voz lista cada etapa do ditado com sua duração e qualquer erro. Ele nunca inclui o que você disse.",
+  "06fd2393dc9c225c": ["Remover a chave de API de ", ["label"], "?"],
+  "35522abd50d2f4ba": "Copie-a antes se você não a tiver salva em outro lugar.",
+  "d312be5557672592": "Remover",
+  "f65f505771ee2ad2": [
+    "As gravações são enviadas para a ",
+    ["company"],
+    " com a chave de API abaixo."
+  ],
+  "0a9da88de55937b9": "Chaves de API",
+  "0a83947662ffaa9e": "As chaves ficam no armazenamento seguro deste dispositivo. As chaves do Azure vêm de recursos do Speech no West US 2; a chave gratuita F0 é usada até a cota mensal acabar e, depois, a chave paga S0 até a cota ser renovada.",
+  "4147e2b727ce84bb": ["Chave de API de ", ["label"]],
+  "a728e94cde6c8de9": ["Copiar a chave de API de ", ["label"]],
+  "24d8f6a402daa863": ["Remover a chave de API de ", ["label"]],
+  "3f7e3d5f5b5599ae": "chaves de api",
+  "7128577d087935ba": "Ditado",
+  "0a00fa18d854f371": "Transcrever a gravação novamente",
+  "55bbd402830cec51": "Transcrever novamente",
+  "1ab99e26ac33b4ae": [
+    "As respostas que você reproduz são enviadas para a ",
+    ["company"],
+    " por meio de ",
+    ["environment"],
+    ", que cobra da chave de API dele."
+  ]
 }

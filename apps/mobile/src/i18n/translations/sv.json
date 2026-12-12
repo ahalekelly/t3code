@@ -13997,5 +13997,32 @@
     ")"
   ],
   "c868b348e6b2f4b0": "Ta bort från kön",
-  "a8edc9a3b31cf829": "Ta bort från kön?"
+  "a8edc9a3b31cf829": "Ta bort från kön?",
+  "f45f9e76b6c3d133": "Inspelningen avbröts och kunde inte transkriberas.",
+  "f0b9a0503c9a9b0a": "Azure Speech gratis (F0)",
+  "b14dbbd299fa1bea": "F0-nyckel från West US 2",
+  "db5ff7363c091dbb": "Azure Speech betald (S0)",
+  "c261a5e12c9efb1d": "S0-nyckel från West US 2",
+  "961e036016b73b93": "Kopiera röstinmatningsloggen",
+  "a3f0f8b236ff45c6": "Röstinmatningsloggen visar varje dikteringssteg med dess tid och eventuella fel. Den innehåller aldrig det du sa.",
+  "06fd2393dc9c225c": ["Ta bort API-nyckeln för ", ["label"], "?"],
+  "35522abd50d2f4ba": "Kopiera den först om du inte har sparat den någon annanstans.",
+  "d312be5557672592": "Ta bort",
+  "f65f505771ee2ad2": ["Inspelningar laddas upp till ", ["company"], " med API-nyckeln nedan."],
+  "0a9da88de55937b9": "API-nycklar",
+  "0a83947662ffaa9e": "Nycklarna stannar i enhetens säkra lagring. Azure-nycklar kommer från Speech-resurser i West US 2; den kostnadsfria F0-nyckeln används tills månadskvoten är slut, sedan den betalda S0-nyckeln tills kvoten fylls på igen.",
+  "4147e2b727ce84bb": ["API-nyckel för ", ["label"]],
+  "a728e94cde6c8de9": ["Kopiera API-nyckeln för ", ["label"]],
+  "24d8f6a402daa863": ["Ta bort API-nyckeln för ", ["label"]],
+  "3f7e3d5f5b5599ae": "api-nycklar",
+  "7128577d087935ba": "Dikterat",
+  "0a00fa18d854f371": "Transkribera inspelningen igen",
+  "55bbd402830cec51": "Transkribera igen",
+  "1ab99e26ac33b4ae": [
+    "Svar som du spelar upp skickas till ",
+    ["company"],
+    " via ",
+    ["environment"],
+    ", som debiterar dess API-nyckel."
+  ]
 }

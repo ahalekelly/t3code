@@ -14177,5 +14177,36 @@
     ")"
   ],
   "c868b348e6b2f4b0": "Aus Warteschlange entfernen",
-  "a8edc9a3b31cf829": "Aus Warteschlange entfernen?"
+  "a8edc9a3b31cf829": "Aus Warteschlange entfernen?",
+  "f45f9e76b6c3d133": "Die Aufnahme wurde unterbrochen und konnte nicht transkribiert werden.",
+  "f0b9a0503c9a9b0a": "Azure Speech kostenlos (F0)",
+  "b14dbbd299fa1bea": "F0-Schlüssel aus West US 2",
+  "db5ff7363c091dbb": "Azure Speech kostenpflichtig (S0)",
+  "c261a5e12c9efb1d": "S0-Schlüssel aus West US 2",
+  "961e036016b73b93": "Spracheingabe-Protokoll kopieren",
+  "a3f0f8b236ff45c6": "Das Spracheingabe-Protokoll listet jeden Diktierschritt mit seiner Dauer und etwaigen Fehlern auf. Was du gesagt hast, enthält es nie.",
+  "06fd2393dc9c225c": [["label"], "-API-Schlüssel entfernen?"],
+  "35522abd50d2f4ba": "Kopiere ihn vorher, falls du ihn nicht anderswo gespeichert hast.",
+  "d312be5557672592": "Entfernen",
+  "f65f505771ee2ad2": [
+    "Aufnahmen werden mit dem API-Schlüssel unten zu ",
+    ["company"],
+    " hochgeladen."
+  ],
+  "0a9da88de55937b9": "API-Schlüssel",
+  "0a83947662ffaa9e": "Schlüssel bleiben im sicheren Speicher dieses Geräts. Azure-Schlüssel stammen aus Speech-Ressourcen in West US 2; der kostenlose F0-Schlüssel wird verwendet, bis sein Monatskontingent aufgebraucht ist, danach der kostenpflichtige S0-Schlüssel, bis es sich wieder auffüllt.",
+  "4147e2b727ce84bb": [["label"], "-API-Schlüssel"],
+  "a728e94cde6c8de9": [["label"], "-API-Schlüssel kopieren"],
+  "24d8f6a402daa863": [["label"], "-API-Schlüssel entfernen"],
+  "3f7e3d5f5b5599ae": "api-schlüssel",
+  "7128577d087935ba": "Diktiert",
+  "0a00fa18d854f371": "Aufnahme erneut transkribieren",
+  "55bbd402830cec51": "Erneut transkribieren",
+  "1ab99e26ac33b4ae": [
+    "Antworten, die Sie abspielen, werden über ",
+    ["environment"],
+    " an ",
+    ["company"],
+    " gesendet, abgerechnet über dessen API-Schlüssel."
+  ]
 }

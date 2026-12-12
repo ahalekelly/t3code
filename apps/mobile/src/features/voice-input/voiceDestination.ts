@@ -7,6 +7,7 @@ import {
   type CloudSpeechProvider,
   type EnvironmentId,
   DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
+  type SpeechTranscriptionOptions,
   type VoiceTranscriptionDestination,
 } from "@t3tools/contracts";
 import {
@@ -36,6 +37,7 @@ import { connectionAtomRuntime } from "../../connection/runtime";
 import { uuidv4 } from "../../lib/uuid";
 import { createEnvironmentTranscriber } from "./environmentTranscriber";
 import { readVoiceGrant, writeVoiceGrant, type VoiceGrant } from "./voiceGrantStorage";
+import type { SpeechVocabulary } from "./voiceInputSession";
 
 const storedGrant = Atom.make(Effect.promise(readVoiceGrant)).pipe(Atom.keepAlive);
 const choice = Atom.make<VoiceGrant | null | undefined>(undefined).pipe(Atom.keepAlive);
@@ -155,8 +157,13 @@ export function prewarmVoiceDestination(prepared: PreparedConnection) {
 function environmentTranscriber(
   prepared: PreparedConnection,
   canSend: () => boolean,
-  cloud?: CloudDestination,
+  cloud: CloudDestination | undefined,
+  vocabulary: SpeechVocabulary | undefined,
 ) {
+  const options: SpeechTranscriptionOptions = {
+    ...DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
+    ...vocabulary,
+  };
   const provider = cloud?.provider;
   const model = cloud?.provider === "openrouter" ? cloud.model : undefined;
   return createEnvironmentTranscriber({
@@ -200,20 +207,8 @@ function environmentTranscriber(
       (
         await runSpeech(
           provider
-            ? transcribeCloudPcm(
-                prepared,
-                provider,
-                pcm,
-                DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
-                canSend,
-                model,
-              )
-            : transcribeEnvironmentPcm(
-                prepared,
-                pcm,
-                DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
-                canSend,
-              ),
+            ? transcribeCloudPcm(prepared, provider, pcm, options, canSend, model)
+            : transcribeEnvironmentPcm(prepared, pcm, options, canSend),
           signal,
           canSend,
         )
@@ -270,12 +265,15 @@ export const voiceRouteAtom = Atom.make((get) => {
   const connection = get(connectionAtom);
   const registry = get.registry;
   return {
-    transcriber:
+    createTranscriber:
       connection &&
-      environmentTranscriber(
-        connection,
-        () => registry.get(voiceGrantAtom) === grant && registry.get(connectionAtom) === connection,
-        cloud,
-      ),
+      ((vocabulary: SpeechVocabulary | undefined) =>
+        environmentTranscriber(
+          connection,
+          () =>
+            registry.get(voiceGrantAtom) === grant && registry.get(connectionAtom) === connection,
+          cloud,
+          vocabulary,
+        )),
   };
 });

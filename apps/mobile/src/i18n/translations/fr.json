@@ -14184,5 +14184,36 @@
     ")"
   ],
   "c868b348e6b2f4b0": "Retirer de la file d’attente",
-  "a8edc9a3b31cf829": "Retirer de la file d’attente ?"
+  "a8edc9a3b31cf829": "Retirer de la file d’attente ?",
+  "f45f9e76b6c3d133": "L’enregistrement a été interrompu et n’a pas pu être transcrit.",
+  "f0b9a0503c9a9b0a": "Azure Speech gratuit (F0)",
+  "b14dbbd299fa1bea": "Clé F0 West US 2",
+  "db5ff7363c091dbb": "Azure Speech payant (S0)",
+  "c261a5e12c9efb1d": "Clé S0 West US 2",
+  "961e036016b73b93": "Copier le journal de saisie vocale",
+  "a3f0f8b236ff45c6": "Le journal de saisie vocale liste chaque étape de la dictée avec sa durée et les éventuelles erreurs. Il n’inclut jamais ce que vous avez dit.",
+  "06fd2393dc9c225c": ["Supprimer la clé d’API ", ["label"], " ?"],
+  "35522abd50d2f4ba": "Copiez-la d’abord si vous ne l’avez pas enregistrée ailleurs.",
+  "d312be5557672592": "Supprimer",
+  "f65f505771ee2ad2": [
+    "Les enregistrements sont envoyés à ",
+    ["company"],
+    " avec sa clé d’API ci-dessous."
+  ],
+  "0a9da88de55937b9": "Clés d’API",
+  "0a83947662ffaa9e": "Les clés restent dans le stockage sécurisé de cet appareil. Les clés Azure proviennent de ressources Speech dans West US 2 ; la clé gratuite F0 est utilisée jusqu’à épuisement de son quota mensuel, puis la clé payante S0 jusqu’à son renouvellement.",
+  "4147e2b727ce84bb": ["Clé d’API ", ["label"]],
+  "a728e94cde6c8de9": ["Copier la clé d’API ", ["label"]],
+  "24d8f6a402daa863": ["Supprimer la clé d’API ", ["label"]],
+  "3f7e3d5f5b5599ae": "clés d’api",
+  "7128577d087935ba": "Dicté",
+  "0a00fa18d854f371": "Retranscrire l’enregistrement",
+  "55bbd402830cec51": "Retranscrire",
+  "1ab99e26ac33b4ae": [
+    "Les réponses que vous lisez sont envoyées à ",
+    ["company"],
+    " via ",
+    ["environment"],
+    ", qui facture sa clé d’API."
+  ]
 }
