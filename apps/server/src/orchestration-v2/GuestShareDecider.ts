@@ -2,6 +2,7 @@ import {
   GUEST_PENDING_ATTACHMENT_BYTES_LIMIT,
   GUEST_PENDING_MESSAGE_LIMIT,
   GUEST_RESOLVED_MESSAGE_LIMIT,
+  GUEST_SHARE_PENDING_MESSAGE_LIMIT,
   type GuestMessageAttribution,
   type GuestMessageId,
   type OrchestrationMessageContext,
@@ -30,11 +31,12 @@ export const GUEST_FAILURE = {
   inactive: "This guest link is no longer active.",
   used: "This guest link was already used.",
   busy: "Wait for the owner to answer your earlier messages.",
-  filesBusy: "Wait for the owner to answer your earlier messages before you attach more files.",
+  full: "The owner has too many waiting messages. Try again later.",
+  filesBusy: "Wait for the owner to answer waiting messages before you attach more files.",
 } as const;
 
 const isExpired = (share: ThreadGuestShare, now: DateTime.Utc) =>
-  DateTime.toEpochMillis(now) >= Date.parse(share.expiresAt);
+  share.expiresAt !== null && DateTime.toEpochMillis(now) >= Date.parse(share.expiresAt);
 
 const pendingAttachments = (share: ThreadGuestShare | null) =>
   share?.messages.flatMap((message) =>
@@ -98,7 +100,7 @@ const resolveMessage = (
 
 /**
  * Applies a guest share command to the thread. The orchestrator runs commands one at a time, so
- * checking state here is what makes a link redeem once and a message send once.
+ * checking state here is what makes a one-time link redeem once and a message send once.
  */
 export function decideGuestShareCommand(input: {
   readonly thread: OrchestrationV2AppThread;
@@ -137,6 +139,7 @@ export function decideGuestShareCommand(input: {
       ) {
         return Result.fail(GUEST_FAILURE.inactive);
       }
+      if (share.expiresAt === null) return Result.fail("Open guest links are not redeemed.");
       if (share.guestName !== null) return Result.fail(GUEST_FAILURE.used);
       return withShare({ ...share, guestName: command.guestName });
     }
@@ -146,16 +149,20 @@ export function decideGuestShareCommand(input: {
         thread.deletedAt !== null ||
         share === null ||
         share.id !== command.shareId ||
-        share.guestName === null ||
+        (share.expiresAt !== null && share.guestName === null) ||
         isExpired(share, now)
       ) {
         return Result.fail(GUEST_FAILURE.inactive);
       }
+      const pending = share.messages.filter((message) => message.status === "pending");
       if (
-        share.messages.filter((message) => message.status === "pending").length >=
+        pending.filter((message) => message.guestId === command.guestId).length >=
         GUEST_PENDING_MESSAGE_LIMIT
       ) {
         return Result.fail(GUEST_FAILURE.busy);
+      }
+      if (pending.length >= GUEST_SHARE_PENDING_MESSAGE_LIMIT) {
+        return Result.fail(GUEST_FAILURE.full);
       }
       const attachments = command.attachments ?? [];
       const pendingBytes = [...pendingAttachments(share), ...attachments].reduce(
@@ -171,6 +178,8 @@ export function decideGuestShareCommand(input: {
           ...share.messages,
           {
             id: command.guestMessageId,
+            guestId: command.guestId,
+            guestName: command.guestName,
             text: command.text,
             status: "pending",
             submittedAt: DateTime.formatIso(now),
@@ -221,7 +230,7 @@ export function decideGuestMessageSend(input: {
   const share = input.thread.guestShare ?? null;
   if (share === null) return Result.fail("This thread has no guest link.");
   const message = share.messages.find((candidate) => candidate.id === input.guestMessageId);
-  const name = share.guestName ?? "Guest";
+  const name = message?.guestName ?? "Guest";
   const guestText = message?.text ?? "";
   return Result.map(resolveMessage(share, input.guestMessageId, "sent"), (next) => ({
     thread: { ...input.thread, guestShare: next, updatedAt: input.now },
