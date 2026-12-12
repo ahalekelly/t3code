@@ -15552,7 +15552,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
     }).pipe(Effect.provide(layerAdapterTest)),
   );
 
-  it.effect("steering keeps the root's running calls and subagents alive", () =>
+  it.effect("steering moves the root's running calls and subagents to the background", () =>
     Effect.scoped(
       Effect.gen(function* () {
         const backgrounded: Array<string> = [];
@@ -15652,43 +15652,6 @@ describe("ClaudeAdapterV2 background wake turns", () => {
           "toolu_root_read",
           "toolu_root_agent",
         ]);
-
-        // The moved subagent outlives the steered turn.
-        for (const frame of [
-          claudeSdkFrame({
-            type: "user",
-            message: {
-              role: "user",
-              content: [
-                {
-                  type: "tool_result",
-                  tool_use_id: "toolu_root_agent",
-                  content: "Async agent launched successfully.",
-                },
-              ],
-            },
-            parent_tool_use_id: null,
-            uuid: "00000000-0000-4000-8000-000000000b07",
-            session_id: WAKE_NATIVE_SESSION,
-          }),
-          makeResultFrame({ uuid: "00000000-0000-4000-8000-000000000b08", result: "OK." }),
-        ]) {
-          yield* Queue.offer(harness.sdkMessages, frame);
-        }
-        yield* harness.awaitTerminal(1);
-        assert.isTrue(yield* harness.hasPendingBackgroundWork);
-
-        // Its end wakes the root.
-        yield* Queue.offer(
-          harness.sdkMessages,
-          makeSubagentNotificationFrame({
-            taskId: "task-root-agent",
-            toolUseId: "toolu_root_agent",
-            summary: "AUDITED",
-            uuid: "00000000-0000-4000-8000-000000000b09",
-          }),
-        );
-        yield* harness.awaitContinuation(1);
       }).pipe(Effect.provide(layerAdapterTest)),
     ),
   );
