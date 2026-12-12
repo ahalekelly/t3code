@@ -447,6 +447,98 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
     }),
   );
 
+  it.effect("settling keeps pull request watches, and a wake un-settles", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const maintenance = yield* ProjectionReplay.ProjectionReplay;
+      const threadId = ThreadId.make("pr-watch-settle");
+      const projectId = ProjectId.make("pr-watch-settle-project");
+      yield* seedProject({
+        projectId,
+        title: "Settle watched PRs",
+        workspaceRoot: "/workspace/pr-watch-settle",
+        defaultModelSelection: null,
+        createdAt: "2026-10-01T00:00:00.000Z",
+      });
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        createdBy: "user",
+        creationSource: "web",
+        commandId: CommandId.make("pr-watch-settle-create"),
+        threadId,
+        projectId,
+        title: "Settle watched PRs",
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+      });
+      const key = { host: "github.com", repository: "pingdotgg/t3code" };
+      const watchCommand = (number: number, watching: boolean, step: string) => ({
+        type: "thread.pull-request.watch" as const,
+        commandId: CommandId.make(`pr-watch-settle-${step}-${number}`),
+        threadId,
+        ...key,
+        number,
+        watching,
+        link: {
+          url: `https://github.com/pingdotgg/t3code/pull/${number}`,
+          source: "agent" as const,
+        },
+      });
+      yield* orchestrator.dispatch(watchCommand(7, true, "start"));
+      yield* orchestrator.dispatch(watchCommand(8, true, "start"));
+      const before = yield* orchestrator.getThreadShell(threadId);
+      const started = before?.pullRequests?.[0]?.watch;
+      assert.isDefined(started);
+      if (started === undefined || before === null) return;
+      yield* orchestrator.dispatch({
+        type: "thread.settle",
+        commandId: CommandId.make("pr-watch-settle"),
+        threadId,
+      });
+      const settled = yield* orchestrator.getThreadShell(threadId);
+      assert.equal(settled?.settledOverride, "settled");
+      assert.deepEqual(settled?.pullRequests, before.pullRequests);
+      assert.isTrue((yield* maintenance.rebuild).valid);
+      assert.deepEqual(
+        (yield* orchestrator.getThreadShell(threadId))?.pullRequests,
+        before.pullRequests,
+      );
+
+      yield* orchestrator.dispatch(watchCommand(8, false, "stop"));
+      yield* orchestrator.dispatch(watchCommand(8, true, "restart"));
+      const rewatched = yield* orchestrator.getThreadShell(threadId);
+      assert.equal(rewatched?.settledOverride, "settled");
+      assert.isDefined(rewatched?.pullRequests?.[1]?.watch);
+
+      yield* orchestrator.dispatch({
+        type: "thread.pull-request-watch.sync",
+        commandId: CommandId.make("pr-watch-settle-wake"),
+        threadId,
+        ...key,
+        number: 7,
+        startedAt: started.startedAt,
+        watch: { ...started, headSha: "late", wakes: 1 },
+        wake: {
+          messageId: MessageId.make("pr-watch-settle-wake"),
+          text: "Update",
+          notification: {
+            source: { kind: "monitor" as const },
+            outcome: "updated" as const,
+            summary: "#7",
+          },
+        },
+      });
+      const woken = yield* orchestrator.getThreadShell(threadId);
+      assert.isNull(woken?.settledOverride);
+      assert.isNull(woken?.settledAt);
+      assert.equal(woken?.pullRequests?.[0]?.watch?.headSha, "late");
+      assert.lengthOf((yield* orchestrator.getThreadRecords(threadId, ["messages"])).messages, 1);
+    }),
+  );
+
   it.effect("wakes once when a watched pull request merges, naming the merge commit", () =>
     Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
