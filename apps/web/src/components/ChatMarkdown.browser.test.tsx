@@ -109,9 +109,7 @@ vi.mock(import("../state/session"), async (original) => {
     ...actual,
     useEnvironmentScope: hasScope as never,
     readEnvironmentScope: hasScope as never,
-    readPreparedConnection: ((
-      environmentId: Parameters<typeof actual.readPreparedConnection>[0],
-    ) =>
+    readPreparedConnection: ((environmentId: Parameters<typeof actual.readPreparedConnection>[0]) =>
       environment.httpBaseUrl === null
         ? actual.readPreparedConnection(environmentId)
         : { httpBaseUrl: environment.httpBaseUrl }) as never,
