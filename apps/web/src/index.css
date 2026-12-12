@@ -2177,15 +2177,14 @@ code {
   text-decoration: none;
 }
 
-/* Triple-click selection stops at block-level boxes, flex items included, so file chips in
-   prose stay inline-level down to the icon and label. Chromium also stops it at
-   draggable="true" (desktop native file drags) unless user-select is set back to text. */
+/* File chips wrap like prose, breaking long paths anywhere. Triple-click selection stops at
+   block-level boxes, flex items included, so they stay inline down to the icon and label.
+   Chromium also stops it at draggable="true" (desktop native file drags) unless user-select is
+   set back to text. */
 .chat-markdown-file-link {
-  display: inline-block;
+  display: inline;
   user-select: text;
-  overflow-x: clip;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 /* Italic ink overhangs the content box; the clip stops at the padding edge, so padding makes
@@ -2214,6 +2213,7 @@ code {
 
 .chat-markdown-file-link > [data-slot="context-chip-label"] {
   display: inline;
+  white-space: normal;
 }
 
 /* File links and context chips own their color and focus ring. */
