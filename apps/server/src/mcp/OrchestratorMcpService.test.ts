@@ -4283,6 +4283,62 @@ describe("OrchestratorMcpService thread lookup", () => {
       );
     }),
   );
+
+  it.effect("lets a narrower subagent message its own parent but not a forked source", () =>
+    Effect.gen(function* () {
+      const parentId = ThreadId.make("thread:full-access-parent");
+      const sendAs = (relationshipToParent: "subagent" | "fork") =>
+        Effect.gen(function* () {
+          const sent = yield* Ref.make(0);
+          const caller = {
+            ...liveThreadShell(ThreadId.make(`thread:${relationshipToParent}`), {
+              runtimeMode: "approval-required",
+            }),
+            lineage: { rootThreadId: parentId, parentThreadId: parentId, relationshipToParent },
+          };
+          const exit = yield* Effect.gen(function* () {
+            const mcp = yield* OrchestratorMcpService.OrchestratorMcpService;
+            return yield* mcp
+              .sendToThread(
+                {
+                  environmentId: EnvironmentId.make("environment:parent-send"),
+                  requestNamespace: "provider-session:parent-send",
+                  thread: {
+                    threadId: caller.id,
+                    providerSessionId: "provider-session:parent-send",
+                    providerInstanceId: ProviderInstanceId.make("codex"),
+                  },
+                  client: undefined,
+                  capabilities: new Set(["orchestration"]),
+                  issuedAt: 1,
+                },
+                { threadId: parentId, message: "Halfway done." },
+              )
+              .pipe(Effect.exit);
+          }).pipe(
+            Effect.provide(
+              service([caller, liveThreadShell(parentId)], sent, {
+                getThreadRecords: () => Effect.succeed({ thread: caller, runs: [] } as never),
+                getProjectThreadRecords: () =>
+                  Effect.succeed({ thread: liveThreadShell(parentId) } as never),
+                sendToThread: () =>
+                  Ref.update(sent, (count) => count + 1).pipe(
+                    Effect.as({ run: { id: RunId.make("run:parent") } } as never),
+                  ),
+              }),
+            ),
+          );
+          return { exit, sent: yield* Ref.get(sent) };
+        });
+
+      const child = yield* sendAs("subagent");
+      assert.isTrue(Exit.isSuccess(child.exit), JSON.stringify(child.exit));
+      assert.equal(child.sent, 1);
+      const fork = yield* sendAs("fork");
+      assert.include(JSON.stringify(fork.exit), "runtime_mode_escalation_denied");
+      assert.equal(fork.sent, 0);
+    }),
+  );
 });
 
 describe("OrchestratorMcpService thread list", () => {
