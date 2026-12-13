@@ -22,6 +22,7 @@ import {
   appendComposerDraftAttachments,
   captureComposerDraftInsertion,
   countComposerDraftAttachmentsAfterSelection,
+  changeComposerPendingMedia,
   getComposerDraftSnapshot,
   type ComposerDraftInsertion,
 } from "./use-composer-drafts";
@@ -81,17 +82,25 @@ export function useComposerAttachmentActions(props: {
     if (!key || props.locked) return;
     const insertion = captureComposerDraftInsertion(key);
     await withDraftOperation(key, async (signal) => {
-      const result = await pickComposerMedia({
+      let pending = 0;
+      await pickComposerMedia({
         existingCount: countComposerDraftAttachmentsAfterSelection(key, insertion),
         source,
         maxVideoBytes: capabilities?.fileAttachments?.maxUploadBytes,
+        onPending: (count) => {
+          changeComposerPendingMedia(key, count - pending);
+          pending = count;
+        },
         resizeImages: await loadResizeImageAttachments(),
-      });
-      report(
-        m(msg("Could not attach photo or video")),
-        result.error,
-        await append(key, signal, result.attachments, insertion),
-      );
+      })
+        .then(async (result) =>
+          report(
+            m(msg("Could not attach photo or video")),
+            result.error,
+            await append(key, signal, result.attachments, insertion),
+          ),
+        )
+        .finally(() => changeComposerPendingMedia(key, -pending));
     });
   };
   const onPickDraftFiles = async () => {

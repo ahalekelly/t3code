@@ -489,6 +489,8 @@ export async function pickComposerMedia(input: {
   readonly source?: ComposerMediaSource;
   readonly existingCount: number;
   readonly maxVideoBytes?: number;
+  /** Receives how many picked items are on their way: one once the picker closes, then the real count. */
+  readonly onPending?: (count: number) => void;
   readonly acceptSelection?: () => boolean;
   readonly resizeImages?: boolean;
 }): Promise<{
@@ -513,16 +515,25 @@ export async function pickComposerMedia(input: {
     if (source !== "library") {
       result = await source.takePhoto();
     } else {
-      const imagePicker = await loadImagePicker();
-      result = await imagePicker.launchImageLibraryAsync({
-        mediaTypes: input.maxVideoBytes === undefined ? ["images"] : ["images", "videos"],
-        allowsMultipleSelection: true,
-        selectionLimit: remainingSlots,
-        // Base64 makes iOS decode all full-size photos and stalls JS with large strings; read bytes only as needed.
-        base64: false,
-        quality: 1,
-        shouldDownloadFromNetwork: true,
+      const [imagePicker, { AppState }] = await Promise.all([
+        loadImagePicker(),
+        import("react-native"),
+      ]);
+      // Android copies the picked files before the picker resolves; show progress from the moment it closes.
+      const closed = AppState.addEventListener("change", (state) => {
+        if (state === "active") input.onPending?.(1);
       });
+      result = await imagePicker
+        .launchImageLibraryAsync({
+          mediaTypes: input.maxVideoBytes === undefined ? ["images"] : ["images", "videos"],
+          allowsMultipleSelection: true,
+          selectionLimit: remainingSlots,
+          // Base64 makes iOS decode all full-size photos and stalls JS with large strings; read bytes only as needed.
+          base64: false,
+          quality: 1,
+          shouldDownloadFromNetwork: true,
+        })
+        .finally(() => closed.remove());
     }
   } catch (error) {
     return {
@@ -539,6 +550,7 @@ export async function pickComposerMedia(input: {
   if (!result || result.canceled) return { attachments: [], error: null };
   try {
     if (input.acceptSelection?.() === false) return { attachments: [], error: null };
+    input.onPending?.(result.assets.length);
     return await prepareComposerMedia(
       result.assets,
       remainingSlots,
