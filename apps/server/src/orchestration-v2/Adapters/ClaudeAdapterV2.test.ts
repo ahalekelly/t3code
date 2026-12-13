@@ -17260,6 +17260,101 @@ describe("ClaudeAdapterV2 background wake turns", () => {
     }).pipe(Effect.provide(layerAdapterTest)),
   );
 
+  it.effect("shows a SubagentHandback report instead of the result that points at it", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const pointer = `This agent's report was delivered to you as a message from "agent" (its SubagentHandback call). Read it there; it is not repeated here.`;
+        const foreground = yield* makeWakeHarness;
+        yield* foreground.runtime.startTurn(
+          makeClaudeTestTurnInput({
+            threadId: foreground.threadId,
+            providerThread: foreground.providerThread,
+            now: yield* DateTime.now,
+            attemptId: RunAttemptId.make("attempt-claude-handback-foreground"),
+            text: "Delegate this task.",
+            attachments: [],
+          }),
+        );
+        yield* foreground.offerAndWait(
+          makeSubagentTaskStartedFrame({
+            taskId: "agent-handback-foreground",
+            toolUseId: "toolu-handback-foreground",
+            uuid: "00000000-0000-4000-8000-000000000b01",
+          }),
+        );
+        yield* foreground.offerAndWait(
+          claudeSdkFrame({
+            type: "user",
+            message: {
+              role: "user",
+              content: [
+                { type: "tool_result", tool_use_id: "toolu-handback-foreground", content: pointer },
+              ],
+            },
+            tool_use_result: {
+              status: "completed",
+              content: [{ type: "text", text: pointer }],
+              handbackReport: { text: "FG_REPORT", warning: "FLAGGED" },
+            },
+            parent_tool_use_id: null,
+            uuid: "00000000-0000-4000-8000-000000000b02",
+            session_id: WAKE_NATIVE_SESSION,
+          }),
+        );
+        let settled = yield* Queue.take(foreground.subagentReceipts);
+        while (settled.subagent.status === "running") {
+          settled = yield* Queue.take(foreground.subagentReceipts);
+        }
+        assert.equal(settled.subagent.result, "FLAGGED\n\nFG_REPORT");
+
+        const background = yield* makeWakeHarness;
+        yield* background.runtime.startTurn(
+          makeClaudeTestTurnInput({
+            threadId: background.threadId,
+            providerThread: background.providerThread,
+            now: yield* DateTime.now,
+            attemptId: RunAttemptId.make("attempt-claude-handback-background"),
+            text: "Delegate this task in the background.",
+            attachments: [],
+          }),
+        );
+        yield* Queue.offer(
+          background.sdkMessages,
+          makeSubagentTaskStartedFrame({
+            taskId: "agent-handback-background",
+            toolUseId: "toolu-handback-background",
+            uuid: "00000000-0000-4000-8000-000000000b03",
+          }),
+        );
+        yield* Queue.offer(
+          background.sdkMessages,
+          makeResultFrame({ uuid: "00000000-0000-4000-8000-000000000b04", result: "Launched." }),
+        );
+        yield* background.awaitTerminal(1);
+        yield* background.offerAndWait(
+          claudeSdkFrame({
+            type: "system",
+            subtype: "task_notification",
+            task_id: "agent-handback-background",
+            tool_use_id: "toolu-handback-background",
+            status: "completed",
+            output_file: "/tmp/agent-handback-background.output",
+            summary: pointer,
+            handback_report: { text: "BG_REPORT", toolUseId: "toolu-handback-call" },
+            uuid: "00000000-0000-4000-8000-000000000b05",
+            session_id: WAKE_NATIVE_SESSION,
+          }),
+        );
+        yield* Queue.offer(
+          background.sdkMessages,
+          makeAssistantTextFrame({ uuid: "00000000-0000-4000-8000-000000000b06", text: "Done." }),
+        );
+        yield* background.awaitContinuation(1);
+        assert.equal(background.continuationRequests[0]?.detail, "BG_REPORT");
+      }).pipe(Effect.provide(layerAdapterTest)),
+    ),
+  );
+
   it.effect("releases the idle pin when a post-settle subagent stops without completing", () =>
     Effect.gen(function* () {
       const SUBAGENT_TASK_ID = "task-wake-subagent-stopped";
