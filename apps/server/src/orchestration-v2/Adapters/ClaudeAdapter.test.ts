@@ -11712,6 +11712,51 @@ describe("ClaudeAdapter subagents, workflows & native goals", () => {
       }).pipe(Effect.provide(layerAdapterTest)),
   );
 
+  it.effect("shows a SubagentHandback report instead of the result that points at it", () =>
+    Effect.gen(function* () {
+      const pointer = `This agent's report was delivered to you as a message from "agent" (its SubagentHandback call). Read it there; it is not repeated here.`;
+      const h = yield* makeClaudeHarness();
+
+      yield* h.startTurn("Delegate these tasks.");
+      yield* h.claude.emitAll([
+        subagentStarted({ taskId: "agent-foreground", toolUseId: "toolu-foreground" }),
+        F.toolResult(
+          { toolUseId: "toolu-foreground", content: pointer },
+          {
+            toolUseResult: {
+              status: "completed",
+              content: [{ type: "text", text: pointer }],
+              handbackReport: { text: "FG_REPORT", warning: "FLAGGED" },
+            },
+          },
+        ),
+      ]);
+      const settled = yield* h.harness.awaitEventOf(
+        "subagent.updated",
+        (e) => e.subagent.status !== "running",
+      );
+      assert.equal(settled.subagent.result, "FLAGGED\n\nFG_REPORT");
+
+      yield* h.claude.emitAll([
+        subagentStarted({ taskId: "agent-background", toolUseId: "toolu-background" }),
+        F.result({ result: "Launched." }),
+      ]);
+      yield* h.awaitTerminal(1);
+      yield* h.claude.emitAll([
+        Object.assign(
+          F.taskNotification({
+            taskId: "agent-background",
+            toolUseId: "toolu-background",
+            summary: pointer,
+          }),
+          { handback_report: { text: "BG_REPORT", toolUseId: "toolu-handback-call" } },
+        ),
+        F.assistantText("Done."),
+      ]);
+      assert.equal((yield* h.awaitContinuation(1)).detail, "BG_REPORT");
+    }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
   it.effect("holds subagent frames that precede task_started and shows its result once", () =>
     Effect.gen(function* () {
       const TASK_ID = "task-early-subagent";
