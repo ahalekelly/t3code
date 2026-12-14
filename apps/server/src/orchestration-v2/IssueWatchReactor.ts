@@ -72,14 +72,18 @@ function evaluateIssueWatch(
   const byViewer = (actor: IssueActor | null) => actor !== null && actor.login === detail.viewer;
   const remarks = unseen.filter((comment) => !byViewer(comment.author));
   const stateEvent =
-    watch.closed === null || closed === watch.closed
+    closed === watch.closed
       ? undefined
       : detail.events.findLast(
           (event) =>
             event.kind === (closed ? "closed" : "reopened") || event.kind === "state-changed",
         );
+  // The first read has no recorded state, so only a state event since the watch began is news.
   const flipped =
-    watch.closed !== null && closed !== watch.closed && !byViewer(stateEvent?.actor ?? null);
+    stateEvent === undefined
+      ? watch.closed !== null && closed !== watch.closed
+      : !byViewer(stateEvent.actor) &&
+        (watch.closed !== null || Date.parse(stateEvent.createdAt) >= through);
   if (remarks.length === 0 && !flipped) return { next };
   const by = stateEvent?.actor ? ` by ${stateEvent.actor.login}` : "";
   const commentsLabel = `${remarks.length} new ${remarks.length === 1 ? "comment" : "comments"}`;

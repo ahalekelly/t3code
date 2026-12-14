@@ -1,7 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { threadIssueKeyOf, type ThreadIssueLink } from "@t3tools/contracts/issue";
-import { canStartThreadPullRequestWatch } from "@t3tools/client-runtime/thread-pull-request-compatibility";
 import { formatCount } from "@t3tools/shared/usageFormat";
 import { msg, useGT, useLocale, plural, part, T } from "gt-react";
 import { ArrowUpRightIcon, EyeIcon, LinkIcon, MessageSquareIcon } from "lucide-react";
@@ -234,7 +233,7 @@ function LinkedIssueRow({
         </span>
         {trackerIcon}
         {status}
-        {watching && mountScope !== "sidebar-tooltip" ? (
+        {watching && capabilities?.threadIssueWatch === true && mountScope !== "sidebar-tooltip" ? (
           <ThreadDetailsWatchControl
             part="icon"
             label={gt`Stop watching ${{ key: link.displayKey }}`}
@@ -252,7 +251,7 @@ function LinkedIssueRow({
   ) : (
     <div
       className={cn(PULL_REQUEST_ROW_CLASS, "relative px-2 hover:bg-accent/60")}
-      onContextMenu={menu.onContextMenu}
+      onContextMenu={mountScope === "linked-items" ? menu.onContextMenu : undefined}
     >
       <a
         {...anchorProps}
@@ -260,42 +259,44 @@ function LinkedIssueRow({
       >
         {lines}
       </a>
-      <LinkedItemMenu menu={menu} label={gt`Actions for ${{ key: link.displayKey }}`}>
-        <MenuItem
-          onClick={() =>
-            void writeTextToClipboard(link.url, {
-              target: "link",
-              unavailableMessage: msg("Clipboard API is unavailable while copying link."),
-              failureMessage: msg("Failed to copy link to the clipboard."),
-            })
-          }
-        >
-          <LinkIcon className="size-3.5" />
-          <T>Copy link</T>
-        </MenuItem>
-        <MenuItem
-          onClick={() =>
-            opensInPanel ? openInPanel() : window.open(link.url, "_blank", "noopener,noreferrer")
-          }
-        >
-          <ArrowUpRightIcon className="size-3.5" />
-          <T context="verb, open a link">Open</T>
-        </MenuItem>
-        {capabilities?.threadIssueWatch === true && (watching || canStartWatch) ? (
-          <LinkedItemWatchMenuItem watching={watching} onSetWatching={setWatching} />
-        ) : null}
-        <MenuItem
-          onClick={() =>
-            void unlink({
-              environmentId: threadRef.environmentId,
-              input: { threadId: threadRef.threadId, ...issueKey },
-            })
-          }
-        >
-          <PullRequestGlyph.unlink className="size-3.5" />
-          {gt`Unlink from thread`}
-        </MenuItem>
-      </LinkedItemMenu>
+      {mountScope === "linked-items" ? (
+        <LinkedItemMenu menu={menu} label={gt`Actions for ${{ key: link.displayKey }}`}>
+          <MenuItem
+            onClick={() =>
+              void writeTextToClipboard(link.url, {
+                target: "link",
+                unavailableMessage: msg("Clipboard API is unavailable while copying link."),
+                failureMessage: msg("Failed to copy link to the clipboard."),
+              })
+            }
+          >
+            <LinkIcon className="size-3.5" />
+            <T>Copy link</T>
+          </MenuItem>
+          <MenuItem
+            onClick={() =>
+              opensInPanel ? openInPanel() : window.open(link.url, "_blank", "noopener,noreferrer")
+            }
+          >
+            <ArrowUpRightIcon className="size-3.5" />
+            <T context="verb, open a link">Open</T>
+          </MenuItem>
+          {capabilities?.threadIssueWatch === true && (watching || canStartWatch) ? (
+            <LinkedItemWatchMenuItem watching={watching} onSetWatching={setWatching} />
+          ) : null}
+          <MenuItem
+            onClick={() =>
+              void unlink({
+                environmentId: threadRef.environmentId,
+                input: { threadId: threadRef.threadId, ...issueKey },
+              })
+            }
+          >
+            <PullRequestGlyph.unlink className="size-3.5" />
+            {gt`Unlink from thread`}
+          </MenuItem>
+        </LinkedItemMenu>
+      ) : null}
     </div>
   );
 }
@@ -314,8 +315,11 @@ export function ThreadDetailsIssueRows({
   onOpen?: () => void;
 }) {
   const expanded = useThreadDetailsExpanded(compact ? threadRef : null, "issues");
-  const thread = useQuietThreadShell(compact ? null : threadRef);
-  const canStartWatch = thread !== null && canStartThreadPullRequestWatch(thread);
+  const thread = useQuietThreadShell(mountScope === "linked-items" ? threadRef : null);
+  const canStartWatch =
+    thread !== null &&
+    thread.archivedAt === null &&
+    thread.lineage.relationshipToParent !== "subagent";
   const row = (link: ThreadIssueLink) => (
     <LinkedIssueRow
       // Legacy threads can hold one issue under two key spellings until it is unlinked.

@@ -182,7 +182,7 @@ const make = Effect.gen(function* () {
     const linked = thread.issues?.find((link) => threadIssueKeysEqual(link, target));
     const issue = linked ?? target.issue ?? (yield* issues.linkMetadata(refOf(target)));
     const url = target.url ?? issue.url;
-    if (linked !== undefined) return { target, url, alreadyLinked: true, issue };
+    if (linked !== undefined) return { target, url, alreadyLinked: true };
     const { alreadyLinked } = yield* threadIssues
       .link({
         threadId: thread.id,
