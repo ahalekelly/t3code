@@ -98,9 +98,6 @@ export function PendingApprovalCard(props: PendingApprovalCardProps) {
                   </Text>
                 </View>
               ))}
-              {message.note ? (
-                <Text className="font-sans text-xs text-foreground-muted">{message.note}</Text>
-              ) : null}
               {message.bodies.map(({ label, text }) => (
                 <View key={label ?? "body"} className="gap-1 border-t border-border pt-2">
                   {label ? (
@@ -113,6 +110,11 @@ export function PendingApprovalCard(props: PendingApprovalCardProps) {
               ))}
             </View>
           </ScrollView>
+          {message.notes.map((note) => (
+            <Text key={note} className="font-sans text-xs text-foreground-muted">
+              {note}
+            </Text>
+          ))}
           <Pressable
             accessibilityRole="button"
             accessibilityState={{ expanded: rawOpen }}

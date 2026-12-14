@@ -9,6 +9,14 @@ const SHELL_SAFE_WORD = /^[-a-zA-Z0-9_@%+=:,./]+$/;
 const EMAIL = /^[^\s<>(),;:@]+@[^\s<>(),;:@]+\.[^\s<>(),;:@]+$/;
 const PHONE = /^\+[1-9][0-9]{6,14}$/;
 const SIGNAL_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const SIGNAL_GROUP_ID = /^[a-zA-Z0-9+/]{43}=$/;
+const REPLY_HANDLE_FLAGS = new Map([
+  ["--email", EMAIL],
+  ["--phone", PHONE],
+  ["--signal", SIGNAL_ID],
+]);
+const REPEATED_QUEUE_FIELDS = new Set(["--to", "--cc", "--member"]);
+const SINGLE_QUEUE_FIELDS = new Set(["--via", "--when", "--subject", "--group"]);
 const CHANNELS = { gmail: "Gmail", signal: "Signal", imessage: "iMessage", sms: "SMS" };
 const PACIFIC_TIME = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/Los_Angeles",
@@ -61,6 +69,26 @@ function isPacificTime(value: string): boolean {
   );
 }
 
+function addressId(value: string): string {
+  return /^[^<>]+ <([^<>]+)>$/.exec(value)?.[1] ?? "";
+}
+
+function isSignalMember(value: string): boolean {
+  return SIGNAL_ID.test(value) || PHONE.test(value);
+}
+
+function isQueueOption(value: string): boolean {
+  if (!/^-(?!$|\d+$|\d*\.\d+$)/.test(value)) return false;
+  if (!value.includes(" ") || value.startsWith("-h")) return true;
+  const flag = value.split("=", 1)[0]!;
+  return (
+    flag === "--help" ||
+    SINGLE_QUEUE_FIELDS.has(flag) ||
+    REPEATED_QUEUE_FIELDS.has(flag) ||
+    REPLY_HANDLE_FLAGS.has(flag)
+  );
+}
+
 function queueMessage(command: string) {
   if (!command.startsWith(QUEUE_PREFIX + " ")) return null;
   const raw = command.endsWith("\n") ? command.slice(0, -1) : command;
@@ -79,7 +107,7 @@ function queueMessage(command: string) {
   // Python shlex.join emits safe words bare and encodes apostrophes with the "'" sequence.
   const argument = / (--[a-z]+) ([-a-zA-Z0-9_@%+=:,./]+|'[^'\n]*'(?:"'"'[^'\n]*')*)/y;
   const header = raw.slice(0, opening);
-  const fields = new Map<string, string>();
+  const fields = new Map<string, string[]>();
   const replyHandles: string[] = [];
   for (
     let position = QUEUE_PREFIX.length;
@@ -91,59 +119,80 @@ function queueMessage(command: string) {
     if (flag === undefined || word === undefined) return null;
     const quoted = word.startsWith("'");
     const value = quoted ? word.slice(1, -1).replaceAll("'\"'\"'", "'") : word;
-    if ((quoted && SHELL_SAFE_WORD.test(value)) || /^-(?!$|\d+$|\d*\.\d+$)/.test(value))
+    if ((quoted && SHELL_SAFE_WORD.test(value)) || isQueueOption(value)) return null;
+
+    const aliasPattern = REPLY_HANDLE_FLAGS.get(flag);
+    if (aliasPattern) {
+      if (!aliasPattern.test(value)) return null;
+      replyHandles.push(value);
+    } else if (
+      REPEATED_QUEUE_FIELDS.has(flag) ||
+      (SINGLE_QUEUE_FIELDS.has(flag) && !fields.has(flag))
+    ) {
+      const values = fields.get(flag);
+      if (values) values.push(value);
+      else fields.set(flag, [value]);
+    } else {
       return null;
-    switch (flag) {
-      case "--email":
-        if (!EMAIL.test(value)) return null;
-        replyHandles.push(value);
-        break;
-      case "--phone":
-        if (!PHONE.test(value)) return null;
-        replyHandles.push(value);
-        break;
-      case "--signal":
-        if (!SIGNAL_ID.test(value)) return null;
-        replyHandles.push(value);
-        break;
-      case "--to":
-      case "--via":
-      case "--when":
-      case "--subject":
-        if (fields.has(flag)) return null;
-        fields.set(flag, value);
-        break;
-      default:
-        return null;
     }
   }
 
-  const to = fields.get("--to");
-  const destination = to && /^[^<>]+ <([^<>]+)>$/.exec(to)?.[1];
-  const via = fields.get("--via")?.toLowerCase();
-  const when = fields.get("--when");
-  const subject = fields.get("--subject") ?? "";
-  if (!to || !destination || !when || !isPacificTime(when)) return null;
-  if (via !== "gmail" && subject) return null;
-  switch (via) {
-    case "gmail":
-      return EMAIL.test(destination)
-        ? { to, via: CHANNELS[via], when, subject, body, replyHandles }
-        : null;
-    case "signal":
-      if (destination !== "self" && !PHONE.test(destination) && !SIGNAL_ID.test(destination))
-        return null;
-      break;
-    case "imessage":
-      if (!EMAIL.test(destination) && !PHONE.test(destination)) return null;
-      break;
-    case "sms":
-      if (!PHONE.test(destination)) return null;
-      break;
-    default:
+  const to = fields.get("--to") ?? [];
+  const cc = fields.get("--cc") ?? [];
+  const group = fields.get("--group")?.[0];
+  const members = fields.get("--member") ?? [];
+  const via = fields.get("--via")?.[0]?.toLowerCase();
+  const when = fields.get("--when")?.[0];
+  const subject = fields.get("--subject")?.[0] ?? "";
+  if (via !== "gmail" && via !== "signal" && via !== "imessage" && via !== "sms") return null;
+  if (!when || !isPacificTime(when) || (via !== "gmail" && subject)) return null;
+
+  if (group !== undefined) {
+    if (
+      via !== "signal" ||
+      to.length ||
+      cc.length ||
+      !members.length ||
+      !SIGNAL_GROUP_ID.test(addressId(group))
+    )
       return null;
+    const memberIds = members.map((member) =>
+      isSignalMember(member) ? member : addressId(member),
+    );
+    if (memberIds.some((id) => !isSignalMember(id)) || new Set(memberIds).size !== memberIds.length)
+      return null;
+  } else if (members.length || !to.length) {
+    return null;
+  } else if (via === "gmail") {
+    const addresses = [...to, ...cc].map(addressId);
+    if (
+      addresses.some((email) => !EMAIL.test(email)) ||
+      new Set(addresses.map((address) => address.toLowerCase())).size !== addresses.length
+    )
+      return null;
+  } else {
+    if (to.length !== 1 || cc.length) return null;
+    const destination = addressId(to[0]!);
+    const valid =
+      via === "signal"
+        ? destination === "self" || isSignalMember(destination)
+        : via === "imessage"
+          ? EMAIL.test(destination) || PHONE.test(destination)
+          : PHONE.test(destination);
+    if (!valid) return null;
   }
-  return { to, via: CHANNELS[via], when, subject: undefined, body, replyHandles };
+
+  return {
+    to,
+    cc,
+    group,
+    members,
+    via: CHANNELS[via],
+    when,
+    subject: via === "gmail" ? subject : undefined,
+    body,
+    replyHandles,
+  };
 }
 
 const optionalText = Schema.optionalKey(Schema.String);
@@ -208,11 +257,13 @@ function gmailMessage(toolName: string, raw: string, attachmentBytesOmitted: boo
         { label: m(msg("Draft ID")), value: input.draftId },
       ],
       bodies: [],
-      note: m(
-        keys.length === 1
-          ? msg("Gmail will send the saved draft.")
-          : msg("Gmail will send the saved draft and ignore the other fields."),
-      ),
+      notes: [
+        m(
+          keys.length === 1
+            ? msg("Gmail will send the saved draft.")
+            : msg("Gmail will send the saved draft and ignore the other fields."),
+        ),
+      ],
       rawLabel: m(
         attachmentBytesOmitted ? msg("Show input and attachment hashes") : msg("Show tool input"),
       ),
@@ -294,14 +345,12 @@ function gmailMessage(toolName: string, raw: string, attachmentBytesOmitted: boo
     });
   if (input.htmlBody !== undefined)
     bodies.push({ label: m(msg("HTML body")), text: input.htmlBody });
-  const note =
-    operation === "forward"
-      ? m(msg("Includes the original message and its attachments."))
-      : undefined;
+  const notes =
+    operation === "forward" ? [m(msg("Includes the original message and its attachments."))] : [];
   const rawLabel = m(
     attachmentBytesOmitted ? msg("Show input and attachment hashes") : msg("Show tool input"),
   );
-  return { title: m(title), rows, bodies, note, rawLabel, raw };
+  return { title: m(title), rows, bodies, notes, rawLabel, raw };
 }
 
 interface ApprovalRow {
@@ -318,7 +367,7 @@ export interface MessageApproval {
   readonly title: string;
   readonly rows: ReadonlyArray<ApprovalRow>;
   readonly bodies: ReadonlyArray<ApprovalBody>;
-  readonly note?: string | undefined;
+  readonly notes: ReadonlyArray<string>;
   readonly rawLabel: string;
   readonly raw: string;
 }
@@ -332,36 +381,50 @@ export function parseMessageApproval(
 ): MessageApproval | null {
   const { detail, toolName } = approval;
   if (!detail || !toolName) return null;
-  let message: MessageApproval | null;
-  if (toolName === "Bash") {
-    const queue = queueMessage(detail);
-    if (!queue) return null;
-    const rows = [
-      { label: m(msg({ context: "message recipient" })`To`), value: queue.to },
-      { label: m(msg("Via")), value: queue.via },
-      { label: m(msg("When")), value: queue.when },
-    ];
-    if (queue.subject !== undefined)
-      rows.push({
-        label: m(msg({ context: "email subject line" })`Subject`),
-        value: queue.subject,
-      });
-    if (queue.replyHandles.length)
-      rows.push({
-        label: m(msg("Check for replies from")),
-        value: queue.replyHandles.join("\n"),
-      });
-    message = {
-      title: m(msg("Schedule message")),
-      note: approval.bashOutsideSandbox ? m(msg("Runs outside the sandbox.")) : undefined,
-      rows,
-      bodies: [{ label: undefined, text: queue.body }],
-      rawLabel: m(msg("Show command")),
-      raw: detail,
-    };
-  } else {
-    message = gmailMessage(toolName, detail, approval.attachmentBytesOmitted === true, m);
-  }
+  if (toolName !== "Bash")
+    return gmailMessage(toolName, detail, approval.attachmentBytesOmitted === true, m);
 
-  return message;
+  const queue = queueMessage(detail);
+  if (!queue) return null;
+  const rows =
+    queue.group !== undefined
+      ? [
+          { label: m(msg({ context: "group conversation" })`Group`), value: queue.group },
+          { label: m(msg("Members")), value: queue.members.join("\n") },
+        ]
+      : [{ label: m(msg({ context: "message recipient" })`To`), value: queue.to.join("\n") }];
+  if (queue.cc.length) rows.push({ label: m(msg("CC")), value: queue.cc.join("\n") });
+  rows.push(
+    { label: m(msg("Via")), value: queue.via },
+    { label: m(msg("When")), value: queue.when },
+  );
+  if (queue.subject !== undefined)
+    rows.push({
+      label: m(msg({ context: "email subject line" })`Subject`),
+      value: queue.subject,
+    });
+  if (queue.replyHandles.length)
+    rows.push({
+      label: m(msg("Check for replies from")),
+      value: queue.replyHandles.join("\n"),
+    });
+
+  const notes: string[] = [];
+  if (queue.group !== undefined)
+    notes.push(
+      m(
+        msg(
+          "Signal may miss last-second membership changes, and someone who just joined could receive the message.",
+        ),
+      ),
+    );
+  if (approval.bashOutsideSandbox) notes.push(m(msg("Runs outside the sandbox.")));
+  return {
+    title: m(msg("Schedule message")),
+    notes,
+    rows,
+    bodies: [{ label: undefined, text: queue.body }],
+    rawLabel: m(msg("Show command")),
+    raw: detail,
+  };
 }

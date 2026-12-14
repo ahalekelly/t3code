@@ -3282,9 +3282,19 @@ it("fills a secret request field that holds only whitespace from a composer past
 it("shows message approvals as literal text and keeps the raw request inspectable", async () => {
   setup();
   const fixture = makeStreamingTimelineFixture();
+  const group = "Weekend Plans <" + "A".repeat(43) + "=>";
+  const namedMember = "Sam <00000000-0000-4000-8000-000000000001>";
+  const bareMember = "00000000-0000-4000-8000-000000000002";
   const signalCommand = [
-    "/home/akelly/.agents/bin/coach-send-later.py queue --to 'Note to Self <self>' --via Signal --when 'Sunday, December 13, 2026 at 10:42 PM PST' <<'SCHEDULED_MESSAGE'",
-    "Coach production Signal self-test.",
+    [
+      "/home/akelly/.agents/bin/coach-send-later.py queue",
+      "--group '" + group + "'",
+      "--member '" + namedMember + "'",
+      "--member " + bareMember,
+      "--phone +12025550123",
+      "--via Signal --when 'Sunday, December 13, 2026 at 10:42 PM PST' <<'SCHEDULED_MESSAGE'",
+    ].join(" "),
+    "Are we still on for brunch?",
     "SCHEDULED_MESSAGE",
   ].join("\n");
   const gmailInput = JSON.stringify({
@@ -3302,6 +3312,7 @@ it("shows message approvals as literal text and keeps the raw request inspectabl
       requestKind: "command",
       toolName: "Bash",
       detail: signalCommand,
+      bashOutsideSandbox: true,
       responseCapability: "live",
     },
     {
@@ -3325,9 +3336,20 @@ it("shows message approvals as literal text and keeps the raw request inspectabl
   );
 
   const signal = screen.getByRole("group", { name: "Schedule message" });
-  await expect.element(signal.getByText("Note to Self <self>", { exact: true })).toBeVisible();
+  await expect.element(signal.getByText(group, { exact: true })).toBeVisible();
   await expect
-    .element(signal.getByText("Coach production Signal self-test.", { exact: true }))
+    .element(signal.getByText(namedMember + " " + bareMember, { exact: true }))
+    .toBeVisible();
+  await expect.element(signal.getByText("+12025550123", { exact: true })).toBeVisible();
+  await expect
+    .element(signal.getByText("Are we still on for brunch?", { exact: true }))
+    .toBeVisible();
+  await expect
+    .element(
+      signal.getByText(
+        "Signal may miss last-second membership changes, and someone who just joined could receive the message.",
+      ),
+    )
     .toBeVisible();
   await expect.element(signal.getByText(signalCommand, { exact: true })).not.toBeVisible();
   await signal.getByText("Show command", { exact: true }).click();

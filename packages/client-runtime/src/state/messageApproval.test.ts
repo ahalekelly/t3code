@@ -1,9 +1,14 @@
 import { describe, expect, it } from "vite-plus/test";
-import { messageApproval } from "./threadRequests.ts";
+import { approvalTextParts, messageApproval } from "./threadRequests.ts";
 
 const queue = "/home/akelly/.agents/bin/coach-send-later.py queue";
 const time = "'Sunday, December 13, 2026 at 10:42 PM PST'";
 const header = `${queue} --to 'Note to Self <self>' --via Signal --when ${time}`;
+const groupId = "A".repeat(43) + "=";
+const namedId = "00000000-0000-4000-8000-000000000001";
+const bareId = "00000000-0000-4000-8000-000000000002";
+const groupFlag = "--group 'Sample Group <" + groupId + ">'";
+const groupHeader = queue + " --via Signal --when " + time + " " + groupFlag;
 const document = " <<'SCHEDULED_MESSAGE'\nLiteral $(test) and ${name}.\n\nSCHEDULED_MESSAGE\n";
 const scheduled = (detail: string) => messageApproval({ toolName: "Bash", detail });
 const gmail = (tool: string, input: unknown) =>
@@ -39,14 +44,120 @@ describe("message approvals", () => {
     });
   });
 
+  it("preserves To and CC order even when the flags are interleaved", () => {
+    const command =
+      queue +
+      " --via Gmail --cc 'Copy One <copy1@example.test>'" +
+      " --to 'First <first@example.test>' --to 'Second <second@example.test>'" +
+      " --cc 'Copy Two <copy2@example.test>' --when " +
+      time +
+      document;
+    expect(scheduled(command)).toMatchObject({
+      rows: [
+        { label: "To", value: "First <first@example.test>\nSecond <second@example.test>" },
+        { label: "CC", value: "Copy One <copy1@example.test>\nCopy Two <copy2@example.test>" },
+        { label: "Via", value: "Gmail" },
+        { label: "When", value: "Sunday, December 13, 2026 at 10:42 PM PST" },
+        { label: "Subject", value: "" },
+      ],
+      raw: command,
+    });
+  });
+
+  it("shows every Signal group member and explicitly approved reply-check alias", () => {
+    const command =
+      groupHeader +
+      " --member 'Sam O'\"'\"'Brien <" +
+      namedId +
+      ">' --phone +12025550123" +
+      " --member " +
+      bareId +
+      " --member +12025550124 --phone +12025550124" +
+      document;
+    expect(
+      messageApproval({ toolName: "Bash", detail: command, bashOutsideSandbox: true }),
+    ).toMatchObject({
+      rows: [
+        { label: "Group", value: "Sample Group <" + groupId + ">" },
+        { label: "Members", value: "Sam O'Brien <" + namedId + ">\n" + bareId + "\n+12025550124" },
+        { label: "Via", value: "Signal" },
+        { label: "When", value: "Sunday, December 13, 2026 at 10:42 PM PST" },
+        { label: "Check for replies from", value: "+12025550123\n+12025550124" },
+      ],
+      notes: [
+        "Signal may miss last-second membership changes, and someone who just joined could receive the message.",
+        "Runs outside the sandbox.",
+      ],
+      rawLabel: "Show command",
+      raw: command,
+    });
+  });
+
+  it("accepts hyphen-prefixed display names that argparse treats as values", () => {
+    const command =
+      groupHeader.replace("Sample Group", "- Team") + " --member " + bareId + document;
+    expect(scheduled(command)?.rows[0]?.value).toBe("- Team <" + groupId + ">");
+    const mail =
+      queue +
+      " --via Gmail --to 'Sam <sam@example.test>' --cc '- Lee <lee@example.test>' --when " +
+      time +
+      document;
+    expect(scheduled(mail)?.rows[1]?.value).toBe("- Lee <lee@example.test>");
+    expect(scheduled(mail.replace("- Lee", "--to=Lee"))).toBeNull();
+  });
+
+  it("keeps the full command at the canonical length limit including its last newline", () => {
+    const opening = header + " <<'SCHEDULED_MESSAGE'\n";
+    const ending = "\nSCHEDULED_MESSAGE\n";
+    const command = opening + "x".repeat(100_001 - opening.length - ending.length) + ending;
+    const approval = scheduled(command);
+    expect(approval?.raw).toBe(command);
+    expect(approvalTextParts(approval!.raw).hiddenLength).toBe(0);
+  });
+
   it.each([
     ["another executable", "/tmp" + header + document],
     ["chained command", header + " && echo extra" + document],
     ["text after the heredoc", header + document + "echo extra"],
     ["unquoted heredoc", header + document.replace("'SCHEDULED_MESSAGE'", "SCHEDULED_MESSAGE")],
     ["early heredoc terminator", header + document.replace("Literal", "SCHEDULED_MESSAGE\necho")],
-    ["unknown flag", header + " --cc other@example.com" + document],
-    ["duplicate flag", header + " --to 'Other <self>'" + document],
+    ["unknown flag", header + " --bcc 'Other <other@example.test>'" + document],
+    ["CC on Signal", header + " --cc 'Other <other@example.test>'" + document],
+    ["multiple To addresses on Signal", header + " --to 'Other <self>'" + document],
+    ["group without members", groupHeader + document],
+    [
+      "malformed group ID",
+      groupHeader.replace(groupId, groupId.slice(0, -1)) + " --member " + namedId + document,
+    ],
+    ["group on Gmail", groupHeader.replace("Signal", "Gmail") + " --member " + namedId + document],
+    [
+      "group plus direct address",
+      groupHeader + " --member " + namedId + " --to 'Other <self>'" + document,
+    ],
+    ["duplicate group flag", groupHeader + " " + groupFlag + " --member " + namedId + document],
+    [
+      "group with CC",
+      groupHeader + " --member " + namedId + " --cc 'Copy <copy@example.test>'" + document,
+    ],
+    ["invalid member identity", groupHeader + " --member 'Sam <name@example.test>'" + document],
+    ["noncanonical quoted bare member", groupHeader + " --member '" + namedId + "'" + document],
+    [
+      "duplicate member identity",
+      groupHeader + " --member 'Sam <" + namedId + ">' --member " + namedId + document,
+    ],
+    ["member on a direct send", header + " --member " + namedId + document],
+    [
+      "Gmail CC with no To",
+      queue + " --via Gmail --when " + time + " --cc 'Copy <copy@example.test>'" + document,
+    ],
+    [
+      "case-insensitive Gmail duplicate across To and CC",
+      queue +
+        " --via Gmail --when " +
+        time +
+        " --to 'Sam <Sam@example.test>' --cc 'Someone else <sam@example.test>'" +
+        document,
+    ],
     ["noncanonical quoting", header.replace("Signal", "'Signal'") + document],
     ["substitution in argument", header.replace("Signal", "$(printf Signal)") + document],
     ["wrong weekday", header.replace("Sunday", "Monday") + document],
@@ -104,7 +215,7 @@ describe("message approvals", () => {
       gmail("forward", { messageId: "2", to: ["kim@example.com"], forwardText: "FYI" }),
     ).toMatchObject({
       title: "Forward email",
-      note: "Includes the original message and its attachments.",
+      notes: ["Includes the original message and its attachments."],
       bodies: [{ text: "FYI" }],
     });
     expect(
@@ -115,7 +226,7 @@ describe("message approvals", () => {
       }),
     ).toMatchObject({
       title: "Send existing draft",
-      note: "Gmail will send the saved draft and ignore the other fields.",
+      notes: ["Gmail will send the saved draft and ignore the other fields."],
       rows: [
         { label: "Via", value: "Gmail" },
         { label: "When", value: "Now" },

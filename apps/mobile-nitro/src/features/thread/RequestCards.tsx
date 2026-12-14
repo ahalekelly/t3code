@@ -258,7 +258,6 @@ export function PendingApprovalCard(props: {
                     </Text>
                   </View>
                 ))}
-                {message.note ? <RequestNote>{message.note}</RequestNote> : null}
                 {message.bodies.map(({ label, text }) => (
                   <View key={label ?? "body"} layout={{ gap: 4, paddingTop: 6 }}>
                     {label ? (
@@ -274,6 +273,9 @@ export function PendingApprovalCard(props: {
               </View>
             </ScrollViewContent>
           </ScrollView>
+          {message.notes.map((note) => (
+            <RequestNote key={note}>{note}</RequestNote>
+          ))}
           <Pressable onPress={() => setRawOpen((open) => !open)}>
             <Text fontSize={12} fontWeight="bold" color={theme.secondary}>
               {rawOpen ? m(msg("Hide details")) : message.rawLabel}
