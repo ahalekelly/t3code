@@ -16,7 +16,7 @@ const REPLY_HANDLE_FLAGS = new Map([
   ["--signal", SIGNAL_ID],
 ]);
 const REPEATED_QUEUE_FIELDS = new Set(["--to", "--cc", "--member"]);
-const SINGLE_QUEUE_FIELDS = new Set(["--via", "--when", "--subject", "--group"]);
+const SINGLE_QUEUE_FIELDS = new Set(["--via", "--when", "--subject", "--group", "--reply-to"]);
 const CHANNELS = { gmail: "Gmail", signal: "Signal", imessage: "iMessage", sms: "SMS" };
 const PACIFIC_TIME = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/Los_Angeles",
@@ -105,7 +105,7 @@ function queueMessage(command: string) {
     return null;
 
   // Python shlex.join emits safe words bare and encodes apostrophes with the "'" sequence.
-  const argument = / (--[a-z]+) ([-a-zA-Z0-9_@%+=:,./]+|'[^'\n]*'(?:"'"'[^'\n]*')*)/y;
+  const argument = / (--[a-z-]+) ([-a-zA-Z0-9_@%+=:,./]+|'[^'\n]*'(?:"'"'[^'\n]*')*)/y;
   const header = raw.slice(0, opening);
   const fields = new Map<string, string[]>();
   const replyHandles: string[] = [];
@@ -143,9 +143,15 @@ function queueMessage(command: string) {
   const members = fields.get("--member") ?? [];
   const via = fields.get("--via")?.[0]?.toLowerCase();
   const when = fields.get("--when")?.[0];
-  const subject = fields.get("--subject")?.[0] ?? "";
+  const subject = fields.get("--subject")?.[0];
+  const replyTo = fields.get("--reply-to")?.[0];
   if (via !== "gmail" && via !== "signal" && via !== "imessage" && via !== "sms") return null;
   if (!when || !isPacificTime(when) || (via !== "gmail" && subject)) return null;
+  if (
+    replyTo !== undefined &&
+    (via !== "gmail" || subject === undefined || !/^[0-9a-f]+$/.test(replyTo))
+  )
+    return null;
 
   if (group !== undefined) {
     if (
@@ -189,7 +195,8 @@ function queueMessage(command: string) {
     members,
     via: CHANNELS[via],
     when,
-    subject: via === "gmail" ? subject : undefined,
+    subject: via === "gmail" ? (subject ?? "") : undefined,
+    replyTo,
     body,
     replyHandles,
   };
@@ -398,7 +405,12 @@ export function parseMessageApproval(
     { label: m(msg("Via")), value: queue.via },
     { label: m(msg("When")), value: queue.when },
   );
-  if (queue.subject !== undefined)
+  let title = m(msg("Schedule message"));
+  if (queue.replyTo !== undefined) {
+    const subject = queue.subject || m(msg("(no subject)"));
+    title = m(msg`Reply in thread: ${{ subject }}`);
+    rows.push({ label: m(msg("Message ID")), value: queue.replyTo });
+  } else if (queue.subject !== undefined)
     rows.push({
       label: m(msg({ context: "email subject line" })`Subject`),
       value: queue.subject,
@@ -420,7 +432,7 @@ export function parseMessageApproval(
     );
   if (approval.bashOutsideSandbox) notes.push(m(msg("Runs outside the sandbox.")));
   return {
-    title: m(msg("Schedule message")),
+    title,
     notes,
     rows,
     bodies: [{ label: undefined, text: queue.body }],
