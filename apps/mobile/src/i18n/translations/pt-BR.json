@@ -6110,6 +6110,8 @@
   "eaf9089113b0c57c": "Group",
   "7cbb077c92b90863": "Members",
   "c7496159c826cc11": "Signal may miss last-second membership changes, and someone who just joined could receive the message.",
+  "30452016a248782a": "(no subject)",
+  "00a108bd2280eb49": ["Reply in thread: ", ["subject"]],
   "9e0d01a5e08c6f0a": "Esta linha é longa demais para leitores de tela. Desative a quebra de linha para lê-la.",
   "bbb646ab4aec078f": "Selecionar texto",
   "f6709876b351298a": "Fechar pesquisa de arquivos",

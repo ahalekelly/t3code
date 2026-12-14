@@ -64,6 +64,68 @@ describe("message approvals", () => {
     });
   });
 
+  it("shows a scheduled Gmail reply with its original subject and message ID", () => {
+    const command =
+      queue +
+      " --via Gmail --to 'Sam <sam@example.test>' --cc 'Lee <lee@example.test>'" +
+      " --reply-to 1a00000000000001 --subject 'Weekend plans' --when " +
+      time +
+      document;
+    expect(scheduled(command)).toMatchObject({
+      title: "Reply in thread: Weekend plans",
+      rows: [
+        { label: "To", value: "Sam <sam@example.test>" },
+        { label: "CC", value: "Lee <lee@example.test>" },
+        { label: "Via", value: "Gmail" },
+        { label: "When", value: "Sunday, December 13, 2026 at 10:42 PM PST" },
+        { label: "Message ID", value: "1a00000000000001" },
+      ],
+      bodies: [{ text: "Literal $(test) and ${name}.\n" }],
+      raw: command,
+      rawLabel: "Show command",
+    });
+    expect(scheduled(command.replace("'Weekend plans'", "''"))?.title).toBe(
+      "Reply in thread: (no subject)",
+    );
+  });
+
+  it.each([
+    ["missing subject", "Gmail", "--reply-to 1a00000000000001"],
+    [
+      "duplicate reply target",
+      "Gmail",
+      "--reply-to 1a00000000000001 --reply-to 1a00000000000002 --subject Weekend",
+    ],
+    ["non-hex message ID", "Gmail", "--reply-to not-a-message-id --subject Weekend"],
+    ["uppercase message ID", "Gmail", "--reply-to 1A00000000000001 --subject Weekend"],
+    [
+      "quoted ID where shlex uses a bare word",
+      "Gmail",
+      "--reply-to '1a00000000000001' --subject Weekend",
+    ],
+    ["empty message ID", "Gmail", "--reply-to '' --subject Weekend"],
+    ["wrong channel", "Signal", "--reply-to 1a00000000000001 --subject ''"],
+    [
+      "invisible direction change in subject",
+      "Gmail",
+      "--reply-to 1a00000000000001 --subject 'Weekend\u202e plans'",
+    ],
+  ])("keeps a scheduled reply with %s in the raw command view", (_name, via, options) => {
+    const recipient = via === "Signal" ? "Note to Self <self>" : "Sam <sam@example.test>";
+    const command =
+      queue +
+      " --to '" +
+      recipient +
+      "' --via " +
+      via +
+      " --when " +
+      time +
+      " " +
+      options +
+      document;
+    expect(scheduled(command)).toBeNull();
+  });
+
   it("shows every Signal group member and explicitly approved reply-check alias", () => {
     const command =
       groupHeader +

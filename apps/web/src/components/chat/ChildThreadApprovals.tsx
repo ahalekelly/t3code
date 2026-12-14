@@ -62,7 +62,7 @@ function ChildApproval({
         </>
       ) : message ? (
         <div className="flex min-w-0 flex-col gap-2">
-          <p className="font-medium">{message.title}</p>
+          <p className="font-medium whitespace-pre-wrap wrap-anywhere">{message.title}</p>
           <MessageApprovalDetails message={message} />
         </div>
       ) : (

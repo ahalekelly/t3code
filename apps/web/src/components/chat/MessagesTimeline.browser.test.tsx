@@ -3303,7 +3303,13 @@ it("shows message approvals as literal text and keeps the raw request inspectabl
     body: "Are we still on?",
     htmlBody: "<b>Are we still on?</b>",
   });
+  const scheduledReplyCommand = [
+    "/home/akelly/.agents/bin/coach-send-later.py queue --to 'Sam <sam@example.com>' --cc 'Lee <lee@example.com>' --via Gmail --when 'Sunday, December 13, 2026 at 10:42 PM PST' --reply-to 1a00000000000001 --subject 'Weekend  plans' <<'SCHEDULED_MESSAGE'",
+    "Saturday still works for me.",
+    "SCHEDULED_MESSAGE",
+  ].join("\n");
   const signalRequest = RuntimeRequestId.make("schedule-signal");
+  const replyRequest = RuntimeRequestId.make("schedule-reply");
   const gmailRequest = RuntimeRequestId.make("send-gmail");
   const pendingApprovals: PendingApproval[] = [
     {
@@ -3313,6 +3319,14 @@ it("shows message approvals as literal text and keeps the raw request inspectabl
       toolName: "Bash",
       detail: signalCommand,
       bashOutsideSandbox: true,
+      responseCapability: "live",
+    },
+    {
+      requestId: replyRequest,
+      createdAt: fixture.time(6),
+      requestKind: "command",
+      toolName: "Bash",
+      detail: scheduledReplyCommand,
       responseCapability: "live",
     },
     {
@@ -3356,6 +3370,22 @@ it("shows message approvals as literal text and keeps the raw request inspectabl
   await expect.element(signal.getByText(signalCommand, { exact: true })).toBeVisible();
   await signal.getByRole("button", { name: "Approve", exact: true }).click();
   expect(onRespondToApproval).toHaveBeenLastCalledWith(signalRequest, "accept");
+
+  const reply = screen.getByRole("group", { name: "Reply in thread: Weekend plans" });
+  const replyHeading = reply.getByText("Reply in thread: Weekend plans", { exact: true });
+  await expect.element(replyHeading).toHaveStyle({ whiteSpace: "pre-wrap" });
+  expect(replyHeading.element().textContent).toBe("Reply in thread: Weekend  plans");
+  await expect.element(reply.getByText("Sam <sam@example.com>", { exact: true })).toBeVisible();
+  await expect.element(reply.getByText("Lee <lee@example.com>", { exact: true })).toBeVisible();
+  await expect
+    .element(reply.getByText("Sunday, December 13, 2026 at 10:42 PM PST", { exact: true }))
+    .toBeVisible();
+  await expect
+    .element(reply.getByText("Saturday still works for me.", { exact: true }))
+    .toBeVisible();
+  await reply.getByText("Show command", { exact: true }).click();
+  await expect.element(reply.getByText(scheduledReplyCommand, { exact: true })).toBeVisible();
+  await reply.getByText("Show command", { exact: true }).click();
 
   const gmail = screen.getByRole("group", { name: "Send email" });
   await expect.element(gmail.getByText("Now", { exact: true })).toBeVisible();
