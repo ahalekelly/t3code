@@ -584,6 +584,7 @@ const UserMessage = memo(function UserMessage(props: {
           </View>
         ) : null}
         <View layout={USER_META_LAYOUT}>
+          {message.context?.dictated ? <Icon name="mic" size={12} color={theme.secondary} /> : null}
           <Text fontSize={12} fontWeight="medium" color={theme.secondary}>
             {formatMessageTime(message.createdAt)}
           </Text>
