@@ -190,33 +190,46 @@ it.layer(layerTest)("ThreadSearch", (it) => {
   it.effect("reads the newest hits without sorting all of them", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
+      // Without filters, and with a substring and a short word to check.
+      const filterSets = [
+        { substrings: "[]", shortSpellings: "[]" },
+        {
+          substrings: JSON.stringify([
+            { token: "ab", accentInsensitive: "*[aA][bB]*", accented: false },
+          ]),
+          shortSpellings: JSON.stringify([["ж", "Ж"]]),
+        },
+      ];
       for (const match of ['"needle"', null]) {
         for (const beforeRowid of [undefined, 500]) {
-          const plan = yield* sql<{
-            readonly detail: string;
-          }>`EXPLAIN QUERY PLAN ${ThreadSearch.messageHitsQuery(sql, { match, substrings: "[]", shortSpellings: "[]", hitLimit: 2000, projectIds: null, excludedThreadIds: "[]", ...(beforeRowid === undefined ? {} : { beforeRowid }) })}`;
-          assert.isFalse(
-            plan.some((row) => row.detail.includes("TEMP B-TREE")),
-            plan.map((row) => row.detail).join("\n"),
-          );
-          if (match !== null) {
-            assert.lengthOf(
-              plan.filter((row) =>
-                row.detail.startsWith("SEARCH messages USING INTEGER PRIMARY KEY"),
+          for (const filters of filterSets) {
+            const plan = yield* sql<{
+              readonly detail: string;
+            }>`EXPLAIN QUERY PLAN ${ThreadSearch.messageHitsQuery(sql, { match, ...filters, hitLimit: 2000, projectIds: null, excludedThreadIds: "[]", ...(beforeRowid === undefined ? {} : { beforeRowid }) })}`;
+            assert.isFalse(
+              plan.some((row) => row.detail.includes("TEMP B-TREE")),
+              plan.map((row) => row.detail).join("\n"),
+            );
+            if (match !== null) {
+              assert.lengthOf(
+                plan.filter((row) =>
+                  row.detail.startsWith("SEARCH messages USING INTEGER PRIMARY KEY"),
+                ),
+                1,
+                plan.map((row) => row.detail).join("\n"),
+              );
+            }
+            // A cancelled run can hold tens of thousands of items; scanning them per hit took 50 s.
+            assert.isTrue(
+              plan.some(
+                (row) =>
+                  row.detail.includes(
+                    "orchestration_v2_projection_turn_items_message_ordinal_idx",
+                  ) && row.detail.includes("<expr>=?"),
               ),
-              1,
               plan.map((row) => row.detail).join("\n"),
             );
           }
-          // A cancelled run can hold tens of thousands of items; scanning them per hit took 50 s.
-          assert.isTrue(
-            plan.some(
-              (row) =>
-                row.detail.includes("orchestration_v2_projection_turn_items_message_ordinal_idx") &&
-                row.detail.includes("<expr>=?"),
-            ),
-            plan.map((row) => row.detail).join("\n"),
-          );
         }
       }
     }),
