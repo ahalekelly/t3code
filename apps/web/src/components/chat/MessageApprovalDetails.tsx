@@ -15,7 +15,6 @@ export function MessageApprovalDetails({ message }: { message: MessageApproval }
             </div>
           ))}
         </dl>
-        {message.note ? <p className="text-muted-foreground">{message.note}</p> : null}
         {message.bodies.map(({ label, text }) => (
           <div key={label ?? "body"} className="flex flex-col gap-1 border-t border-border pt-2">
             {label ? <span className="font-medium text-muted-foreground">{label}</span> : null}
@@ -28,6 +27,11 @@ export function MessageApprovalDetails({ message }: { message: MessageApproval }
           </div>
         ))}
       </div>
+      {message.notes.map((note) => (
+        <p key={note} className="text-muted-foreground">
+          {note}
+        </p>
+      ))}
       <details className="min-w-0 text-muted-foreground">
         <summary className="w-fit cursor-pointer">{message.rawLabel}</summary>
         <div className="mt-2">

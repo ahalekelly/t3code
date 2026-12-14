@@ -180,10 +180,10 @@ export interface ApprovalTextLimit {
 
 // A card draws one element per run of named characters and lays the whole text out at once, so
 // both are bounded: measured in Chromium, the web card at these limits renders in about 100 ms,
-// and past them the time grows in step with the text. The end comes out of the same 100,000
-// units (some 1,250 full lines, 50 of them the end) and adds at most a tenth to the elements.
+// and past them the time grows in step with the text. The end shares the same budget.
+// Keep the terminal newline of a 100,000-unit Coach queue command in the raw disclosure.
 const APPROVAL_TEXT_LIMIT: ApprovalTextLimit = {
-  length: 100_000,
+  length: 100_001,
   namedRuns: 2_000,
   tailLength: 4_000,
   tailNamedRuns: 200,
