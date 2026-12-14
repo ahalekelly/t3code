@@ -58,7 +58,7 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
         <div className="flex min-w-0 flex-1 items-start gap-2">
           <ShieldIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-            <span className="min-w-0 text-sm font-medium text-foreground wrap-anywhere">
+            <span className="min-w-0 text-sm font-medium whitespace-pre-wrap text-foreground wrap-anywhere">
               {label}
             </span>
             {appName ? (

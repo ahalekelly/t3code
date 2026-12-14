@@ -88,6 +88,7 @@ export function messageApproval(
   const message = parseMessageApproval(approval, m);
   if (!message) return null;
   for (const text of [
+    message.title,
     ...message.rows.map(({ value }) => value),
     ...message.bodies.map(({ text }) => text),
   ]) {
