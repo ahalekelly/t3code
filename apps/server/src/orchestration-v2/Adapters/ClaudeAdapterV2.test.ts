@@ -5345,6 +5345,45 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
     );
 
+    it.effect("keeps the Gmail envelope visible without changing the approved attachment", () =>
+      Effect.gen(function* () {
+        const turn = yield* openPlanTurn("auto");
+        const toolName = "mcp__claude_ai_Gmail__send_message";
+        const input = {
+          to: ["sam@example.com"],
+          subject: "Notes",
+          body: "Here are the notes.",
+          attachments: [{ filename: "notes.pdf", content: "YQFh".repeat(26_000) }],
+        } as const;
+        const permission = yield* requestWrite(turn, toolName, input);
+        assert.equal(permission.first.type, "request");
+        if (permission.first.type !== "request") return;
+        const requestId = permission.first.event.runtimeRequest.id;
+        const approval = () =>
+          turn.events.find(
+            (event) =>
+              event.type === "turn_item.updated" &&
+              event.turnItem.type === "approval_request" &&
+              event.turnItem.requestId === requestId,
+          );
+        yield* turn.until(() => approval() !== undefined);
+        const event = approval();
+        if (event?.type !== "turn_item.updated" || event.turnItem.type !== "approval_request") {
+          throw new Error("Expected a Gmail approval");
+        }
+        assert.equal(event.turnItem.approvalToolName, toolName);
+        assert.equal(event.turnItem.attachmentBytesOmitted, true);
+        assert.include(event.turnItem.prompt, input.to[0]);
+        assert.include(event.turnItem.prompt, input.body);
+        assert.include(event.turnItem.prompt, input.attachments[0].filename);
+        assert.match(event.turnItem.prompt!, /sha256:[a-f0-9]{64}:attachment-bytes-omitted/);
+        yield* turn.runtime.respondToRuntimeRequest({ requestId, decision: "accept" });
+        const result = yield* Fiber.join(permission.decision);
+        assert.equal(result?.behavior, "allow");
+        if (result?.behavior === "allow") assert.deepEqual(result.updatedInput, input);
+      }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
+    );
+
     it.effect("denies Plan writes without asking when approvals are never allowed", () =>
       Effect.gen(function* () {
         const turn = yield* openPlanTurn("full-access", "never");
