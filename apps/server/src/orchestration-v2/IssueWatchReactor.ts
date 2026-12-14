@@ -25,6 +25,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 import type * as Scope from "effect/Scope";
 import * as SqlClient from "effect/sql/SqlClient";
 
@@ -47,7 +48,7 @@ interface IssueWatchWake {
 const issueLine = (link: ThreadIssueLink) => `issue ${link.displayKey} (${link.url})`;
 
 /** The watch a read of the issue leaves, and the wake it owes; null when nothing changed. */
-export function evaluateIssueWatch(
+function evaluateIssueWatch(
   link: WatchedIssueLink,
   detail: IssueDetail,
 ): { readonly next: ThreadIssueWatch; readonly wake?: IssueWatchWake } | null {
@@ -71,13 +72,14 @@ export function evaluateIssueWatch(
   const byViewer = (actor: IssueActor | null) => actor !== null && actor.login === detail.viewer;
   const remarks = unseen.filter((comment) => !byViewer(comment.author));
   const stateEvent =
-    closed === watch.closed
+    watch.closed === null || closed === watch.closed
       ? undefined
       : detail.events.findLast(
           (event) =>
             event.kind === (closed ? "closed" : "reopened") || event.kind === "state-changed",
         );
-  const flipped = closed !== watch.closed && !byViewer(stateEvent?.actor ?? null);
+  const flipped =
+    watch.closed !== null && closed !== watch.closed && !byViewer(stateEvent?.actor ?? null);
   if (remarks.length === 0 && !flipped) return { next };
   const by = stateEvent?.actor ? ` by ${stateEvent.actor.login}` : "";
   const commentsLabel = `${remarks.length} new ${remarks.length === 1 ? "comment" : "comments"}`;
@@ -146,7 +148,6 @@ export const makeWithSource = Effect.fn("IssueWatchReactor.makeWithSource")(func
       AND IFNULL(json_extract(t.payload_json, '$.handoff.state'), '') NOT IN ('departing', 'departed')
   `.pipe(NodeSqliteClient.readOnly);
 
-  // Applies only while the watch read is still on, so a stop or restart during the read wins.
   const record = Effect.fn("IssueWatchReactor.record")(function* (
     threadId: ThreadId,
     link: WatchedIssueLink,
@@ -155,14 +156,14 @@ export const makeWithSource = Effect.fn("IssueWatchReactor.makeWithSource")(func
   ) {
     const uuid = yield* random.uuidV4();
     yield* engine.dispatch({
-      type: "thread.issue.watch",
+      type: "thread.issue-watch.sync",
       commandId: CommandId.make(`server:issue-watch:${threadId}:${uuid}`),
       threadId,
       tracker: link.tracker,
       host: link.host,
       scope: link.scope,
       key: link.key,
-      startedAt: link.watch.startedAt,
+      from: link.watch,
       watch,
       ...(wake === undefined
         ? {}
@@ -240,10 +241,30 @@ export const makeWithSource = Effect.fn("IssueWatchReactor.makeWithSource")(func
     Effect.withSpan("IssueWatchReactor.sweep"),
   );
 
-  const start = () =>
-    forkParked(
+  const start = Effect.fn("IssueWatchReactor.start")(function* () {
+    // A new watch reads at once, so its state is recorded before anything else can change it.
+    yield* forkParked(
+      Stream.runForEach(engine.streamDomainEvents, (event) =>
+        event.type !== "thread.issue-synced"
+          ? Effect.void
+          : Effect.forEach(
+              event.payload.issues ?? [],
+              (link) =>
+                link.watch === undefined || link.watch.closed !== null
+                  ? Effect.void
+                  : read(event.threadId, { ...link, watch: link.watch }).pipe(
+                      Effect.catchCause(
+                        logFailure("issue watch failed", { threadId: event.threadId }),
+                      ),
+                    ),
+              { discard: true },
+            ),
+      ).pipe(Effect.catchCause(logFailure("issue watch event stream failed", {}))),
+    );
+    yield* forkParked(
       sweep.pipe(Effect.repeat(Schedule.spaced(`${SWEEP_MINUTES} minutes`)), Effect.asVoid),
     );
+  });
 
   return IssueWatchReactor.of({ start, sweep });
 });

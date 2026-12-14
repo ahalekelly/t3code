@@ -790,6 +790,7 @@ function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
     case "thread.issue.link":
     case "thread.issue.unlink":
     case "thread.issue.watch":
+    case "thread.issue-watch.sync":
     case "thread.pull-request.watch":
     case "thread.pull-request-watch.sync":
     case "thread.pull-request-watch.checks-reopen":
@@ -4980,8 +4981,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     },
   );
 
-  const dispatchIssueWatch = Effect.fn("orchestrationV2.dispatch.issueWatch")(function* (
-    command: Extract<OrchestrationV2ServerCommand, { readonly type: "thread.issue.watch" }>,
+  const dispatchIssueWatchSync = Effect.fn("orchestrationV2.dispatch.issueWatchSync")(function* (
+    command: Extract<OrchestrationV2ServerCommand, { readonly type: "thread.issue-watch.sync" }>,
     events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
     effects: Ref.Ref<Array<PendingOrchestrationEffectV2>>,
   ) {
@@ -4994,10 +4995,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       );
     const links = thread.issues ?? [];
     const link = links.find((candidate) => threadIssueKeysEqual(candidate, command));
+    const current = link?.watch;
     const unchanged =
-      command.startedAt === undefined
-        ? (command.watch !== null) === (link?.watch !== undefined)
-        : link?.watch?.startedAt !== command.startedAt;
+      current === undefined ||
+      current.startedAt !== command.from.startedAt ||
+      current.seenThrough !== command.from.seenThrough ||
+      current.seenIds.join("\n") !== command.from.seenIds.join("\n") ||
+      current.closed !== command.from.closed;
     // A thread that cannot take the wake keeps its watch unread, so the news waits for it.
     const inactive =
       thread.archivedAt !== null ||
@@ -5023,7 +5027,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             ? unwatched
             : { ...unwatched, watch: command.watch },
       ),
-      updatedAt: command.startedAt === undefined ? now : thread.updatedAt,
     };
     yield* emit(
       events,
@@ -5175,6 +5178,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           | "thread.pull-request-link.sync"
           | "thread.issue.link"
           | "thread.issue.unlink"
+          | "thread.issue.watch"
           | "thread.pull-request.watch"
           | "thread.pull-request-watch.sync"
           | "thread.pull-request-watch.checks-reopen"
@@ -5227,6 +5231,19 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         commandId: command.commandId,
         commandType: command.type,
         cause: `Thread ${command.threadId} is settled or archived and cannot watch pull requests.`,
+      });
+    }
+    if (
+      command.type === "thread.issue.watch" &&
+      command.watching &&
+      (thread.archivedAt !== null ||
+        thread.lineage.relationshipToParent === "subagent" ||
+        isProviderNativeSubagentThread(thread))
+    ) {
+      return yield* new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause: `Thread ${command.threadId} is archived or a subagent and cannot watch issues.`,
       });
     }
     // Child tasks report to their parent, which owns PR monitoring; child watches would cause unrelated wakes.
@@ -6301,6 +6318,27 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             updatedAt: command.type === "thread.pull-request-link.sync" ? thread.updatedAt : now,
           };
         }
+        case "thread.issue.watch": {
+          const links = thread.issues ?? [];
+          const existing = links.find((link) => threadIssueKeysEqual(link, command));
+          if (!existing || command.watching === (existing.watch !== undefined)) return thread;
+          const { watch: _, ...unwatched } = existing;
+          const startedAt = DateTime.formatIso(now);
+          return {
+            ...thread,
+            issues: links.map((link) =>
+              link !== existing
+                ? link
+                : command.watching
+                  ? {
+                      ...unwatched,
+                      watch: { startedAt, seenThrough: startedAt, seenIds: [], closed: null },
+                    }
+                  : unwatched,
+            ),
+            updatedAt: now,
+          };
+        }
         case "thread.issue.link":
         case "thread.issue.unlink": {
           const links = thread.issues ?? [];
@@ -6611,6 +6649,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           return "thread.pull-request-synced" as const;
         case "thread.issue.link":
         case "thread.issue.unlink":
+        case "thread.issue.watch":
           return "thread.issue-synced" as const;
         case "thread.runtime-mode.set":
           return "thread.runtime-mode-updated" as const;
@@ -18632,6 +18671,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       case "thread.pull-request-link.sync":
       case "thread.issue.link":
       case "thread.issue.unlink":
+      case "thread.issue.watch":
       case "thread.pull-request.watch":
       case "thread.pull-request.sync":
       case "thread.title.regeneration.complete":
@@ -18688,8 +18728,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       case "thread.pull-request-watch.sync":
         yield* dispatchPullRequestWatchSync(command, events, effects);
         break;
-      case "thread.issue.watch":
-        yield* dispatchIssueWatch(command, events, effects);
+      case "thread.issue-watch.sync":
+        yield* dispatchIssueWatchSync(command, events, effects);
         break;
       case "thread.guest-share.open":
       case "thread.guest-share.redeem":
@@ -19152,9 +19192,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           command.type === "thread.visit" ||
           // A read can answer a watch again before a push's reopen lands; nothing is left to clear.
           command.type === "thread.pull-request-watch.checks-reopen" ||
-          // Starting a watched issue, recording a read of a watch stopped since, or waking a
-          // thread that cannot take it changes nothing.
-          command.type === "thread.issue.watch" ||
+          // A read of a watch changed since, or a wake for a thread that cannot take it, changes nothing.
+          command.type === "thread.issue-watch.sync" ||
           command.type === "thread.interrupt.unresponsive" ||
           command.type === "thread.stop" ||
           (command.type === "run.interrupt" && command.allowAlreadySettled === true) ||
