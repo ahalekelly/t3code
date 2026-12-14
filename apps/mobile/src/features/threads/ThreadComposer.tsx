@@ -1,3 +1,4 @@
+import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
 import type { ComposerTextPaste } from "../../native/T3ComposerEditor.types";
@@ -49,6 +50,7 @@ import {
   markComposerDraftDictated,
   setComposerDraftText,
   composerContextImportsAtom,
+  composerPendingMediaAtom,
   countComposerDraftAttachmentsAfterSelection,
   useComposerDraft,
   useComposerDraftResetGeneration,
@@ -309,11 +311,13 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     context: draftContext,
   } = useComposerDraft(composerDraftKey);
   const queuedEdit = props.queuedEdit ?? null;
+  const pendingMediaCount = useAtomValue(composerPendingMediaAtom)[composerDraftKey] ?? 0;
   const queuedEditAttachments =
     queuedEdit === null ? [] : keptQueuedEditAttachments(queuedEdit.edit, draftContext);
   const hasContent =
     draftMessage.trim().length > 0 ||
     draftAttachments.length > 0 ||
+    pendingMediaCount > 0 ||
     queuedEditAttachments.length > 0;
   const showStopAction = !hasContent && props.canStopThread && queuedEdit === null;
   const onResumeQueue = props.onResumeQueue;
@@ -529,8 +533,9 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     draftMessage.length > 0 || offeredPromptSuggestion !== null,
     Platform.OS === "ios" && isFocused,
   );
+  const pendingImageCount = pendingNativeImageCount + pendingMediaCount;
   const hasEditingAttachments =
-    queuedEditAttachments.length > 0 || stripAttachments.length > 0 || pendingNativeImageCount > 0;
+    queuedEditAttachments.length > 0 || stripAttachments.length > 0 || pendingImageCount > 0;
   const attachmentBlockReason = composerAttachmentUploadBlockReason(
     {
       environmentId: props.environmentId,
@@ -551,6 +556,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   const canSendAfterDictation =
     (props.canOperateThread || props.connectionState !== "connected") &&
     !contextImports[composerDraftKey] &&
+    pendingMediaCount === 0 &&
     props.interactionLocked !== true &&
     queuedEdit?.saving !== true &&
     sendBlockedReason === null &&
@@ -747,7 +753,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
           />
         </Animated.View>
       ) : null}
-      {stripAttachments.length > 0 || pendingNativeImageCount > 0 ? (
+      {stripAttachments.length > 0 || pendingImageCount > 0 ? (
         <Animated.View
           className="px-[14px] pb-2.5 pt-2"
           entering={COMPOSER_ATTACHMENT_ENTERING}
@@ -756,7 +762,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
           <ComposerAttachmentStrip
             environmentId={props.environmentId}
             attachments={stripAttachments}
-            pendingImageCount={pendingNativeImageCount}
+            pendingImageCount={pendingImageCount}
             onRemove={isSubmissionLocked ? () => undefined : props.onRemoveDraftImage}
             onPressPreview={isSubmissionLocked ? undefined : onPressPreview}
             onPressVideo={isSubmissionLocked ? undefined : onPressVideo}
@@ -1140,7 +1146,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   </View>
                 ) : null}
               </Animated.View>
-              {!isExpanded && stripAttachments.length > 0 ? (
+              {!isExpanded && (stripAttachments.length > 0 || pendingImageCount > 0) ? (
                 <View className="h-[44px] shrink-0 flex-row items-center gap-1 pl-1">
                   {stripAttachments.slice(0, compactAttachmentLimit).map((attachment) => (
                     <ComposerAttachmentThumbnail
@@ -1159,6 +1165,14 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                       <Text className="text-foreground-muted text-2xs font-t3-bold">
                         +{stripAttachments.length - compactAttachmentLimit}
                       </Text>
+                    </View>
+                  ) : null}
+                  {pendingImageCount > 0 ? (
+                    <View
+                      accessibilityLabel={gt`Preparing attachment`}
+                      className="size-[30px] items-center justify-center rounded-lg bg-subtle"
+                    >
+                      <AppActivityIndicator size="small" />
                     </View>
                   ) : null}
                 </View>
