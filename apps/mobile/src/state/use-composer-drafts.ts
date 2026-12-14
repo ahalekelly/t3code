@@ -152,7 +152,6 @@ export function changeComposerPendingMedia(draftKey: string, delta: number): voi
   appAtomRegistry.set(composerPendingMediaAtom, next);
 }
 
-/** A draft can't be sent while context is importing or picked media is still processing. */
 export function composerDraftBusy(draftKey: string): boolean {
   return (
     appAtomRegistry.get(composerContextImportsAtom)[draftKey] === true ||
