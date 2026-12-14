@@ -33,6 +33,7 @@ import {
   renderPhotoFile,
 } from "./composerImageFit";
 import { beginForegroundHandoff } from "./foreground-handoff";
+import { startComposerPickTrace, traceNativePicker } from "./composerPickTrace";
 import { uuidv4 } from "./uuid";
 import { writeFileAtomically } from "./atomic-file";
 
@@ -503,10 +504,12 @@ export async function pickComposerMedia(input: {
   const source = input.source ?? "library";
   // Android pickers report background state; guard against deferred restarts mid-pick.
   const endHandoff = beginForegroundHandoff();
+  const trace = startComposerPickTrace(source === "library" ? "library" : "camera");
+  trace("launch", { existingCount: input.existingCount });
   let result: ImagePickerResult | null;
   try {
     if (source !== "library") {
-      result = await source.takePhoto();
+      result = await traceNativePicker(trace, () => source.takePhoto());
     } else {
       const [imagePicker, { AppState }] = await Promise.all([
         loadImagePicker(),
@@ -516,8 +519,8 @@ export async function pickComposerMedia(input: {
       const closed = AppState.addEventListener("change", (state) => {
         if (state === "active") input.onPending?.(1);
       });
-      result = await imagePicker
-        .launchImageLibraryAsync({
+      result = await traceNativePicker(trace, () =>
+        imagePicker.launchImageLibraryAsync({
           mediaTypes: input.maxVideoBytes === undefined ? ["images"] : ["images", "videos"],
           allowsMultipleSelection: true,
           selectionLimit: remainingSlots,
@@ -525,8 +528,8 @@ export async function pickComposerMedia(input: {
           base64: false,
           quality: 1,
           shouldDownloadFromNetwork: true,
-        })
-        .finally(() => closed.remove());
+        }),
+      ).finally(() => closed.remove());
     }
   } catch (error) {
     return {
@@ -540,11 +543,26 @@ export async function pickComposerMedia(input: {
     endHandoff();
   }
 
-  if (!result || result.canceled) return { attachments: [], error: null };
+  if (!result || result.canceled) {
+    trace("canceled");
+    return { attachments: [], error: null };
+  }
   try {
-    if (input.acceptSelection?.() === false) return { attachments: [], error: null };
+    if (input.acceptSelection?.() === false) {
+      trace("canceled");
+      return { attachments: [], error: null };
+    }
+    trace("picked", {
+      assets: result.assets.length,
+      fileSizes: result.assets.map((asset) => asset.fileSize ?? -1).join(","),
+    });
     input.onPending?.(result.assets.length);
-    return await prepareComposerMedia(result.assets, remainingSlots, input.maxVideoBytes);
+    const prepared = await prepareComposerMedia(result.assets, remainingSlots, input.maxVideoBytes);
+    trace("processed", {
+      attachmentIds: prepared.attachments.map(({ id }) => id).join(","),
+      ...(prepared.error === null ? {} : { error: prepared.error }),
+    });
+    return prepared;
   } finally {
     if (source !== "library") {
       for (const asset of result.assets) await removeTemporaryPhoto(asset.uri);
