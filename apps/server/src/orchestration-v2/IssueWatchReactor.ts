@@ -34,7 +34,8 @@ import * as Orchestrator from "./Orchestrator.ts";
 import { listed, snippet } from "./pullRequestWatch.ts";
 
 const SWEEP_MINUTES = 5;
-const READ_FAILURE_LIMIT = 8;
+/** A day of failed sweeps: a tracker outage outlasts any shorter limit and would end every watch. */
+const READ_FAILURE_LIMIT = (24 * 60) / SWEEP_MINUTES;
 
 type WatchedIssueLink = ThreadIssueLink & { readonly watch: ThreadIssueWatch };
 
@@ -133,6 +134,8 @@ export const makeWithSource = Effect.fn("IssueWatchReactor.makeWithSource")(func
   const random = yield* SecureRandom.SecureRandom;
   const sql = yield* SqlClient.SqlClient;
   const failures = new Map<string, number>();
+  const failureKeyOf = (threadId: ThreadId, link: WatchedIssueLink) =>
+    `${threadId} ${threadIssueKeyOf(link)} ${link.watch.startedAt}`;
 
   const watchedLinks = sql<{ readonly threadId: string; readonly link: string }>`
     SELECT t.thread_id AS "threadId", link.value AS link
@@ -140,6 +143,7 @@ export const makeWithSource = Effect.fn("IssueWatchReactor.makeWithSource")(func
     JOIN json_each(t.payload_json, '$.issues') AS link
     WHERE t.deleted_at IS NULL AND t.archived_at IS NULL
       AND json_type(link.value, '$.watch') IS NOT NULL
+      AND IFNULL(json_extract(t.payload_json, '$.handoff.state'), '') NOT IN ('departing', 'departed')
   `.pipe(NodeSqliteClient.readOnly);
 
   // Applies only while the watch read is still on, so a stop or restart during the read wins.
@@ -170,7 +174,7 @@ export const makeWithSource = Effect.fn("IssueWatchReactor.makeWithSource")(func
     threadId: ThreadId,
     link: WatchedIssueLink,
   ) {
-    const failureKey = `${threadId} ${threadIssueKeyOf(link)} ${link.watch.startedAt}`;
+    const failureKey = failureKeyOf(threadId, link);
     const exit = yield* Effect.exit(
       issues.detail({
         projectId: link.projectId,
@@ -196,7 +200,7 @@ export const makeWithSource = Effect.fn("IssueWatchReactor.makeWithSource")(func
     failures.delete(failureKey);
     const error = Option.getOrUndefined(Cause.findErrorOption(exit.cause));
     yield* record(threadId, link, null, {
-      text: `T3 Code stopped watching ${issueLine(link)} because it failed to read it ${READ_FAILURE_LIMIT} times in a row${error === undefined ? "." : `: ${error.message}`} Check it yourself, and call watch_issue to watch it again.`,
+      text: `T3 Code stopped watching ${issueLine(link)} because every read of it failed for a day${error === undefined ? "." : `: ${error.message}`} Check it yourself, and call watch_issue to watch it again.`,
       notification: {
         source: { kind: "monitor" },
         outcome: "failed",
@@ -214,19 +218,23 @@ export const makeWithSource = Effect.fn("IssueWatchReactor.makeWithSource")(func
 
   const sweep = Effect.gen(function* () {
     const rows = yield* watchedLinks;
+    const watched = new Set<string>();
     yield* Effect.forEach(
       rows,
       (row) =>
         decodeLink(row.link).pipe(
-          Effect.flatMap((link) =>
-            link.watch === undefined
-              ? Effect.void
-              : read(ThreadId.make(row.threadId), { ...link, watch: link.watch }),
-          ),
+          Effect.flatMap((link) => {
+            if (link.watch === undefined) return Effect.void;
+            const threadId = ThreadId.make(row.threadId);
+            const target = { ...link, watch: link.watch };
+            watched.add(failureKeyOf(threadId, target));
+            return read(threadId, target);
+          }),
           Effect.catchCause(logFailure("issue watch failed", { threadId: row.threadId })),
         ),
       { concurrency: 4, discard: true },
     );
+    for (const key of failures.keys()) if (!watched.has(key)) failures.delete(key);
   }).pipe(
     Effect.catchCause(logFailure("issue watch sweep failed", {})),
     Effect.withSpan("IssueWatchReactor.sweep"),
