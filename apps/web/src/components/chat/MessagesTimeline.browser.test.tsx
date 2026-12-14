@@ -3278,3 +3278,68 @@ it("fills a secret request field that holds only whitespace from a composer past
   expect(filled).toBe(true);
   expect(input.value).toBe("sk-test-dummy-value");
 });
+
+it("shows message approvals as literal text and keeps the raw request inspectable", async () => {
+  setup();
+  const fixture = makeStreamingTimelineFixture();
+  const signalCommand = [
+    "/home/akelly/.agents/bin/coach-send-later.py queue --to 'Note to Self <self>' --via Signal --when 'Sunday, December 13, 2026 at 10:42 PM PST' <<'SCHEDULED_MESSAGE'",
+    "Coach production Signal self-test.",
+    "SCHEDULED_MESSAGE",
+  ].join("\n");
+  const gmailInput = JSON.stringify({
+    to: ["sam@example.com"],
+    subject: "Saturday",
+    body: "Are we still on?",
+    htmlBody: "<b>Are we still on?</b>",
+  });
+  const signalRequest = RuntimeRequestId.make("schedule-signal");
+  const gmailRequest = RuntimeRequestId.make("send-gmail");
+  const pendingApprovals: PendingApproval[] = [
+    {
+      requestId: signalRequest,
+      createdAt: fixture.time(6),
+      requestKind: "command",
+      toolName: "Bash",
+      detail: signalCommand,
+      responseCapability: "live",
+    },
+    {
+      requestId: gmailRequest,
+      createdAt: fixture.time(6),
+      requestKind: "command",
+      toolName: "mcp__claude_ai_Gmail__send_message",
+      detail: gmailInput,
+      responseCapability: "live",
+    },
+  ];
+  const onRespondToApproval = vi.fn(async () => {});
+  await using screen = await renderElement(
+    <MessagesTimeline
+      {...baseProps()}
+      timelineEntries={[]}
+      pendingApprovals={pendingApprovals}
+      canOperateThread
+      onRespondToApproval={onRespondToApproval}
+    />,
+  );
+
+  const signal = screen.getByRole("group", { name: "Schedule message" });
+  await expect.element(signal.getByText("Note to Self <self>", { exact: true })).toBeVisible();
+  await expect
+    .element(signal.getByText("Coach production Signal self-test.", { exact: true }))
+    .toBeVisible();
+  await expect.element(signal.getByText(signalCommand, { exact: true })).not.toBeVisible();
+  await signal.getByText("Show command", { exact: true }).click();
+  await expect.element(signal.getByText(signalCommand, { exact: true })).toBeVisible();
+  await signal.getByRole("button", { name: "Approve", exact: true }).click();
+  expect(onRespondToApproval).toHaveBeenLastCalledWith(signalRequest, "accept");
+
+  const gmail = screen.getByRole("group", { name: "Send email" });
+  await expect.element(gmail.getByText("Now", { exact: true })).toBeVisible();
+  await expect.element(gmail.getByText("<b>Are we still on?</b>", { exact: true })).toBeVisible();
+  await gmail.getByText("Show tool input", { exact: true }).click();
+  await expect.element(gmail.getByText(gmailInput, { exact: true })).toBeVisible();
+  await gmail.getByRole("button", { name: "Decline", exact: true }).click();
+  expect(onRespondToApproval).toHaveBeenLastCalledWith(gmailRequest, "decline");
+});

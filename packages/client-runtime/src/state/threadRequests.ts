@@ -26,6 +26,9 @@ import type { AtomCommandResult } from "./runtime.ts";
 import type { ThreadStructure, ThreadStructureVisibleTurnItem } from "./models.ts";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
+import { parseMessageApproval, type MessageApproval } from "./messageApproval.ts";
+
+export type { MessageApproval } from "./messageApproval.ts";
 
 export type ApprovalResponder = (
   requestId: RuntimeRequestId,
@@ -62,6 +65,9 @@ export interface ThreadPendingApproval {
   readonly requestKind: ProviderRequestKind;
   readonly createdAt: string;
   readonly detail?: string;
+  readonly toolName?: string;
+  readonly bashOutsideSandbox?: boolean;
+  readonly attachmentBytesOmitted?: boolean;
   readonly reason?: string;
   readonly fullAccessOverride?: ProviderApprovalFullAccessOverride;
   readonly appName?: string;
@@ -70,6 +76,25 @@ export interface ThreadPendingApproval {
   readonly options?: ReadonlyArray<ProviderApprovalOption>;
   readonly responseCapability: "live" | "not_resumable";
   readonly supportsFeedback?: boolean;
+}
+
+export function messageApproval(
+  approval: Pick<
+    ThreadPendingApproval,
+    "toolName" | "detail" | "bashOutsideSandbox" | "attachmentBytesOmitted"
+  >,
+  m: M = mSource,
+): MessageApproval | null {
+  const message = parseMessageApproval(approval, m);
+  if (!message) return null;
+  for (const text of [
+    ...message.rows.map(({ value }) => value),
+    ...message.bodies.map(({ text }) => text),
+  ]) {
+    const scan = approvalTextParts(text);
+    if (scan.hiddenLength || scan.parts.some(({ named }) => named)) return null;
+  }
+  return message;
 }
 
 export interface ApprovalTextPart {
@@ -584,6 +609,15 @@ export function derivePendingThreadRequests(
       requestKind: request.kind,
       createdAt: DateTime.formatIso(request.createdAt),
       ...(item?.type === "approval_request" && item.prompt ? { detail: item.prompt } : {}),
+      ...(item?.type === "approval_request" && item.approvalToolName
+        ? { toolName: item.approvalToolName }
+        : {}),
+      ...(item?.type === "approval_request" && item.bashOutsideSandbox === true
+        ? { bashOutsideSandbox: true }
+        : {}),
+      ...(item?.type === "approval_request" && item.attachmentBytesOmitted === true
+        ? { attachmentBytesOmitted: true }
+        : {}),
       ...(item?.type === "approval_request" && item.reason ? { reason: item.reason } : {}),
       ...(item?.type === "approval_request" && item.fullAccessOverride
         ? { fullAccessOverride: item.fullAccessOverride }
