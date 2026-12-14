@@ -855,6 +855,7 @@ function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
     case "thread.pull-request-link.sync":
     case "thread.issue.link":
     case "thread.issue.unlink":
+    case "thread.issue.watch":
     case "thread.pull-request.watch":
     case "thread.pull-request-watch.sync":
     case "thread.pull-request-watch.checks-reopen":
@@ -5347,6 +5348,72 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       );
     },
   );
+
+  const dispatchIssueWatch = Effect.fn("orchestrationV2.dispatch.issueWatch")(function* (
+    command: Extract<OrchestrationV2ServerCommand, { readonly type: "thread.issue.watch" }>,
+    events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
+    effects: Ref.Ref<Array<PendingOrchestrationEffectV2>>,
+  ) {
+    const thread = yield* projectionStore
+      .getThread(command.threadId)
+      .pipe(
+        Effect.mapError(
+          (cause) => new OrchestratorProjectionError({ threadId: command.threadId, cause }),
+        ),
+      );
+    const links = thread.issues ?? [];
+    const link = links.find((candidate) => threadIssueKeysEqual(candidate, command));
+    const unchanged =
+      command.startedAt === undefined
+        ? (command.watch !== null) === (link?.watch !== undefined)
+        : link?.watch?.startedAt !== command.startedAt;
+    if (thread.deletedAt !== null || link === undefined || unchanged) return;
+    const { watch: _, ...unwatched } = link;
+    const now = yield* DateTime.now;
+    const updatedThread = {
+      ...thread,
+      issues: links.map((candidate) =>
+        candidate !== link
+          ? candidate
+          : command.watch === null
+            ? unwatched
+            : { ...unwatched, watch: command.watch },
+      ),
+      updatedAt: command.startedAt === undefined ? now : thread.updatedAt,
+    };
+    yield* emit(
+      events,
+      command,
+    )({
+      type: "thread.issue-synced",
+      threadId: command.threadId,
+      providerInstanceId: updatedThread.providerInstanceId,
+      occurredAt: now,
+      payload: updatedThread,
+    });
+    const inactive =
+      thread.archivedAt !== null ||
+      thread.handoff?.state === "departing" ||
+      thread.handoff?.state === "departed" ||
+      isProviderNativeSubagentThread(thread);
+    if (command.wake === undefined || inactive) return;
+    yield* dispatchMessage(
+      {
+        type: "message.dispatch",
+        commandId: command.commandId,
+        threadId: command.threadId,
+        messageId: command.wake.messageId,
+        text: command.wake.text,
+        notification: command.wake.notification,
+        attachments: [],
+        dispatchMode: { type: "queue_after_active" },
+        createdBy: "agent",
+        creationSource: "server",
+      },
+      events,
+      effects,
+    );
+  });
 
   // Deleted after the share change commits: the files of waiting messages it dismissed or dropped.
   const releaseGuestAttachments = (
@@ -19500,6 +19567,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       case "thread.pull-request-watch.sync":
         yield* dispatchPullRequestWatchSync(command, events, effects);
         break;
+      case "thread.issue.watch":
+        yield* dispatchIssueWatch(command, events, effects);
+        break;
       case "thread.guest-share.open":
       case "thread.guest-share.redeem":
       case "thread.guest-share.close":
@@ -20002,6 +20072,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           command.type === "thread.pull-request-watch.checks-reopen" ||
           // Stopping an unlinked or already-stopped watch, or repeating an active watch, changes nothing.
           command.type === "thread.pull-request.watch" ||
+          // Starting a watched issue, or recording a read of a watch stopped since, changes nothing.
+          command.type === "thread.issue.watch" ||
           command.type === "thread.interrupt.unresponsive" ||
           command.type === "thread.stop" ||
           (command.type === "run.interrupt" && command.allowAlreadySettled === true) ||

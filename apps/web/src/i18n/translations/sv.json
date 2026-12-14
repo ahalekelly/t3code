@@ -12728,6 +12728,46 @@
   "4b0d04596075e4c8": "Alla repon använder standardkontot. Lägg till en åsidosättning för att använda en annan inloggning för en ägare eller ett repo.",
   "1c62629150f90c20": "Alla repon som ägaren har",
   "d474542c17ada902": "Lägg till åsidosättning",
+  "ff4c1da4cf227222": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Bevakar ", ["count"], " ärende"],
+        "other": ["Bevakar ", ["count"], " ärenden"]
+      }
+    ]
+  ],
+  "00dd01c2ec860a42": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Försökte bevaka ", ["count"], " ärende"],
+        "other": ["Försökte bevaka ", ["count"], " ärenden"]
+      }
+    ]
+  ],
+  "48abbcd13b8d050f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Slutade bevaka ", ["count"], " ärende"],
+        "other": ["Slutade bevaka ", ["count"], " ärenden"]
+      }
+    ]
+  ],
+  "a4e00b56524d5e44": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Försökte sluta bevaka ", ["count"], " ärende"],
+        "other": ["Försökte sluta bevaka ", ["count"], " ärenden"]
+      }
+    ]
+  ],
   "76d971e4bb0bb02c": "T3 Connect-inloggningen lästes inte in.",
   "55253b2649fa3c7a": "Den här enhetens T3 Connect-inloggning lästes inte in",
   "c2ab471c74abf17c": "Läs in igen eller starta om T3 Code på den här enheten.",

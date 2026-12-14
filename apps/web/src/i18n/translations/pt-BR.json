@@ -12948,6 +12948,46 @@
   "4b0d04596075e4c8": "Todos os repositórios usam a conta padrão. Adicione uma substituição para usar outro login em um proprietário ou repositório.",
   "1c62629150f90c20": "Todos os repositórios deste proprietário",
   "d474542c17ada902": "Adicionar substituição",
+  "ff4c1da4cf227222": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Acompanhando ", ["count"], " issue"],
+        "other": ["Acompanhando ", ["count"], " issues"]
+      }
+    ]
+  ],
+  "00dd01c2ec860a42": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentou acompanhar ", ["count"], " issue"],
+        "other": ["Tentou acompanhar ", ["count"], " issues"]
+      }
+    ]
+  ],
+  "48abbcd13b8d050f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Parou de acompanhar ", ["count"], " issue"],
+        "other": ["Parou de acompanhar ", ["count"], " issues"]
+      }
+    ]
+  ],
+  "a4e00b56524d5e44": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentou parar de acompanhar ", ["count"], " issue"],
+        "other": ["Tentou parar de acompanhar ", ["count"], " issues"]
+      }
+    ]
+  ],
   "76d971e4bb0bb02c": "O login do T3 Connect não carregou.",
   "55253b2649fa3c7a": "O login do T3 Connect deste dispositivo não carregou",
   "c2ab471c74abf17c": "Recarregue ou reinicie o T3 Code neste dispositivo.",

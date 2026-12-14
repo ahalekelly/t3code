@@ -1,6 +1,6 @@
 /**
- * Issues linked to threads: the link and unlink commands the server's own surfaces (MCP) go
- * through. A link records how the tracker named the issue when it was made; nothing refreshes
+ * Issues linked to threads: the link, unlink, and watch commands the server's own surfaces (MCP)
+ * go through. A link records how the tracker named the issue when it was made; nothing refreshes
  * it, and opening the issue reads its live state.
  *
  * @module orchestration-v2/ThreadIssueService
@@ -13,6 +13,7 @@ import {
   type IssueRef,
   type ThreadIssueKey,
   type ThreadIssueLinkSource,
+  type ThreadIssueWatch,
 } from "@t3tools/contracts/issue";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -47,6 +48,10 @@ export class ThreadIssueService extends Context.Service<
     readonly unlink: (
       input: UnlinkThreadIssueInput,
     ) => Effect.Effect<{ readonly wasLinked: boolean }, Orchestrator.OrchestratorV2Error>;
+    /** Starts (`watch` set) or stops (null) the watch on a linked issue; either again is a no-op. */
+    readonly watch: (
+      input: UnlinkThreadIssueInput & { readonly watch: ThreadIssueWatch | null },
+    ) => Effect.Effect<void, Orchestrator.OrchestratorV2Error>;
     /** Every thread the issue is linked to, most recently active first. */
     readonly linkedThreads: (
       key: ThreadIssueKey,
@@ -111,10 +116,25 @@ const make = Effect.gen(function* () {
     },
   );
 
+  const watch: ThreadIssueService["Service"]["watch"] = Effect.fn("ThreadIssueService.watch")(
+    function* (input) {
+      yield* orchestrator.dispatch({
+        type: "thread.issue.watch",
+        commandId: yield* commandId("watch", input.threadId),
+        threadId: input.threadId,
+        tracker: input.key.tracker,
+        host: input.key.host,
+        scope: input.key.scope,
+        key: input.key.key,
+        watch: input.watch,
+      });
+    },
+  );
+
   const linkedThreads: ThreadIssueService["Service"]["linkedThreads"] = (key) =>
     listLinkedIssueThreads(key).pipe(Effect.provideService(SqlClient.SqlClient, sql));
 
-  return ThreadIssueService.of({ link, unlink, linkedThreads });
+  return ThreadIssueService.of({ link, unlink, watch, linkedThreads });
 });
 
 export const layer = Layer.effect(ThreadIssueService, make);
