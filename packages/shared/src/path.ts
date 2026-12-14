@@ -202,6 +202,13 @@ export function workspaceRelativeFilePath(
   return relativePath;
 }
 
+/** `path` with the home directory written as `~`, or `path` itself outside home. */
+export function tildeHomePath(path: string, homeDirectory: string | undefined): string {
+  const relativePath = workspaceRelativeFilePath(path, homeDirectory);
+  if (relativePath === null) return path;
+  return relativePath === "." ? "~" : `~/${relativePath}`;
+}
+
 export function isAbsolutePath(value: string): boolean {
   return value.startsWith("/") || isWindowsAbsolutePath(value);
 }
