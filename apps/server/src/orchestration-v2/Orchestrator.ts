@@ -4975,9 +4975,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     if (
       command.type === "thread.issue.watch" &&
       command.watching &&
-      (thread.archivedAt !== null ||
-        thread.lineage.relationshipToParent === "subagent" ||
-        isProviderNativeSubagentThread(thread))
+      (thread.archivedAt !== null || thread.lineage.relationshipToParent === "subagent")
     ) {
       return yield* new OrchestratorDispatchError({
         commandId: command.commandId,
@@ -6017,7 +6015,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           const existing = links.find((link) => threadIssueKeysEqual(link, command));
           if (!existing || command.watching === (existing.watch !== undefined)) return thread;
           const { watch: _, ...unwatched } = existing;
-          const startedAt = DateTime.formatIso(now);
+          // Trackers can stamp comments to the second, so one in the starting second counts as new.
+          const seenThrough = DateTime.formatIso(DateTime.startOf(now, "second"));
           return {
             ...thread,
             issues: links.map((link) =>
@@ -6026,7 +6025,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                 : command.watching
                   ? {
                       ...unwatched,
-                      watch: { startedAt, seenThrough: startedAt, seenIds: [], closed: null },
+                      watch: {
+                        startedAt: DateTime.formatIso(now),
+                        seenThrough,
+                        seenIds: [],
+                        closed: null,
+                      },
                     }
                   : unwatched,
             ),

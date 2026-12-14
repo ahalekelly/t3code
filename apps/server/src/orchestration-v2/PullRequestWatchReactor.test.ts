@@ -409,17 +409,49 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
         ...key,
         watching: false,
       });
+      assert.isUndefined((yield* orchestrator.getThreadShell(threadId))?.issues?.[0]?.watch);
+      const late = [
+        ...closed.comments,
+        comment("c4", "maintainer", "2026-10-01T00:04:00Z", "Late"),
+      ];
+      yield* Ref.set(current, { ...closed, comments: late });
+      yield* reactor.sweep;
+
+      // A reopening stamped in the second the watch starts, before its first read, is news.
+      yield* TestClock.setTime(Date.parse("2026-10-01T00:05:00.500Z"));
+      yield* orchestrator.dispatch({
+        type: "thread.issue.watch",
+        commandId: CommandId.make("issue-watch-restart"),
+        threadId,
+        ...key,
+        watching: true,
+      });
       yield* Ref.set(current, {
-        ...closed,
-        comments: [...closed.comments, comment("c4", "maintainer", "2026-10-01T00:04:00Z", "Late")],
+        ...open,
+        comments: late,
+        events: [
+          ...closed.events,
+          {
+            id: "e2",
+            kind: "reopened",
+            actor: { login: "maintainer", name: null, avatarUrl: null },
+            createdAt: "2026-10-01T00:05:00Z",
+            detail: null,
+          },
+        ],
       });
       yield* reactor.sweep;
 
-      // Both wakes land at the same test clock time, so their order is not asserted.
+      // The wakes can land at the same test clock time, so their order is not asserted.
       const texts = Object.fromEntries(
         (yield* wakes).map((message) => [message.notification?.summary, message.text]),
       );
-      assert.sameMembers(Object.keys(texts), ["#7: 1 new comment", "#7: closed, 1 new comment"]);
+      assert.sameMembers(Object.keys(texts), [
+        "#7: 1 new comment",
+        "#7: closed, 1 new comment",
+        "#7: reopened",
+      ]);
+      assert.notInclude(texts["#7: reopened"]!, "Late");
       const commented = texts["#7: 1 new comment"]!;
       assert.include(commented, 'maintainer: "Can you share a repro?"');
       assert.notInclude(commented, "My own follow-up");
@@ -427,7 +459,6 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
       const closedText = texts["#7: closed, 1 new comment"]!;
       assert.include(closedText, 'Closed by maintainer; it is now "Closed as duplicate".');
       assert.include(closedText, 'maintainer: "Duplicate of #6"');
-      assert.isUndefined((yield* orchestrator.getThreadShell(threadId))?.issues?.[0]?.watch);
     }),
   );
 
