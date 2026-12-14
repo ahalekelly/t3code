@@ -14309,5 +14309,45 @@
   "1200e62a6d540c14": [["hop"], " · Not checked"],
   "35191466396e93e0": ["+", ["percent"], "% now"],
   "eb1790e015a8b351": ["+", ["percent"], "% Resets momentarily"],
-  "8e371011c030c973": ["+", ["percent"], "% in ", ["duration"]]
+  "8e371011c030c973": ["+", ["percent"], "% in ", ["duration"]],
+  "ff4c1da4cf227222": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Watching ", ["count"], " issue"],
+        "other": ["Watching ", ["count"], " issues"]
+      }
+    ]
+  ],
+  "00dd01c2ec860a42": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to watch ", ["count"], " issue"],
+        "other": ["Tried to watch ", ["count"], " issues"]
+      }
+    ]
+  ],
+  "48abbcd13b8d050f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Stopped watching ", ["count"], " issue"],
+        "other": ["Stopped watching ", ["count"], " issues"]
+      }
+    ]
+  ],
+  "a4e00b56524d5e44": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to stop watching ", ["count"], " issue"],
+        "other": ["Tried to stop watching ", ["count"], " issues"]
+      }
+    ]
+  ]
 }

@@ -13367,5 +13367,41 @@
   "1200e62a6d540c14": [["hop"], " · 未检查"],
   "35191466396e93e0": ["现在 +", ["percent"], "%"],
   "eb1790e015a8b351": ["+", ["percent"], "% 即将重置"],
-  "8e371011c030c973": [["duration"], " 后 +", ["percent"], "%"]
+  "8e371011c030c973": [["duration"], " 后 +", ["percent"], "%"],
+  "ff4c1da4cf227222": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["正在关注 ", ["count"], " 个 issue"]
+      }
+    ]
+  ],
+  "00dd01c2ec860a42": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["尝试关注 ", ["count"], " 个 issue"]
+      }
+    ]
+  ],
+  "48abbcd13b8d050f": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["已停止关注 ", ["count"], " 个 issue"]
+      }
+    ]
+  ],
+  "a4e00b56524d5e44": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["尝试停止关注 ", ["count"], " 个 issue"]
+      }
+    ]
+  ]
 }

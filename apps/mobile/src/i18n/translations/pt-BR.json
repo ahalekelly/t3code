@@ -14530,5 +14530,45 @@
   "1200e62a6d540c14": [["hop"], " · Não verificado"],
   "35191466396e93e0": ["+", ["percent"], "% agora"],
   "eb1790e015a8b351": ["+", ["percent"], "% Renova em instantes"],
-  "8e371011c030c973": ["+", ["percent"], "% em ", ["duration"]]
+  "8e371011c030c973": ["+", ["percent"], "% em ", ["duration"]],
+  "ff4c1da4cf227222": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Acompanhando ", ["count"], " issue"],
+        "other": ["Acompanhando ", ["count"], " issues"]
+      }
+    ]
+  ],
+  "00dd01c2ec860a42": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentou acompanhar ", ["count"], " issue"],
+        "other": ["Tentou acompanhar ", ["count"], " issues"]
+      }
+    ]
+  ],
+  "48abbcd13b8d050f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Parou de acompanhar ", ["count"], " issue"],
+        "other": ["Parou de acompanhar ", ["count"], " issues"]
+      }
+    ]
+  ],
+  "a4e00b56524d5e44": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentou parar de acompanhar ", ["count"], " issue"],
+        "other": ["Tentou parar de acompanhar ", ["count"], " issues"]
+      }
+    ]
+  ]
 }
