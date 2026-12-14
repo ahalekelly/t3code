@@ -21838,5 +21838,9 @@
   "020d18c320e5dd3f": "下移",
   "f706aecb14cff5d5": ["输入：", ["tokens"], ", ", ["cached"], " 已缓存"],
   "4dfea773d58f15a8": ["输入：", ["tokens"]],
-  "a9de1f058a7e1f55": ["输出：", ["tokens"]]
+  "a9de1f058a7e1f55": ["输出：", ["tokens"]],
+  "ff4c1da4cf227222": [["count", "plural", { "other": ["正在关注 ", ["count"], " 个 issue"] }]],
+  "00dd01c2ec860a42": [["count", "plural", { "other": ["尝试关注 ", ["count"], " 个 issue"] }]],
+  "48abbcd13b8d050f": [["count", "plural", { "other": ["已停止关注 ", ["count"], " 个 issue"] }]],
+  "a4e00b56524d5e44": [["count", "plural", { "other": ["尝试停止关注 ", ["count"], " 个 issue"] }]]
 }

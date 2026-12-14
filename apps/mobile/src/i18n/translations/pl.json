@@ -15232,5 +15232,53 @@
     ")"
   ],
   "c868b348e6b2f4b0": "Usuń z kolejki",
-  "a8edc9a3b31cf829": "Usuń z kolejki?"
+  "a8edc9a3b31cf829": "Usuń z kolejki?",
+  "ff4c1da4cf227222": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Obserwowano ", ["count"], " zgłoszenia"],
+        "many": ["Obserwowano ", ["count"], " zgłoszeń"],
+        "one": ["Obserwowano ", ["count"], " zgłoszenie"],
+        "other": ["Obserwowano ", ["count"], " zgłoszeń"]
+      }
+    ]
+  ],
+  "00dd01c2ec860a42": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Próbowano obserwować ", ["count"], " zgłoszenia"],
+        "many": ["Próbowano obserwować ", ["count"], " zgłoszeń"],
+        "one": ["Próbowano obserwować ", ["count"], " zgłoszenie"],
+        "other": ["Próbowano obserwować ", ["count"], " zgłoszeń"]
+      }
+    ]
+  ],
+  "48abbcd13b8d050f": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Zakończono obserwację ", ["count"], " zgłoszeń"],
+        "many": ["Zakończono obserwację ", ["count"], " zgłoszeń"],
+        "one": ["Zakończono obserwację ", ["count"], " zgłoszenia"],
+        "other": ["Zakończono obserwację ", ["count"], " zgłoszeń"]
+      }
+    ]
+  ],
+  "a4e00b56524d5e44": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Próbowano zakończyć obserwację ", ["count"], " zgłoszeń"],
+        "many": ["Próbowano zakończyć obserwację ", ["count"], " zgłoszeń"],
+        "one": ["Próbowano zakończyć obserwację ", ["count"], " zgłoszenia"],
+        "other": ["Próbowano zakończyć obserwację ", ["count"], " zgłoszeń"]
+      }
+    ]
+  ]
 }

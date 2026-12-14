@@ -14143,5 +14143,42 @@
     ")"
   ],
   "c868b348e6b2f4b0": "Quitar de la cola",
-  "a8edc9a3b31cf829": "¿Quitar de la cola?"
+  "a8edc9a3b31cf829": "¿Quitar de la cola?",
+  "ff4c1da4cf227222": [
+    [
+      "count",
+      "plural",
+      { "one": ["Siguiendo ", ["count"], " issue"], "other": ["Siguiendo ", ["count"], " issues"] }
+    ]
+  ],
+  "00dd01c2ec860a42": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Intentó seguir ", ["count"], " issue"],
+        "other": ["Intentó seguir ", ["count"], " issues"]
+      }
+    ]
+  ],
+  "48abbcd13b8d050f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Se dejó de seguir ", ["count"], " issue"],
+        "other": ["Se dejaron de seguir ", ["count"], " issues"]
+      }
+    ]
+  ],
+  "a4e00b56524d5e44": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Intentó dejar de seguir ", ["count"], " issue"],
+        "other": ["Intentó dejar de seguir ", ["count"], " issues"]
+      }
+    ]
+  ]
 }

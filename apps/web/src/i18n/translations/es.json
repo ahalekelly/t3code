@@ -23421,5 +23421,42 @@
   "020d18c320e5dd3f": "Bajar",
   "f706aecb14cff5d5": ["Entrada: ", ["tokens"], ", ", ["cached"], " en caché"],
   "4dfea773d58f15a8": ["Entrada: ", ["tokens"]],
-  "a9de1f058a7e1f55": ["Salida: ", ["tokens"]]
+  "a9de1f058a7e1f55": ["Salida: ", ["tokens"]],
+  "ff4c1da4cf227222": [
+    [
+      "count",
+      "plural",
+      { "one": ["Siguiendo ", ["count"], " issue"], "other": ["Siguiendo ", ["count"], " issues"] }
+    ]
+  ],
+  "00dd01c2ec860a42": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Intentó seguir ", ["count"], " issue"],
+        "other": ["Intentó seguir ", ["count"], " issues"]
+      }
+    ]
+  ],
+  "48abbcd13b8d050f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Se dejó de seguir ", ["count"], " issue"],
+        "other": ["Se dejaron de seguir ", ["count"], " issues"]
+      }
+    ]
+  ],
+  "a4e00b56524d5e44": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Intentó dejar de seguir ", ["count"], " issue"],
+        "other": ["Intentó dejar de seguir ", ["count"], " issues"]
+      }
+    ]
+  ]
 }

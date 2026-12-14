@@ -23491,5 +23491,45 @@
   "020d18c320e5dd3f": "Nach unten",
   "f706aecb14cff5d5": ["Eingabe: ", ["tokens"], ", ", ["cached"], " im Cache"],
   "4dfea773d58f15a8": ["Eingabe: ", ["tokens"]],
-  "a9de1f058a7e1f55": ["Ausgabe: ", ["tokens"]]
+  "a9de1f058a7e1f55": ["Ausgabe: ", ["tokens"]],
+  "ff4c1da4cf227222": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Beobachtet ", ["count"], " Issue"],
+        "other": ["Beobachtet ", ["count"], " Issues"]
+      }
+    ]
+  ],
+  "00dd01c2ec860a42": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Versucht, ", ["count"], " Issue zu beobachten"],
+        "other": ["Versucht, ", ["count"], " Issues zu beobachten"]
+      }
+    ]
+  ],
+  "48abbcd13b8d050f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Beobachtung von ", ["count"], " Issue beendet"],
+        "other": ["Beobachtung von ", ["count"], " Issues beendet"]
+      }
+    ]
+  ],
+  "a4e00b56524d5e44": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Versucht, das Beobachten von ", ["count"], " Issue zu beenden"],
+        "other": ["Versucht, das Beobachten von ", ["count"], " Issues zu beenden"]
+      }
+    ]
+  ]
 }

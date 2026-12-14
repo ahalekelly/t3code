@@ -13997,5 +13997,42 @@
     ")"
   ],
   "c868b348e6b2f4b0": "Ta bort från kön",
-  "a8edc9a3b31cf829": "Ta bort från kön?"
+  "a8edc9a3b31cf829": "Ta bort från kön?",
+  "ff4c1da4cf227222": [
+    [
+      "count",
+      "plural",
+      { "one": ["Bevakar ", ["count"], " ärende"], "other": ["Bevakar ", ["count"], " ärenden"] }
+    ]
+  ],
+  "00dd01c2ec860a42": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Försökte bevaka ", ["count"], " ärende"],
+        "other": ["Försökte bevaka ", ["count"], " ärenden"]
+      }
+    ]
+  ],
+  "48abbcd13b8d050f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Slutade bevaka ", ["count"], " ärende"],
+        "other": ["Slutade bevaka ", ["count"], " ärenden"]
+      }
+    ]
+  ],
+  "a4e00b56524d5e44": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Försökte sluta bevaka ", ["count"], " ärende"],
+        "other": ["Försökte sluta bevaka ", ["count"], " ärenden"]
+      }
+    ]
+  ]
 }

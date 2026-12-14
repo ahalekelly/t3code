@@ -12988,5 +12988,9 @@
     ")"
   ],
   "c868b348e6b2f4b0": "移出队列",
-  "a8edc9a3b31cf829": "移出队列？"
+  "a8edc9a3b31cf829": "移出队列？",
+  "ff4c1da4cf227222": [["count", "plural", { "other": ["正在关注 ", ["count"], " 个 issue"] }]],
+  "00dd01c2ec860a42": [["count", "plural", { "other": ["尝试关注 ", ["count"], " 个 issue"] }]],
+  "48abbcd13b8d050f": [["count", "plural", { "other": ["已停止关注 ", ["count"], " 个 issue"] }]],
+  "a4e00b56524d5e44": [["count", "plural", { "other": ["尝试停止关注 ", ["count"], " 个 issue"] }]]
 }

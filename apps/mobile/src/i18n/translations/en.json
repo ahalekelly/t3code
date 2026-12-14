@@ -13916,5 +13916,42 @@
     ")"
   ],
   "c868b348e6b2f4b0": "Remove from queue",
-  "a8edc9a3b31cf829": "Remove from queue?"
+  "a8edc9a3b31cf829": "Remove from queue?",
+  "ff4c1da4cf227222": [
+    [
+      "count",
+      "plural",
+      { "one": ["Watching ", ["count"], " issue"], "other": ["Watching ", ["count"], " issues"] }
+    ]
+  ],
+  "00dd01c2ec860a42": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to watch ", ["count"], " issue"],
+        "other": ["Tried to watch ", ["count"], " issues"]
+      }
+    ]
+  ],
+  "48abbcd13b8d050f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Stopped watching ", ["count"], " issue"],
+        "other": ["Stopped watching ", ["count"], " issues"]
+      }
+    ]
+  ],
+  "a4e00b56524d5e44": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to stop watching ", ["count"], " issue"],
+        "other": ["Tried to stop watching ", ["count"], " issues"]
+      }
+    ]
+  ]
 }

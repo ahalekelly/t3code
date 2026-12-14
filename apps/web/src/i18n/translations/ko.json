@@ -22215,5 +22215,15 @@
   "020d18c320e5dd3f": "아래로 이동",
   "f706aecb14cff5d5": ["입력: ", ["tokens"], ", ", ["cached"], " 캐시됨"],
   "4dfea773d58f15a8": ["입력: ", ["tokens"]],
-  "a9de1f058a7e1f55": ["출력: ", ["tokens"]]
+  "a9de1f058a7e1f55": ["출력: ", ["tokens"]],
+  "ff4c1da4cf227222": [["count", "plural", { "other": ["이슈 ", ["count"], "개 지켜보는 중"] }]],
+  "00dd01c2ec860a42": [
+    ["count", "plural", { "other": ["이슈 ", ["count"], "개 지켜보기 시도함"] }]
+  ],
+  "48abbcd13b8d050f": [
+    ["count", "plural", { "other": ["이슈 ", ["count"], "개 지켜보기 중지함"] }]
+  ],
+  "a4e00b56524d5e44": [
+    ["count", "plural", { "other": ["이슈 ", ["count"], "개 지켜보기 중지 시도함"] }]
+  ]
 }
