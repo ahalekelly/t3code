@@ -688,6 +688,10 @@
       "types": "./src/speech.ts",
       "import": "./src/speech.ts"
     },
+    "./azureSpeech": {
+      "types": "./src/azureSpeech.ts",
+      "import": "./src/azureSpeech.ts"
+    },
     "./pinOrderKey": {
       "types": "./src/pinOrderKey.ts",
       "import": "./src/pinOrderKey.ts"
