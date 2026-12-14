@@ -3,6 +3,7 @@ import * as Mime from "effect/http/Mime";
 import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
+  ENVIRONMENT_OTLP_TRACES_PATH,
   EnvironmentHttpApi,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
 } from "@t3tools/contracts";
@@ -85,7 +86,6 @@ import { matchesConditionalHeaders, matchesIfNoneMatch, weakFileEtag } from "./h
 import { allowLongUpload } from "./httpResponseErrorGuard.ts";
 import { requestUrl } from "./requestUrl.ts";
 
-const OTLP_TRACES_PROXY_PATH = "/api/observability/v1/traces";
 const LOOPBACK_HOSTNAMES = new Set(["127.0.0.1", "::1", "localhost"]);
 const SVG_CONTENT_SECURITY_POLICY = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
 // Opaque origin blocks cookies, storage and API access while allowing scripts.
@@ -615,65 +615,71 @@ class DecodeOtlpTraceRecordsError extends Schema.TaggedError<DecodeOtlpTraceReco
   { cause: Schema.Defect() },
 ) {}
 
-// Tracing once-per-second renderer exports would create more spans than it forwards.
-export const layerOtlpTracesProxyRoute = HttpRouter.add(
-  "POST",
-  OTLP_TRACES_PROXY_PATH,
-  Effect.gen(function* () {
-    yield* authenticateRawRouteWithScope(AuthOrchestrationOperateScope);
-    const request = yield* HttpServerRequest.HttpServerRequest;
+// Web clients export up to once a second while they have spans buffered, and
+// mobile clients after each connect, so tracing this route would add more
+// server spans than it records.
+export const layerObservabilityHttpApi = HttpApiBuilder.group(
+  EnvironmentHttpApi,
+  "observability",
+  Effect.fnUntraced(function* (handlers) {
     const config = yield* ServerConfig.ServerConfig;
-    const otlpTracesUrl = config.otlpTracesUrl;
-    const otlpHeaders = config.otlpTracesExport.headers;
-    const browserTraceCollector = yield* BrowserTraceCollector.BrowserTraceCollector;
+    const clientTraceCollector = yield* BrowserTraceCollector.BrowserTraceCollector;
     const httpClient = yield* HttpClient.HttpClient;
     const serialization = yield* OtlpSerialization.OtlpSerialization;
-    const bodyJson = cast<unknown, OtlpTracer.TraceData>(yield* request.json);
+    return handlers.handleRaw(
+      "traces",
+      Effect.fnUntraced(
+        function* () {
+          yield* authenticateRawRouteWithScope(AuthOrchestrationOperateScope);
+          // Read from context: decompression provides the decoded request there.
+          const request = yield* HttpServerRequest.HttpServerRequest;
+          const otlpTracesUrl = config.otlpTracesUrl;
+          const bodyJson = cast<unknown, OtlpTracer.TraceData>(yield* request.json);
 
-    yield* Effect.try({
-      try: () => decodeOtlpTraceRecords(bodyJson),
-      catch: (cause) => new DecodeOtlpTraceRecordsError({ cause }),
-    }).pipe(
-      Effect.flatMap((records) => browserTraceCollector.record(records)),
-      Effect.catch((cause) => Effect.logWarning("Failed to decode browser OTLP traces", { cause })),
+          yield* Effect.try({
+            try: () => decodeOtlpTraceRecords(bodyJson),
+            catch: (cause) => new DecodeOtlpTraceRecordsError({ cause }),
+          }).pipe(
+            Effect.flatMap((records) => clientTraceCollector.record(records)),
+            Effect.catch((cause) =>
+              Effect.logWarning("Failed to decode client OTLP traces", { cause }),
+            ),
+          );
+
+          if (otlpTracesUrl === undefined) {
+            return HttpServerResponse.empty({ status: 204 });
+          }
+
+          return yield* httpClient
+            .post(otlpTracesUrl, {
+              body: serialization.traces(bodyJson),
+              headers: config.otlpTracesExport.headers,
+            })
+            .pipe(
+              Effect.flatMap(HttpClientResponse.filterStatusOk),
+              Effect.as(HttpServerResponse.empty({ status: 204 })),
+              Effect.tapError((cause) =>
+                Effect.logWarning("Failed to export client OTLP traces", {
+                  cause,
+                  otlpTracesUrl: HttpObservability.redactConfiguredUrl(otlpTracesUrl),
+                }),
+              ),
+              // The configured URL can carry a collector key under any query name.
+              HttpObservability.redactingEveryUrlParam,
+              // The spans are already recorded locally; a failure here would pause the client
+              // exporter and drop later spans from local diagnostics too.
+              Effect.orElseSucceed(() => HttpServerResponse.empty({ status: 204 })),
+            );
+        },
+        Effect.catchTags({ HttpServerError: HttpServerRespondable.toResponse }),
+        HttpMiddleware.decompression({ maxDecompressedSize: API_MAX_BODY_BYTES }),
+        Effect.withTracerEnabled(false),
+      ),
     );
-
-    if (otlpTracesUrl === undefined) {
-      return HttpServerResponse.empty({ status: 204 });
-    }
-
-    return yield* httpClient
-      .post(otlpTracesUrl, {
-        body: serialization.traces(bodyJson),
-        headers: otlpHeaders,
-      })
-      .pipe(
-        Effect.flatMap(HttpClientResponse.filterStatusOk),
-        Effect.as(HttpServerResponse.empty({ status: 204 })),
-        Effect.tapError((cause) =>
-          Effect.logWarning("Failed to export browser OTLP traces", {
-            cause,
-            otlpTracesUrl: HttpObservability.redactConfiguredUrl(otlpTracesUrl),
-          }),
-        ),
-        // The configured URL can carry a collector key under any query name.
-        HttpObservability.redactingEveryUrlParam,
-        // The spans are already recorded locally; a failure here would pause the browser
-        // exporter and drop later spans from local diagnostics too.
-        Effect.orElseSucceed(() => HttpServerResponse.empty({ status: 204 })),
-      );
-  }).pipe(
-    Effect.catchTags({
-      EnvironmentAuthInvalidError: HttpServerRespondable.toResponse,
-      EnvironmentInternalError: HttpServerRespondable.toResponse,
-      EnvironmentScopeRequiredError: HttpServerRespondable.toResponse,
-    }),
-    HttpMiddleware.decompression({ maxDecompressedSize: API_MAX_BODY_BYTES }),
-    Effect.withTracerEnabled(false),
-  ),
+  }),
 );
 
-const UNTRACED_REQUEST_PATHS: ReadonlySet<string> = new Set([OTLP_TRACES_PROXY_PATH]);
+const UNTRACED_REQUEST_PATHS: ReadonlySet<string> = new Set([ENVIRONMENT_OTLP_TRACES_PATH]);
 
 // HttpRouter.serve builds routes privately; provide the server-wide TracerDisabledWhen to the served layer.
 const layerUntracedRequests = Layer.succeed(HttpMiddleware.TracerDisabledWhen)((request) => {
