@@ -726,7 +726,9 @@ describe("HostResources pressure on Linux", () => {
         "/proc/pressure/memory": ["some avg10=0.00 avg60=0.00\nfull avg10=0.00 avg60=0.00\n"],
         "/proc/pressure/cpu": ["some avg10=90.00 avg60=75.00\nfull avg10=0.00 avg60=0.00\n"],
         "/proc/pressure/io": ["some avg10=0.00 avg60=0.00\nfull avg10=0.00 avg60=0.00\n"],
-        "/sys/fs/cgroup/agents/memory.pressure": ["some avg10=0.00\nfull avg10=0.00\n"],
+        "/sys/fs/cgroup/agents/memory.pressure": [
+          "some avg10=0.00 avg60=0.00\nfull avg10=0.00 avg60=0.00\n",
+        ],
         [`/sys/fs/cgroup${scope}/memory.current`]: [`${900 * MiB}\n`],
         [`/sys/fs/cgroup${scope}/cpu.stat`]: ["usage_usec 0\n", "usage_usec 15000000\n"],
         ...overrides,
@@ -863,7 +865,9 @@ describe("HostResources pressure on Linux", () => {
         pressured({
           "/proc/pressure/cpu": ["some avg10=0.00 avg60=0.00\nfull avg10=0.00 avg60=0.00\n"],
           "/proc/pressure/io": ["some avg10=66.00 avg60=67.00\nfull avg10=63.00 avg60=61.00\n"],
-          "/sys/fs/cgroup/agents/io.pressure": ["some avg10=0.00\nfull avg10=0.00\n"],
+          "/sys/fs/cgroup/agents/io.pressure": [
+            "some avg10=0.00 avg60=0.00\nfull avg10=0.00 avg60=0.00\n",
+          ],
         }),
       ),
     ),
