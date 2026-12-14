@@ -907,7 +907,11 @@ it.effect(
           Effect.provideService(McpSchema.McpServerClient, client),
         );
       const result = yield* callWait(["checks"]);
-      expect(result.structuredContent).toEqual({ matched: ["checks"], unmatched: [] });
+      expect(result.structuredContent).toEqual({
+        matched: ["checks"],
+        finished: [],
+        unmatched: [],
+      });
       const analytics: { code?: string } = {};
       const missing = yield* callWait(["missing"]).pipe(
         Effect.provideService(ToolFailures.ToolCallFailure, analytics),
@@ -931,7 +935,7 @@ it.effect(
                 Effect.succeed(McpToolAccessTestkit.liveThreadShell(id, { activeRunId: null })),
               awaitBackgroundTasks: ({ threadId, taskIds }) =>
                 taskIds.includes("checks")
-                  ? Effect.succeed({ matched: taskIds, unmatched: [] })
+                  ? Effect.succeed({ matched: taskIds, finished: [], unmatched: [] })
                   : Effect.fail(
                       new ThreadManagement.ThreadManagementBackgroundWaitError({
                         threadId,
