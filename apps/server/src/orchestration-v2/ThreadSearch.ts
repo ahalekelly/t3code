@@ -456,6 +456,12 @@ export const messageHitsQuery = (
             )
           )
       )
+    ${
+      // SQLite unaccents every hit's text even when the list is empty, which costs most of a
+      // common word's search, so an empty list adds no clause.
+      substrings === "[]"
+        ? sql``
+        : sql`
       AND NOT EXISTS (
         -- The text read once, not once per check.
         SELECT 1 FROM (SELECT ${unaccentedMessageSearchText(sql)} AS text) AS message,
@@ -465,7 +471,12 @@ export const messageHitsQuery = (
             (json_extract(substring.value, '$.accented') OR ${sql.literal(MESSAGE_HOLDS_ACCENTED_LATIN)})
             AND message.text GLOB json_extract(substring.value, '$.accentInsensitive')
           )
-      )
+      )`
+    }
+    ${
+      shortSpellings === "[]"
+        ? sql``
+        : sql`
       AND NOT EXISTS (
         SELECT 1 FROM (SELECT ${unaccentedMessageSearchText(sql)} AS text) AS message,
           json_each(${shortSpellings}) AS token
@@ -473,7 +484,8 @@ export const messageHitsQuery = (
           SELECT 1 FROM json_each(token.value) AS spelling
           WHERE instr(message.text, spelling.value) > 0
         )
-      )
+      )`
+    }
     -- The index's own rowid, so FTS5 returns hits newest first and stops at
     -- the limit; ordering by the messages table's rowid sorts every hit.
     ORDER BY ${match === null ? sql`messages.rowid` : sql`orchestration_v2_message_search.rowid`} DESC
