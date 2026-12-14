@@ -23453,5 +23453,8 @@
   "680bf441ba9dff85": "Includes the original message and its attachments.",
   "72771c795c17d486": "Check for replies from",
   "8ac30573983887c1": "Schedule message",
-  "c1a992569cb5ef94": "Runs outside the sandbox."
+  "c1a992569cb5ef94": "Runs outside the sandbox.",
+  "eaf9089113b0c57c": "Group",
+  "7cbb077c92b90863": "Members",
+  "c7496159c826cc11": "Signal may miss last-second membership changes, and someone who just joined could receive the message."
 }
