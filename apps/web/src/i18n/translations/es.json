@@ -13028,6 +13028,10 @@
       }
     ]
   ],
+  "d59c97f2a236ec11": ["Dejar de seguir ", ["key"]],
+  "0e523f2dbfc00b64": ["Acciones para ", ["key"]],
+  "bc550634eccd415f": "Siguiendo: el agente se activa cuando otra persona comenta o la issue se cierra o se reabre",
+  "7aaa92e74a236df9": "Siguiendo: el agente se activa cuando otra persona comenta o la issue se cierra o se reabre. Haz clic para dejar de seguir.",
   "76d971e4bb0bb02c": "El inicio de sesión de T3 Connect no se cargó.",
   "55253b2649fa3c7a": "El inicio de sesión de T3 Connect de este dispositivo no se cargó",
   "c2ab471c74abf17c": "Recarga o reinicia T3 Code en este dispositivo.",

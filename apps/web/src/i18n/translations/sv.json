@@ -12768,6 +12768,10 @@
       }
     ]
   ],
+  "d59c97f2a236ec11": ["Sluta bevaka ", ["key"]],
+  "0e523f2dbfc00b64": ["Åtgärder för ", ["key"]],
+  "bc550634eccd415f": "Bevakar: agenten vaknar när någon annan kommenterar eller ärendet stängs eller öppnas igen",
+  "7aaa92e74a236df9": "Bevakar: agenten vaknar när någon annan kommenterar eller ärendet stängs eller öppnas igen. Klicka för att sluta.",
   "76d971e4bb0bb02c": "T3 Connect-inloggningen lästes inte in.",
   "55253b2649fa3c7a": "Den här enhetens T3 Connect-inloggning lästes inte in",
   "c2ab471c74abf17c": "Läs in igen eller starta om T3 Code på den här enheten.",
