@@ -5367,7 +5367,20 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       command.startedAt === undefined
         ? (command.watch !== null) === (link?.watch !== undefined)
         : link?.watch?.startedAt !== command.startedAt;
-    if (thread.deletedAt !== null || link === undefined || unchanged) return;
+    // A thread that cannot take the wake keeps its watch unread, so the news waits for it.
+    const inactive =
+      thread.archivedAt !== null ||
+      thread.handoff?.state === "departing" ||
+      thread.handoff?.state === "departed" ||
+      isProviderNativeSubagentThread(thread);
+    if (
+      thread.deletedAt !== null ||
+      link === undefined ||
+      unchanged ||
+      (command.wake !== undefined && inactive)
+    ) {
+      return;
+    }
     const { watch: _, ...unwatched } = link;
     const now = yield* DateTime.now;
     const updatedThread = {
@@ -5391,12 +5404,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       occurredAt: now,
       payload: updatedThread,
     });
-    const inactive =
-      thread.archivedAt !== null ||
-      thread.handoff?.state === "departing" ||
-      thread.handoff?.state === "departed" ||
-      isProviderNativeSubagentThread(thread);
-    if (command.wake === undefined || inactive) return;
+    if (command.wake === undefined) return;
     yield* dispatchMessage(
       {
         type: "message.dispatch",
@@ -20072,7 +20080,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           command.type === "thread.pull-request-watch.checks-reopen" ||
           // Stopping an unlinked or already-stopped watch, or repeating an active watch, changes nothing.
           command.type === "thread.pull-request.watch" ||
-          // Starting a watched issue, or recording a read of a watch stopped since, changes nothing.
+          // Starting a watched issue, recording a read of a watch stopped since, or waking a
+          // thread that cannot take it changes nothing.
           command.type === "thread.issue.watch" ||
           command.type === "thread.interrupt.unresponsive" ||
           command.type === "thread.stop" ||

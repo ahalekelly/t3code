@@ -379,15 +379,26 @@ const make = Effect.gen(function* () {
         const existing = (thread.issues ?? []).find((link) => threadIssueKeysEqual(link, target));
         const wasWatching = existing?.watch !== undefined;
         if (!wasWatching) {
-          const now = DateTime.formatIso(yield* DateTime.now);
+          // Seen through the read, in the tracker's own clock: a later reply is new even when it
+          // lands before this server's now.
+          const latest = issue.comments.reduce<string | undefined>(
+            (newest, { createdAt }) =>
+              newest === undefined || Date.parse(createdAt) > Date.parse(newest)
+                ? createdAt
+                : newest,
+            undefined,
+          );
+          const seenThrough = latest ?? issue.updatedAt;
           yield* threadIssues
             .watch({
               threadId: thread.id,
               key: target,
               watch: {
-                startedAt: now,
-                seenThrough: now,
-                seenIds: [],
+                startedAt: DateTime.formatIso(yield* DateTime.now),
+                seenThrough,
+                seenIds: issue.comments
+                  .filter(({ createdAt }) => Date.parse(createdAt) === Date.parse(seenThrough))
+                  .map(({ id }) => id),
                 closed: issue.state.category === "closed",
               },
             })
