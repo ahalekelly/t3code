@@ -2442,3 +2442,90 @@ it("renders lone in-progress tools on settled failed turns in WorkGroupSection",
     expect(row?.textContent).toContain("git status");
   });
 });
+
+it("shows message approvals as literal text and keeps the raw request inspectable", async () => {
+  setup();
+  const fixture = makeStreamingTimelineFixture();
+  const group = "Weekend Plans <" + "A".repeat(43) + "=>";
+  const namedMember = "Sam <00000000-0000-4000-8000-000000000001>";
+  const bareMember = "00000000-0000-4000-8000-000000000002";
+  const signalCommand = [
+    [
+      "/home/akelly/.agents/bin/coach-send-later.py queue",
+      "--group '" + group + "'",
+      "--member '" + namedMember + "'",
+      "--member " + bareMember,
+      "--phone +12025550123",
+      "--via Signal --when 'Sunday, December 13, 2026 at 10:42 PM PST' <<'SCHEDULED_MESSAGE'",
+    ].join(" "),
+    "Are we still on for brunch?",
+    "SCHEDULED_MESSAGE",
+  ].join("\n");
+  const gmailInput = JSON.stringify({
+    to: ["sam@example.com"],
+    subject: "Saturday",
+    body: "Are we still on?",
+    htmlBody: "<b>Are we still on?</b>",
+  });
+  const signalRequest = RuntimeRequestId.make("schedule-signal");
+  const gmailRequest = RuntimeRequestId.make("send-gmail");
+  const pendingApprovals: PendingApproval[] = [
+    {
+      requestId: signalRequest,
+      createdAt: fixture.time(6),
+      requestKind: "command",
+      toolName: "Bash",
+      detail: signalCommand,
+      bashOutsideSandbox: true,
+      responseCapability: "live",
+    },
+    {
+      requestId: gmailRequest,
+      createdAt: fixture.time(6),
+      requestKind: "command",
+      toolName: "mcp__claude_ai_Gmail__send_message",
+      detail: gmailInput,
+      responseCapability: "live",
+    },
+  ];
+  const onRespondToApproval = vi.fn(async () => {});
+  await using screen = await renderElement(
+    <MessagesTimeline
+      {...baseProps()}
+      timelineEntries={[]}
+      pendingApprovals={pendingApprovals}
+      canOperateThread
+      onRespondToApproval={onRespondToApproval}
+    />,
+  );
+
+  const signal = screen.getByRole("group", { name: "Schedule message" });
+  await expect.element(signal.getByText(group, { exact: true })).toBeVisible();
+  await expect
+    .element(signal.getByText(namedMember + " " + bareMember, { exact: true }))
+    .toBeVisible();
+  await expect.element(signal.getByText("+12025550123", { exact: true })).toBeVisible();
+  await expect
+    .element(signal.getByText("Are we still on for brunch?", { exact: true }))
+    .toBeVisible();
+  await expect
+    .element(
+      signal.getByText(
+        "Signal may miss last-second membership changes, and someone who just joined could receive the message.",
+      ),
+    )
+    .toBeVisible();
+  await expect.element(signal.getByText(signalCommand, { exact: true })).not.toBeVisible();
+  await signal.getByText("Show command", { exact: true }).click();
+  await expect.element(signal.getByText(signalCommand, { exact: true })).toBeVisible();
+  await signal.getByRole("button", { name: "Approve", exact: true }).click();
+  expect(onRespondToApproval).toHaveBeenLastCalledWith(signalRequest, "accept");
+
+  const gmail = screen.getByRole("group", { name: "Send email" });
+  await expect.element(gmail.getByText("Now", { exact: true })).toBeVisible();
+  await expect.element(gmail.getByText("<b>Are we still on?</b>", { exact: true })).toBeVisible();
+  await gmail.getByText("Show tool input", { exact: true }).click();
+  await expect.element(gmail.getByText(gmailInput, { exact: true })).toBeVisible();
+  await gmail.getByRole("button", { name: "Decline", exact: true }).click();
+  expect(onRespondToApproval).toHaveBeenLastCalledWith(gmailRequest, "decline");
+});
