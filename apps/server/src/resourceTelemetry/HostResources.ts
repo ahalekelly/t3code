@@ -200,8 +200,8 @@ export interface PressureSample {
   readonly agentsMemoryFull: number | null;
   /** Linux available memory share: host MemAvailable/MemTotal, tightened by any server cgroup limit. */
   readonly memoryAvailableShare: number | null;
-  /** macOS `kern.memorystatus_vm_pressure_level`: 1 normal, 2 warning, 4 critical. */
-  readonly darwinMemoryLevel: number | null;
+  /** Percent of the last minute macOS spent at each memory pressure level or worse. */
+  readonly darwinMemory: { readonly warning: number; readonly critical: number } | null;
   readonly cpuSome: number | null;
   readonly ioFull: number | null;
   /** One-minute load average per CPU, where PSI is missing. */
@@ -283,7 +283,7 @@ export function nextPressureLevels(
     sample.memorySome !== null ||
     sample.memoryFull !== null ||
     sample.agentsMemoryFull !== null ||
-    sample.darwinMemoryLevel !== null;
+    sample.darwinMemory !== null;
   // No hysteresis: a raised memory level must not hold this gate open.
   const hostMemoryCounts =
     sample.memoryAvailableShare === null || sample.memoryAvailableShare < SHORT_MEMORY_SHARE;
@@ -294,13 +294,8 @@ export function nextPressureLevels(
           : "none",
         hostMemoryCounts ? grade(previous.memory, sample.memoryFull, 2, 10) : "none",
         grade(previous.memory, sample.agentsMemoryFull, 5, 20),
-        sample.darwinMemoryLevel === null
-          ? "none"
-          : sample.darwinMemoryLevel >= 4
-            ? "severe"
-            : sample.darwinMemoryLevel >= 2
-              ? "elevated"
-              : "none",
+        grade(previous.memory, sample.darwinMemory?.warning ?? null, 50, Number.POSITIVE_INFINITY),
+        grade(previous.memory, sample.darwinMemory?.critical ?? null, Number.POSITIVE_INFINITY, 50),
       ])
     : previous.memory;
   const cpu =
@@ -328,6 +323,8 @@ const MAC_MEMORY_WARNING_BYTES = 8 * 1024 ** 3;
 // Sampling stops while nobody listens; after a longer gap a problem may have cleared and returned.
 const EPISODE_GAP_MS = 30_000;
 const MAX_UNREAD_PRESSURE_SAMPLES = 6;
+const DARWIN_MEMORY_WINDOW_MS = 60_000;
+const DARWIN_MEMORY_WINDOW_SAMPLES = 12;
 const CPU_SAMPLE_MAX_AGE_MS = 30_000;
 // Below a quarter core is idle noise (keepalives, epoll wakeups), not CPU overload.
 const MIN_REPORTED_CPU_CORES = 0.25;
@@ -718,6 +715,8 @@ const make = Effect.fn("makeHostResources")(function* () {
   const unreadSamples = yield* Ref.make({ memory: 0, cpu: 0, io: 0, disk: 0 });
   const lastHostCpu = yield* Ref.make<CpuReading | null>(null);
   const lastSnapshotCpu = yield* Ref.make<CpuReading | null>(null);
+  // macOS reports only the current `kern.memorystatus_vm_pressure_level` (1 normal, 2 warning, 4 critical).
+  const darwinMemoryLevels = yield* Ref.make<ReadonlyArray<{ at: number; level: number }>>([]);
   const lastAgentCpu = yield* Ref.make<{
     readonly at: number;
     readonly usage: ReadonlyMap<string, number>;
@@ -1073,6 +1072,23 @@ const make = Effect.fn("makeHostResources")(function* () {
     return { hasLimit, availableShare: lowestShare };
   });
 
+  /** Missing readings count as calm, so the level must hold for half a minute to warn. */
+  const darwinMemoryShares = (level: number | null, now: number) =>
+    Ref.updateAndGet(darwinMemoryLevels, (readings) => [
+      ...readings.filter((reading) => now - reading.at < DARWIN_MEMORY_WINDOW_MS),
+      ...(level === null ? [] : [{ at: now, level }]),
+    ]).pipe(
+      Effect.map((readings) => {
+        const percentAtLeast = (floor: number) =>
+          Math.min(
+            100,
+            (readings.filter((reading) => reading.level >= floor).length * 100) /
+              DARWIN_MEMORY_WINDOW_SAMPLES,
+          );
+        return { warning: percentAtLeast(2), critical: percentAtLeast(4) };
+      }),
+    );
+
   // Untraced: it runs every few seconds while a client listens.
   const samplePressure = Effect.fnUntraced(function* () {
     const linux = platform === "linux";
@@ -1116,6 +1132,10 @@ const make = Effect.fn("makeHostResources")(function* () {
       platform === "darwin"
         ? yield* nativeTelemetry.memoryPressureLevel.pipe(Effect.orElseSucceed(() => null))
         : null;
+    const darwinMemory =
+      platform === "darwin"
+        ? yield* darwinMemoryShares(darwinMemoryLevel, yield* Clock.currentTimeMillis)
+        : null;
     const cpuSome = psiAverage(cpuPsi, "some");
     // Windows reports a zero load average, which would read as calm.
     const loadPerCpu =
@@ -1158,7 +1178,7 @@ const make = Effect.fn("makeHostResources")(function* () {
       memoryFull: psiAverage(memoryPsi, "full"),
       agentsMemoryFull: psiAverage(agentsPsi, "full"),
       memoryAvailableShare,
-      darwinMemoryLevel,
+      darwinMemory,
       cpuSome,
       ioFull: psiAverage(ioPsi, "full"),
       loadPerCpu,
