@@ -13,7 +13,6 @@ import {
   type IssueRef,
   type ThreadIssueKey,
   type ThreadIssueLinkSource,
-  type ThreadIssueWatch,
 } from "@t3tools/contracts/issue";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -48,9 +47,9 @@ export class ThreadIssueService extends Context.Service<
     readonly unlink: (
       input: UnlinkThreadIssueInput,
     ) => Effect.Effect<{ readonly wasLinked: boolean }, Orchestrator.OrchestratorV2Error>;
-    /** Starts (`watch` set) or stops (null) the watch on a linked issue; either again is a no-op. */
+    /** Starts or stops the watch on a linked issue. */
     readonly watch: (
-      input: UnlinkThreadIssueInput & { readonly watch: ThreadIssueWatch | null },
+      input: UnlinkThreadIssueInput & { readonly watching: boolean },
     ) => Effect.Effect<void, Orchestrator.OrchestratorV2Error>;
     /** Every thread the issue is linked to, most recently active first. */
     readonly linkedThreads: (
@@ -126,7 +125,7 @@ const make = Effect.gen(function* () {
         host: input.key.host,
         scope: input.key.scope,
         key: input.key.key,
-        watch: input.watch,
+        watching: input.watching,
       });
     },
   );

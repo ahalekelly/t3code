@@ -322,13 +322,13 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
         title: "Watched issue",
         source: "agent",
       });
-      const startedAt = "2026-10-01T00:00:00.000Z";
+      yield* TestClock.setTime(Date.parse("2026-10-01T00:00:00.000Z"));
       yield* orchestrator.dispatch({
         type: "thread.issue.watch",
         commandId: CommandId.make("issue-watch-start"),
         threadId,
         ...key,
-        watch: { startedAt, seenThrough: startedAt, seenIds: [], closed: false },
+        watching: true,
       });
       const comment = (id: string, login: string, createdAt: string, body: string) => ({
         id,
@@ -418,7 +418,7 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
         commandId: CommandId.make("issue-watch-stop"),
         threadId,
         ...key,
-        watch: null,
+        watching: false,
       });
       yield* Ref.set(current, {
         ...closed,

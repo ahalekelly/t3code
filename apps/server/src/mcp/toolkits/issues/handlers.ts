@@ -2,14 +2,11 @@ import type { ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   IssueOperationError,
   threadIssueKeysEqual,
-  type ThreadIssueLink,
   type IssueDetail,
-  type IssueError,
   type IssueRef,
 } from "@t3tools/contracts/issue";
 import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
 import * as Cause from "effect/Cause";
-import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
@@ -168,15 +165,9 @@ const make = Effect.gen(function* () {
       : Effect.fail(new IssueLinkFailedError({ cause }));
 
   /** Links the issue unless it already is; reading it proves it exists and names it for the row. */
-  const linkIssue = Effect.fn("IssuesToolkit.linkIssue")(function* <
-    I extends Pick<IssueDetail, "url" | "displayKey" | "title">,
-  >(
+  const linkIssue = Effect.fn("IssuesToolkit.linkIssue")(function* (
     thread: OrchestrationV2ThreadShell,
     input: IssueTargetInput,
-    readForLink: (
-      target: ResolvedTarget,
-      linked: ThreadIssueLink | undefined,
-    ) => Effect.Effect<I, IssueError>,
   ) {
     const projectId = input.projectId ?? thread.projectId;
     const target: ResolvedTarget = yield* resolveTarget({ ...input, projectId });
@@ -189,7 +180,7 @@ const make = Effect.gen(function* () {
       });
     }
     const linked = thread.issues?.find((link) => threadIssueKeysEqual(link, target));
-    const issue = yield* readForLink(target, linked);
+    const issue = linked ?? target.issue ?? (yield* issues.linkMetadata(refOf(target)));
     const url = target.url ?? issue.url;
     if (linked !== undefined) return { target, url, alreadyLinked: true, issue };
     const { alreadyLinked } = yield* threadIssues
@@ -202,7 +193,7 @@ const make = Effect.gen(function* () {
         source: "agent",
       })
       .pipe(Effect.catchCause(linkFailure));
-    return { target, url, alreadyLinked, issue };
+    return { target, url, alreadyLinked };
   });
 
   /** A tool that changes `threadId`, or the caller's own thread when it is omitted. */
@@ -338,12 +329,7 @@ const make = Effect.gen(function* () {
     link_issue: writesThread((input) =>
       Effect.gen(function* () {
         const thread = yield* requireThread(input.threadId);
-        const { target, url, alreadyLinked } = yield* linkIssue(thread, input, (resolved, linked) => {
-          const known = linked ?? resolved.issue;
-          return known === undefined
-            ? issues.linkMetadata(refOf(resolved))
-            : Effect.succeed(known);
-        });
+        const { target, url, alreadyLinked } = yield* linkIssue(thread, input);
         return { ...identityOf(target), url, alreadyLinked };
       }),
     ),
@@ -372,36 +358,12 @@ const make = Effect.gen(function* () {
               "This thread is a subagent, so it cannot watch issues. Finish your task and report back to the parent thread instead.",
           });
         }
-        // The watch starts from the issue's state now, so it reads past any shared cache.
-        const { target, url, issue } = yield* linkIssue(thread, input, (resolved) =>
-          issues.detail({ ...refOf(resolved), refresh: true }),
-        );
+        const { target, url } = yield* linkIssue(thread, input);
         const existing = (thread.issues ?? []).find((link) => threadIssueKeysEqual(link, target));
         const wasWatching = existing?.watch !== undefined;
         if (!wasWatching) {
-          // Seen through the read, in the tracker's own clock: a later reply is new even when it
-          // lands before this server's now.
-          const latest = issue.comments.reduce<string | undefined>(
-            (newest, { createdAt }) =>
-              newest === undefined || Date.parse(createdAt) > Date.parse(newest)
-                ? createdAt
-                : newest,
-            undefined,
-          );
-          const seenThrough = latest ?? issue.updatedAt;
           yield* threadIssues
-            .watch({
-              threadId: thread.id,
-              key: target,
-              watch: {
-                startedAt: DateTime.formatIso(yield* DateTime.now),
-                seenThrough,
-                seenIds: issue.comments
-                  .filter(({ createdAt }) => Date.parse(createdAt) === Date.parse(seenThrough))
-                  .map(({ id }) => id),
-                closed: issue.state.category === "closed",
-              },
-            })
+            .watch({ threadId: thread.id, key: target, watching: true })
             .pipe(Effect.catchCause(linkFailure));
         }
         return { ...identityOf(target), url, watching: true, wasWatching };
@@ -419,7 +381,7 @@ const make = Effect.gen(function* () {
           return { ...identityOf(target), watching: false, wasWatching: false };
         }
         yield* threadIssues
-          .watch({ threadId: thread.id, key: target, watch: null })
+          .watch({ threadId: thread.id, key: target, watching: false })
           .pipe(Effect.catchCause(linkFailure));
         return { ...identityOf(target), url: existing.url, watching: false, wasWatching: true };
       }),

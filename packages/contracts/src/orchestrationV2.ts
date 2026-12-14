@@ -3907,6 +3907,13 @@ export const OrchestrationV2Command = Schema.Union([
     ...ThreadIssueKey.fields,
   }),
   Schema.Struct({
+    type: Schema.Literal("thread.issue.watch"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    ...ThreadIssueKey.fields,
+    watching: Schema.Boolean,
+  }),
+  Schema.Struct({
     type: Schema.Literal("thread.pull-request.watch"),
     commandId: CommandId,
     threadId: ThreadId,
@@ -4288,15 +4295,15 @@ const OrchestrationV2InternalCommand = Schema.Union([
     afterPush: Schema.optional(Schema.Literal(true)),
   }),
   /**
-   * Starts a watch on a linked issue, records a read of it, or stops it (`watch: null`). With
-   * `startedAt`, it applies only while that watch is on, so a stop or restart during the read wins.
+   * Records a read of a watched issue, or ends the watch (`watch: null`). It applies only while the
+   * link's watch is still `from`, so a stop, restart, or another read that landed first wins.
    */
   Schema.Struct({
-    type: Schema.Literal("thread.issue.watch"),
+    type: Schema.Literal("thread.issue-watch.sync"),
     commandId: CommandId,
     threadId: ThreadId,
     ...ThreadIssueKey.fields,
-    startedAt: Schema.optional(IsoDateTime),
+    from: ThreadIssueWatch,
     watch: Schema.NullOr(ThreadIssueWatch),
     wake: Schema.optional(
       Schema.Struct({
