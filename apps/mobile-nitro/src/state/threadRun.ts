@@ -23,6 +23,7 @@ import {
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   type RunId,
   type ThreadId,
+  withMessageDictation,
 } from "@t3tools/contracts";
 import { restoreAttachmentOnlyBootstrapPrompt } from "@t3tools/shared/composerContextReferences";
 import { trimMessageText } from "@t3tools/shared/model";
@@ -162,7 +163,8 @@ export interface QueuedRunEdit {
   readonly messageId: MessageId;
   readonly originalText: string;
   readonly existingAttachments: ReadonlyArray<ChatAttachment>;
-  readonly context?: OrchestrationMessageContext | undefined;
+  /** The message's context, sent back with the edit so its records survive. */
+  readonly context: OrchestrationMessageContext | undefined;
   readonly modelSelection: ModelSelection;
   readonly followsThreadSelection: boolean;
 }
@@ -224,6 +226,7 @@ export function removeQueuedRunEditAttachment(ref: ThreadRef, attachmentId: stri
 export async function saveQueuedRunEdit(
   ref: ThreadRef,
   text: string,
+  dictated: boolean,
   added: ReadonlyArray<ChatAttachment>,
   addedRecords: ReadonlyArray<ComposerContextRecord>,
 ): Promise<string | null> {
@@ -257,10 +260,11 @@ export async function saveQueuedRunEdit(
       edit: {
         messageId: edit.messageId,
         attachments,
-        ...(addedRecords.length === 0
-          ? {}
-          : {
-              context: {
+        context: withMessageDictation(
+          addedRecords.length === 0
+            ? edit.context
+            : {
+                ...edit.context,
                 version: 1,
                 records: [
                   ...new Map(
@@ -270,7 +274,8 @@ export async function saveQueuedRunEdit(
                   ).values(),
                 ],
               },
-            }),
+          dictated,
+        ),
       },
     },
   });
