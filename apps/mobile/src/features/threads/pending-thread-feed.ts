@@ -26,7 +26,6 @@ export interface GuestPendingFeedEntry {
   readonly type: "guest-pending";
   readonly id: string;
   readonly createdAt: string;
-  readonly guestName: string;
   readonly message: ThreadGuestMessage;
 }
 
@@ -119,18 +118,15 @@ export function createThreadFeedGrouping() {
 export function appendGuestPendingMessages(
   presentedFeed: ReadonlyArray<PendingThreadFeedEntry | PendingFoldFeedEntry>,
   share: ThreadGuestShare | null,
-  resolve: MessageResolver = m,
 ): ReadonlyArray<ThreadFeedRow> {
   const pending = share?.messages.filter((message) => message.status === "pending") ?? [];
-  if (share === null || pending.length === 0) return presentedFeed;
-  const guestName = share.guestName ?? resolve(msg("Guest"));
+  if (pending.length === 0) return presentedFeed;
   return [
     ...presentedFeed,
     ...pending.map((message): GuestPendingFeedEntry => ({
       type: "guest-pending",
       id: `guest-pending:${message.id}`,
       createdAt: message.submittedAt,
-      guestName,
       message,
     })),
   ];
