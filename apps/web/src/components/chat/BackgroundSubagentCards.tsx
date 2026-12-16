@@ -76,14 +76,18 @@ function BackgroundSubagentCard(props: SharedProps & { readonly item: SubagentIt
         runs={[]}
         onOpenThread={props.onOpenThread}
       />
-      {target === null ? (
+      {/* A stopped subagent loses its target before its card goes; its Stop must not become
+          the thread's Stop under a second click. */}
+      {target === null && stopRetryAt === null ? (
         <StopBackgroundWorkButton {...threadStop} />
       ) : (
         <StopBackgroundWorkButton
-          disabled={!props.canOperate || stopping}
+          disabled={!props.canOperate || stopping || target === null}
           stopping={stopping}
           all={false}
-          onStop={() => stopAlone(target)}
+          onStop={async () => {
+            if (target !== null) await stopAlone(target);
+          }}
         />
       )}
     </div>
