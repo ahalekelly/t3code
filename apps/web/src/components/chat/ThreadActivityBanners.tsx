@@ -277,6 +277,11 @@ export function backgroundWorkNowItem(
     readonly threadId: ThreadId;
     readonly work: ReadonlyArray<BackgroundWork>;
     readonly stop: ReactNode;
+    readonly onOpenThread: (
+      threadId: ThreadId,
+      environmentId?: EnvironmentId,
+      intent?: SideThreadOpenIntent,
+    ) => void;
   },
   resolve: MessageResolver = m,
 ): ThreadNowItem | null {
@@ -287,12 +292,27 @@ export function backgroundWorkNowItem(
   if (presentation === null) return null;
   const rows = presentation.items.map((task) => {
     const item = input.work.find((pending) => pending.task.taskId === task.taskId)?.item;
+    const { childThreadId } = task;
     return {
       task,
       taskId: task.taskId,
       kind: task.kind,
       label:
-        item?.type === "command_execution" && commandDisplayText(item.input) === task.label ? (
+        // A subagent whose turn item is outside the loaded history has no card to open it from.
+        childThreadId !== undefined ? (
+          <InlineButton
+            tone="muted"
+            onClick={(event) =>
+              input.onOpenThread(
+                childThreadId,
+                undefined,
+                sideThreadOpenIntentOf(event, isMacPlatform(navigator.platform)),
+              )
+            }
+          >
+            {task.label}
+          </InlineButton>
+        ) : item?.type === "command_execution" && commandDisplayText(item.input) === task.label ? (
           <span className="font-mono in-data-[slot=popover-popup]:whitespace-pre-wrap">
             {task.label}
           </span>

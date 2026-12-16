@@ -685,6 +685,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
           threadId: activeThread.id,
           work: otherWork,
           stop: <StopBackgroundWorkButton {...backgroundStop} />,
+          onOpenThread: onOpenRelatedThreadStable,
         },
         messages,
       )

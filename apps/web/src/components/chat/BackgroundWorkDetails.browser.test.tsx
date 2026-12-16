@@ -77,6 +77,7 @@ it("offers Details for a task the line already shows only when the line is cut o
             ],
           ),
           stop: null,
+          onOpenThread: () => {},
         })}
       />
     </div>
