@@ -9442,6 +9442,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           readonly toolUseId?: string;
           readonly prompt?: string;
           readonly title?: string;
+          readonly agentType?: string | undefined;
           readonly model?: string;
           readonly effort?: string;
           readonly owner?: ActiveClaudeSubagent;
@@ -9592,6 +9593,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             ...(movesToCurrentRun ? { runId: input.context.input.runId } : {}),
             ...(input.prompt === undefined ? {} : { prompt: input.prompt }),
             ...(input.title === undefined ? {} : { title: input.title }),
+            ...(input.agentType === undefined ? {} : { agentType: input.agentType }),
             model,
             ...(existingSubagent === undefined || existingSubagent.task.modelSelection !== undefined
               ? {
@@ -13506,6 +13508,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                   : {}),
 
                 title: message.description,
+                agentType: message.subagent_type,
                 status: "running",
                 reopen: true,
                 ...(message.run_id === undefined ? {} : { nativeRunId: message.run_id }),
