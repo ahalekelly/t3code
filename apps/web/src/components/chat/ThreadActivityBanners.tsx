@@ -33,7 +33,7 @@ import {
   TerminalIcon,
   TriangleAlertIcon,
 } from "lucide-react";
-import { Fragment } from "react";
+import { Fragment, type ReactNode } from "react";
 import { m, type MessageResolver } from "~/i18n/messages";
 import { tickTextContent } from "~/lib/tickTextContent";
 import { isMacPlatform } from "~/lib/utils";
@@ -229,35 +229,64 @@ export function runStopNowItem(input: {
   };
 }
 
-/** Background commands and subagents, for the end of the timeline. */
+export interface BackgroundWork {
+  readonly task: OrchestrationV2PendingBackgroundTask;
+  /** The turn item that started the task. */
+  readonly item: ThreadStructure["turnItems"][number] | undefined;
+}
+
+export function backgroundWorkOf(
+  tasks: ReadonlyArray<OrchestrationV2PendingBackgroundTask>,
+  turnItems: ThreadStructure["turnItems"],
+): ReadonlyArray<BackgroundWork> {
+  return tasks.map((task) => ({
+    task,
+    // Same key derivePendingBackgroundWork gives turn-item tasks.
+    item: turnItems.findLast((candidate) =>
+      task.itemId === undefined
+        ? (candidate.nativeItemRef?.nativeId || candidate.id) === (task.nativeItemId ?? task.taskId)
+        : candidate.id === task.itemId,
+    ),
+  }));
+}
+
+export function StopBackgroundWorkButton(props: {
+  readonly disabled: boolean;
+  readonly stopping: boolean;
+  /** Stop also ends work other rows show. */
+  readonly all: boolean;
+  readonly onStop: () => Promise<void>;
+}) {
+  return (
+    <InlineButton disabled={props.disabled} onClick={() => void props.onStop()}>
+      {props.stopping ? (
+        <T>Stopping...</T>
+      ) : props.all ? (
+        <T context="verb, stops all background work">Stop all</T>
+      ) : (
+        <T context="verb, stops background work">Stop</T>
+      )}
+    </InlineButton>
+  );
+}
+
+/** Background work without a subagent card, for the end of the timeline. */
 export function backgroundWorkNowItem(
   input: {
     readonly environmentId: EnvironmentId;
     readonly threadId: ThreadId;
-    readonly tasks: ReadonlyArray<OrchestrationV2PendingBackgroundTask>;
-    readonly turnItems: ThreadStructure["turnItems"];
-    readonly stopDisabled: boolean;
-    readonly stopping: boolean;
-    readonly onStop: () => Promise<void>;
-    readonly onOpenThread: (
-      threadId: ThreadId,
-      environmentId?: EnvironmentId,
-      intent?: SideThreadOpenIntent,
-    ) => void;
+    readonly work: ReadonlyArray<BackgroundWork>;
+    readonly stop: ReactNode;
   },
   resolve: MessageResolver = m,
 ): ThreadNowItem | null {
-  const { onOpenThread } = input;
-  const presentation = presentPendingBackgroundWork(input.tasks, resolve);
+  const presentation = presentPendingBackgroundWork(
+    input.work.map(({ task }) => task),
+    resolve,
+  );
   if (presentation === null) return null;
   const rows = presentation.items.map((task) => {
-    const itemKey =
-      input.tasks.find((pending) => pending.taskId === task.taskId)?.nativeItemId ?? task.taskId;
-    // Same key derivePendingBackgroundWork gives turn-item tasks; subagent items carry progress.
-    const item = input.turnItems.findLast(
-      (candidate) => (candidate.nativeItemRef?.nativeId || candidate.id) === itemKey,
-    );
-    const subagent = item?.type === "subagent" ? item : undefined;
+    const item = input.work.find((pending) => pending.task.taskId === task.taskId)?.item;
     return {
       task,
       taskId: task.taskId,
@@ -272,15 +301,10 @@ export function backgroundWorkNowItem(
         ) : (
           task.label
         ),
-      activity: subagent?.progress?.replace(/\s+/gu, " ").trim() || null,
       startedAtMs: item?.startedAt ? DateTime.toEpochMillis(item.startedAt) : null,
-      updatedAtMs: subagent ? DateTime.toEpochMillis(subagent.updatedAt) : 0,
     };
   });
   const [only] = rows.length === 1 ? rows : [];
-  const newest = rows
-    .filter((row) => row.activity)
-    .toSorted((left, right) => right.updatedAtMs - left.updatedAtMs)[0];
   const isCommand = (row: (typeof rows)[number]) => row.task.kind !== "subagent";
   const startedAtMs = only?.startedAtMs ?? null;
   return {
@@ -302,20 +326,14 @@ export function backgroundWorkNowItem(
       ) : (
         presentation.title
       ),
-    description: only ? (
-      only.activity
-    ) : newest ? (
-      <>
-        {newest.label}: {newest.activity}
-      </>
-    ) : (
-      compactBackgroundWorkLabels(rows, resolve).map((row, index) => (
-        <Fragment key={row.taskId}>
-          {index > 0 ? ", " : null}
-          {row.label}
-        </Fragment>
-      ))
-    ),
+    description: only
+      ? null
+      : compactBackgroundWorkLabels(rows, resolve).map((row, index) => (
+          <Fragment key={row.taskId}>
+            {index > 0 ? ", " : null}
+            {row.label}
+          </Fragment>
+        )),
     actions: (
       <>
         {startedAtMs === null ? null : (
@@ -330,14 +348,10 @@ export function backgroundWorkNowItem(
         <BackgroundWorkDetails
           environmentId={input.environmentId}
           threadId={input.threadId}
-          tasks={input.tasks}
-          turnItems={input.turnItems}
-          onOpenThread={onOpenThread}
+          work={input.work}
           lineLabel={only?.task.label}
         />
-        <InlineButton disabled={input.stopDisabled} onClick={() => void input.onStop()}>
-          {input.stopping ? <T>Stopping...</T> : <T context="verb, stops background work">Stop</T>}
-        </InlineButton>
+        {input.stop}
       </>
     ),
   };
