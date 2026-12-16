@@ -130,7 +130,7 @@ function ThreadQueue(props: { readonly target: QueueTarget }) {
           ? (thread?.projection.thread.modelSelection ?? entry.run.modelSelection)
           : entry.run.modelSelection,
       });
-      loadComposerDraft(target, originalText);
+      loadComposerDraft(target, originalText, entry.context?.dictated === true);
       uikit().dismissSheet();
       return;
     }
