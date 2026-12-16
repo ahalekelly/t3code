@@ -498,7 +498,7 @@ const quiet: HostResources.PressureSample = {
   memoryFull: 0,
   agentsMemoryFull: 0,
   memoryAvailableShare: 0.6,
-  darwinMemoryLevel: null,
+  darwinMemory: null,
   cpuSome: 0,
   ioFull: 0,
   loadPerCpu: null,
@@ -511,7 +511,7 @@ const unread: HostResources.PressureSample = {
   memoryFull: null,
   agentsMemoryFull: null,
   memoryAvailableShare: null,
-  darwinMemoryLevel: null,
+  darwinMemory: null,
   cpuSome: null,
   ioFull: null,
   loadPerCpu: null,
@@ -540,10 +540,16 @@ describe("pressure levels", () => {
       expected: { memory: "elevated" },
     },
     {
-      name: "macOS critical memory pressure",
+      name: "macOS critical memory pressure for most of the last minute",
       previous: {},
-      sample: { ...unread, darwinMemoryLevel: 4 },
+      sample: { ...unread, darwinMemory: { warning: 75, critical: 60 } },
       expected: { memory: "severe" },
+    },
+    {
+      name: "a brief macOS memory warning",
+      previous: {},
+      sample: { ...unread, darwinMemory: { warning: 25, critical: 0 } },
+      expected: {},
     },
     {
       name: "work waiting for a CPU most of the last minute",
@@ -606,7 +612,9 @@ describe("HostResources pressure on Linux", () => {
       "/proc/pressure/memory": ["some avg10=0.00 avg60=0.00\nfull avg10=0.00 avg60=0.00\n"],
       "/proc/pressure/cpu": ["some avg10=90.00 avg60=75.00\nfull avg10=0.00 avg60=0.00\n"],
       "/proc/pressure/io": ["some avg10=0.00 avg60=0.00\nfull avg10=0.00 avg60=0.00\n"],
-      "/sys/fs/cgroup/agents/memory.pressure": ["some avg10=0.00\nfull avg10=0.00\n"],
+      "/sys/fs/cgroup/agents/memory.pressure": [
+        "some avg10=0.00 avg60=0.00\nfull avg10=0.00 avg60=0.00\n",
+      ],
       [`/sys/fs/cgroup${scope}/memory.current`]: [`${900 * MiB}\n`],
       [`/sys/fs/cgroup${scope}/cpu.stat`]: ["usage_usec 0\n", "usage_usec 15000000\n"],
       ...overrides,
@@ -681,7 +689,9 @@ describe("HostResources pressure on Linux", () => {
         pressured({
           "/proc/pressure/cpu": ["some avg10=0.00 avg60=0.00\nfull avg10=0.00 avg60=0.00\n"],
           "/proc/pressure/io": ["some avg10=66.00 avg60=67.00\nfull avg10=63.00 avg60=61.00\n"],
-          "/sys/fs/cgroup/agents/io.pressure": ["some avg10=0.00\nfull avg10=0.00\n"],
+          "/sys/fs/cgroup/agents/io.pressure": [
+            "some avg10=0.00 avg60=0.00\nfull avg10=0.00 avg60=0.00\n",
+          ],
         }),
       ),
     ),
@@ -747,13 +757,9 @@ describe("HostResources pressure on Linux", () => {
   );
 });
 
-const answersOnce = (level: number) => {
-  let answered = false;
-  return Effect.sync(() => {
-    if (answered) return null;
-    answered = true;
-    return level;
-  });
+const answersFor = (level: number, times: number) => {
+  let answers = 0;
+  return Effect.sync(() => (answers++ < times ? level : null));
 };
 
 const layerDarwin = (memoryPressureLevel: Effect.Effect<number | null>) =>
@@ -774,22 +780,21 @@ const layerDarwin = (memoryPressureLevel: Effect.Effect<number | null>) =>
   );
 
 describe("HostResources pressure on macOS", () => {
-  it.effect("reads the level from the running sidecar instead of spawning sysctl", () =>
+  it.effect("warns once the sidecar's level holds for half a minute", () =>
     Effect.gen(function* () {
       setup();
       const hostResources = yield* HostResources.HostResources;
-      const [first] = yield* Stream.take(hostResources.pressure, 1).pipe(Stream.runCollect);
-      expect(first?.memory).toBe("severe");
-      const later = yield* Stream.take(hostResources.pressure, 2).pipe(
+      const changes = yield* Stream.take(hostResources.pressure, 3).pipe(
         Stream.runCollect,
         Effect.forkScoped,
       );
-      // The sidecar stops answering: the warning must not outlive the pressure.
-      yield* TestClock.adjust("30 seconds");
-      expect((yield* Fiber.join(later)).map((pressure) => pressure.memory)).toEqual([
+      // Critical for 40 s, then the sidecar stops answering: the warning must not outlive it.
+      yield* TestClock.adjust("90 seconds");
+      expect((yield* Fiber.join(changes)).map((pressure) => pressure.memory)).toEqual([
+        "none",
         "severe",
         "none",
       ]);
-    }).pipe(Effect.provide(layerDarwin(answersOnce(4)))),
+    }).pipe(Effect.provide(layerDarwin(answersFor(4, 8)))),
   );
 });
