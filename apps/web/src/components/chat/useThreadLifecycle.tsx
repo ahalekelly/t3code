@@ -84,6 +84,8 @@ import {
   threadTriagePermitted,
   useOrchestrationCommand,
 } from "../../state/use-orchestration-command";
+import { BackgroundSubagentCards } from "./BackgroundSubagentCards";
+import { backgroundTaskItem } from "./BackgroundWorkDetails";
 import {
   backgroundWorkNowItems,
   childInputNowItem,
@@ -701,18 +703,37 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
           onForceStop: () => void forceStop.forceStopThread(activeThread.id, runStop.runId),
         })
       : null;
+  const subagentItems = activeBackgroundTasks.flatMap((task) => {
+    const item = task.needsUserAction ? undefined : backgroundTaskItem(task, turnItems);
+    return item?.type === "subagent" ? [{ task, item }] : [];
+  });
+  const cardTasks = new Set(subagentItems.map(({ task }) => task));
+  const backgroundStop = {
+    // Interrupt stops the active run first, not this work; the composer owns that Stop.
+    disabled: runIsLive || !canOperateThread || isStoppingBackgroundWork,
+    stopping: isStoppingBackgroundWork,
+    all: cardTasks.size > 0 && activeBackgroundTasks.length > 1,
+    onStop: handleStopBackgroundWorkStable,
+  };
+  const subagentsNow =
+    subagentItems.length > 0 ? (
+      <BackgroundSubagentCards
+        environmentId={environmentId}
+        items={subagentItems.map(({ item }) => item)}
+        canOperate={canOperateThread}
+        threadStop={backgroundStop}
+        onOpenThread={onOpenRelatedThreadStable}
+      />
+    ) : null;
   const backgroundWorkNow = activeThread
     ? backgroundWorkNowItems(
         {
           environmentId,
           threadId: activeThread.id,
-          tasks: activeBackgroundTasks,
+          tasks: activeBackgroundTasks.filter((task) => !cardTasks.has(task)),
           turnItems,
           locale,
-          // Interrupt stops the active run first, not this work; the composer owns that Stop.
-          stopDisabled: runIsLive || !canOperateThread || isStoppingBackgroundWork,
-          stopping: isStoppingBackgroundWork,
-          onStop: handleStopBackgroundWorkStable,
+          stop: backgroundStop,
           onOpenThread: onOpenRelatedThreadStable,
         },
         messages,
@@ -862,6 +883,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
       runStop?.state === "unresponsive"
         ? runStopNow
         : (backgroundWorkNow?.userAction ?? childInputNow),
+    subagentsNow,
     workNow: runStop?.state === "stopping" ? runStopNow : (backgroundWorkNow?.background ?? null),
     childInputNow,
     goalNow,

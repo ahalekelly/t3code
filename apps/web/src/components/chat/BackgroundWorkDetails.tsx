@@ -42,6 +42,23 @@ export interface BackgroundWorkDetailsProps extends BackgroundWorkCommonProps {
   readonly onOpenThread: ComponentProps<typeof SubagentTurnItemLink>["onOpenThread"];
 }
 
+/** The turn item that started a background task, when the loaded history has it. */
+export function backgroundTaskItem(
+  task: OrchestrationV2PendingBackgroundTask,
+  turnItems: ThreadStructure["turnItems"],
+) {
+  const itemKey = task.nativeItemId ?? task.taskId;
+  return turnItems.findLast((candidate) =>
+    task.itemId === undefined
+      ? candidate.id === itemKey ||
+        candidate.nativeItemRef?.nativeId === itemKey ||
+        (task.kind === "subagent" &&
+          candidate.type === "subagent" &&
+          candidate.subagentId === task.taskId)
+      : candidate.id === task.itemId,
+  );
+}
+
 function buildBackgroundSections(
   tasks: ReadonlyArray<OrchestrationV2PendingBackgroundTask>,
   turnItems: ThreadStructure["turnItems"],
@@ -66,16 +83,7 @@ function buildBackgroundSections(
   return tasks
     .filter((task) => !isPullRequestWatchTask(task))
     .map((task) => {
-      const itemKey = task.nativeItemId ?? task.taskId;
-      const item = turnItems.findLast((candidate) =>
-        task.itemId === undefined
-          ? candidate.id === itemKey ||
-            candidate.nativeItemRef?.nativeId === itemKey ||
-            (task.kind === "subagent" &&
-              candidate.type === "subagent" &&
-              candidate.subagentId === task.taskId)
-          : candidate.id === task.itemId,
-      );
+      const item = backgroundTaskItem(task, turnItems);
       const command = task.command ?? (item?.type === "command_execution" ? item.input : undefined);
       const description = task.description?.trim();
       const describedApart = !!description && description !== command?.trim();

@@ -12454,6 +12454,7 @@
   "4b0d04596075e4c8": "Every repository uses the default account. Add an override to use another login for one owner or repository.",
   "1c62629150f90c20": "All of this owner's repositories",
   "d474542c17ada902": "Add override",
+  "b85675e2a7539063": "Stop all",
   "76d971e4bb0bb02c": "The T3 Connect sign-in did not load.",
   "55253b2649fa3c7a": "This device's T3 Connect sign-in did not load",
   "c2ab471c74abf17c": "Reload or restart T3 Code on this device.",

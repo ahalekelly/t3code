@@ -31,7 +31,7 @@ import {
   TerminalIcon,
   TriangleAlertIcon,
 } from "lucide-react";
-import { Fragment } from "react";
+import { Fragment, type ComponentProps } from "react";
 import type { MessageResolver } from "~/i18n/messages";
 import { tickLiveDuration } from "~/lib/tickTextContent";
 import { isMacPlatform } from "~/lib/utils";
@@ -228,8 +228,28 @@ export function runStopNowItem(input: {
   };
 }
 
+export function StopBackgroundWorkButton(props: {
+  readonly disabled: boolean;
+  readonly stopping: boolean;
+  /** Stop also ends work other rows show. */
+  readonly all: boolean;
+  readonly onStop: () => Promise<void>;
+}) {
+  return (
+    <InlineButton disabled={props.disabled} onClick={() => void props.onStop()}>
+      {props.stopping ? (
+        <T>Stopping...</T>
+      ) : props.all ? (
+        <T context="verb, stops all background work">Stop all</T>
+      ) : (
+        <T context="verb, stops background work">Stop</T>
+      )}
+    </InlineButton>
+  );
+}
+
 /**
- * Background commands and subagents, for the end of the timeline. Work only the user can finish
+ * Background work without a subagent card, for the end of the timeline. Work only the user can finish
  * gets its own line, so it never hides among dev servers and watchers.
  */
 export function backgroundWorkNowItems(
@@ -259,9 +279,7 @@ interface BackgroundWorkNowInput {
   readonly tasks: ReadonlyArray<OrchestrationV2PendingBackgroundTask>;
   readonly turnItems: ThreadStructure["turnItems"];
   readonly locale: string | undefined;
-  readonly stopDisabled: boolean;
-  readonly stopping: boolean;
-  readonly onStop: () => Promise<void>;
+  readonly stop: ComponentProps<typeof StopBackgroundWorkButton>;
   readonly onOpenThread: (
     threadId: ThreadId,
     environmentId?: EnvironmentId,
@@ -372,15 +390,7 @@ function backgroundWorkNowItem(
           turnItems={input.turnItems}
           lineLabel={forUser ? undefined : only?.task.label}
         />
-        {input.showStop ? (
-          <InlineButton disabled={input.stopDisabled} onClick={() => void input.onStop()}>
-            {input.stopping ? (
-              <T>Stopping...</T>
-            ) : (
-              <T context="verb, stops background work">Stop</T>
-            )}
-          </InlineButton>
-        ) : null}
+        {input.showStop ? <StopBackgroundWorkButton {...input.stop} /> : null}
       </>
     ),
     details: (

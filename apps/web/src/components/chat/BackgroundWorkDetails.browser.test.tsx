@@ -40,6 +40,7 @@ it("offers to open a subagent running in a linked environment", async () => {
   await using screen = await render(
     <ThreadNow
       attention={null}
+      subagents={null}
       goal={null}
       work={
         backgroundWorkNowItems({
@@ -85,9 +86,12 @@ it("offers to open a subagent running in a linked environment", async () => {
               result: null,
             },
           ],
-          stopDisabled: false,
-          stopping: false,
-          onStop: async () => undefined,
+          stop: {
+            disabled: false,
+            stopping: false,
+            all: false,
+            onStop: async () => undefined,
+          },
           onOpenThread: () => undefined,
         }).background
       }
@@ -107,6 +111,7 @@ it("offers Details for a task the line already shows only when the line is cut o
     <div style={{ width }}>
       <ThreadNow
         attention={null}
+        subagents={null}
         goal={null}
         work={
           backgroundWorkNowItems({
@@ -144,9 +149,12 @@ it("offers Details for a task the line already shows only when the line is cut o
                 input: "sleep 600 && echo done",
               },
             ],
-            stopDisabled: false,
-            stopping: false,
-            onStop: async () => undefined,
+            stop: {
+              disabled: false,
+              stopping: false,
+              all: false,
+              onStop: async () => undefined,
+            },
             onOpenThread: () => undefined,
           }).background
         }
