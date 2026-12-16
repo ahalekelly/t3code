@@ -1802,6 +1802,7 @@ export const makeOpenCodeAdapterV2 = Effect.fn("makeOpenCodeAdapterV2")(function
           const input = toolInput(part);
           const prompt = recordString(input, "prompt") ?? "";
           const title = toolTitle(part) ?? recordString(input, "description") ?? null;
+          const agentType = recordString(input, "subagent_type");
           let context = subagentsByNativeItemId.get(part.id);
           if (context === undefined) {
             context = {
@@ -1973,6 +1974,7 @@ export const makeOpenCodeAdapterV2 = Effect.fn("makeOpenCodeAdapterV2")(function
             nativeTaskRef: nativeItemRef,
             prompt,
             title,
+            ...(agentType === undefined ? {} : { agentType }),
             model: context.model,
             status: subagentStatus,
             result: context.result,

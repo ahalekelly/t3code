@@ -6,7 +6,10 @@ import {
   shouldShowInstanceBadge,
 } from "@t3tools/client-runtime/state/provider-instance-display";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { resolveSubagentMetadata } from "@t3tools/client-runtime/state/subagent-display";
+import {
+  resolveSubagentMetadata,
+  subagentTypeLabel,
+} from "@t3tools/client-runtime/state/subagent-display";
 import { isActiveSubagentStatus } from "@t3tools/client-runtime/state/subagentRuntime";
 import { formatSubagentEffort } from "@t3tools/client-runtime/state/thread-execution";
 import type { EnvironmentId, OrchestrationV2Subagent } from "@t3tools/contracts";
@@ -28,7 +31,13 @@ import type { SubagentRowTone } from "./threadAgentsPresentation.ts";
 
 type MetaSubagent = Pick<
   OrchestrationV2Subagent,
-  "threadId" | "childThreadId" | "model" | "modelSelection" | "providerInstanceId" | "remoteChild"
+  | "threadId"
+  | "childThreadId"
+  | "agentType"
+  | "model"
+  | "modelSelection"
+  | "providerInstanceId"
+  | "remoteChild"
 > & {
   readonly driver?: OrchestrationV2Subagent["driver"] | undefined;
 };
@@ -226,13 +235,14 @@ export function SubagentMetadataSegments(props: {
     },
     m,
   );
+  const agentType = subagentTypeLabel(subagent.agentType);
   const branchLabel = m(msg({ context: "field label" })`Branch`);
   const effort = formatSubagentEffort({ modelSlug, modelSelection: selection, provider });
   return (
     <>
       <SubagentProviderSegment
         provider={subagentProvider}
-        labels={[modelLabel, ...(effort ? [effort] : [])]}
+        labels={[...(agentType ? [agentType] : []), modelLabel, ...(effort ? [effort] : [])]}
       />
       {workspace.map(({ label, value }) => (
         <View key={label} layout={SEGMENT_LAYOUT}>
