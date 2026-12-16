@@ -122,11 +122,19 @@ on:
         required: false
         default: ""
         type: string
-      # The run whose `js-bundle` artifact to package, when not this one.
-      bundle_run_id:
+      # Whether to build the newest main that passed Fork release once the job
+      # gets a runner, from that run's bundle, instead of `version` and `ref`.
+      newest_fork_release:
         required: false
-        default: ""
-        type: string
+        default: false
+        type: boolean
+    outputs:
+      version:
+        value: ${{ jobs.build.outputs.version }}
+      base:
+        value: ${{ jobs.build.outputs.base }}
+      sha:
+        value: ${{ jobs.build.outputs.sha }}
 
 # electron-builder leaves the default arch (x64) out of the unpacked app's
 # directory name.
@@ -146,6 +154,9 @@ jobs:
     # "Wait for Linux CLI archive"), so it gets that wait on top of the usual 30.
     timeout-minutes: ${{ inputs.platform == 'win' && 70 || 30 }}
     outputs:
+      version: ${{ steps.newest.outputs.version }}
+      base: ${{ steps.newest.outputs.base }}
+      sha: ${{ steps.newest.outputs.sha }}
       windows_signed: ${{ steps.build_desktop.outputs.windows_signed }}
     env:
       T3CODE_CLERK_PUBLISHABLE_KEY: ${{ inputs.clerk_publishable_key }}
@@ -162,6 +173,20 @@ jobs:
           echo "::error::untrusted_bundle cannot be combined with launch_check or cli_archive, which run the bundle."
           exit 1
 
+      - id: newest
+        name: Find the newest passing Fork release run
+        if: inputs.newest_fork_release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          read -r run_id sha < <(gh run list -R "$GITHUB_REPOSITORY" -w "Fork release" -b main -s success -L 1 \
+            --json databaseId,headSha --jq '.[0] | "\(.databaseId) \(.headSha)"')
+          gh run download "$run_id" -R "$GITHUB_REPOSITORY" -n release-plan -D "$RUNNER_TEMP/release-plan"
+          cat "$RUNNER_TEMP/release-plan/release-plan.env" >> "$GITHUB_OUTPUT"
+          printf 'sha=%s\nrun_id=%s\n' "$sha" "$run_id" >> "$GITHUB_OUTPUT"
+
       # This repository is public, so Git needs no credentials. checkout's
       # credential cleanup runs submodule foreach even with submodules disabled,
       # which fails on the orphaned gitlinks in our vendored .repos tree.
@@ -171,7 +196,7 @@ jobs:
       - name: Checkout
         shell: bash
         env:
-          CHECKOUT_REF: ${{ inputs.ref }}
+          CHECKOUT_REF: ${{ steps.newest.outputs.sha || inputs.ref }}
           GIT_TERMINAL_PROMPT: "0"
         run: |
           set -euo pipefail
@@ -265,7 +290,7 @@ jobs:
         uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8.0.0
         env:
           BUNDLE_JOB: ${{ inputs.bundle_job }}
-          BUNDLE_RUN_ID: ${{ inputs.bundle_run_id || github.run_id }}
+          BUNDLE_RUN_ID: ${{ steps.newest.outputs.run_id || github.run_id }}
         with:
           script: |
             const run = { ...context.repo, run_id: Number(process.env.BUNDLE_RUN_ID), per_page: 100 };
@@ -373,7 +398,7 @@ jobs:
           fi
 
       - name: Align package versions to release version
-        run: node scripts/update-release-package-versions.ts "${{ inputs.version }}"
+        run: node scripts/update-release-package-versions.ts "${{ steps.newest.outputs.version || inputs.version }}"
 
       # Off Windows, scripts/lib/windows-jsign.ts signs through jsign instead of
       # the TrustedSigning PowerShell module.
@@ -730,7 +755,7 @@ jobs:
             --platform "${{ inputs.platform }}"
             --target "${{ inputs.target }}"
             --arch "${{ inputs.arch }}"
-            --build-version "${{ inputs.version }}"
+            --build-version "${{ steps.newest.outputs.version || inputs.version }}"
             --skip-build
             --verbose
           )

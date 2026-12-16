@@ -2,15 +2,16 @@ name: Fork iPhone release
 
 # Builds the iPhone app for each main revision whose Fork release run passed, when its code changed
 # since its last release, and publishes it as `ios-<version>` with that run's version. It waits for
-# GitHub's scarce macOS runners, so nothing that ships main waits for it, and a newer main replaces
-# a waiting run but never cancels a running one. fork-mac-release.yml does the same for the Mac app.
+# GitHub's scarce macOS runners, so nothing that ships main waits for it. A waiting run keeps its
+# place in the queue and builds the newest passing revision once it gets a runner; a newer run waits
+# behind it, then finds its version published. fork-mac-release.yml does the same for the Mac app.
 
 on:
   workflow_run:
     workflows: [Fork release]
     types: [completed]
 
-# Only a passing run's iPhone run may replace a waiting one; any other run gets a group of its own.
+# Only a passing run's iPhone run joins the queue; any other run gets a group of its own.
 concurrency:
   group: fork-ios-release-${{ github.event.workflow_run.conclusion == 'success' && 'main' || github.run_id }}
   cancel-in-progress: false
@@ -18,9 +19,6 @@ concurrency:
 permissions:
   contents: read
   actions: read
-
-env:
-  SHA: ${{ github.event.workflow_run.head_sha }}
 
 jobs:
   plan:
@@ -30,8 +28,8 @@ jobs:
     timeout-minutes: 10
     outputs:
       version: ${{ steps.plan.outputs.version }}
-      base: ${{ steps.plan.outputs.base }}
       ios: ${{ steps.plan.outputs.ios }}
+      published: ${{ steps.published.outputs.published }}
     steps:
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
         with:
@@ -42,23 +40,29 @@ jobs:
       - id: plan
         run: tee -a "$GITHUB_OUTPUT" < release-plan.env
 
+      - id: published
+        name: Check whether an earlier run built this version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ios-${{ steps.plan.outputs.version }}
+        run: |
+          published=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$TAG" --jq 'length > 0')
+          echo "published=$published" >> "$GITHUB_OUTPUT"
+
   ios_ipa:
     name: iPhone
     needs: [plan]
-    if: needs.plan.outputs.ios == 'true'
+    if: needs.plan.outputs.ios == 'true' && needs.plan.outputs.published == 'false'
     uses: ./.github/workflows/fork-ios-ipa.yml
     # It deletes the compilation cache its new one replaces.
     permissions:
       contents: read
       actions: write
-    with:
-      version: ${{ needs.plan.outputs.version }}
-      ref: ${{ github.event.workflow_run.head_sha }}
     secrets: inherit
 
   release_ios:
     name: Publish iPhone release
-    needs: [plan, ios_ipa]
+    needs: [ios_ipa]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -73,8 +77,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          VERSION: ${{ needs.plan.outputs.version }}
-          BASE: ${{ needs.plan.outputs.base }}
+          VERSION: ${{ needs.ios_ipa.outputs.version }}
+          BASE: ${{ needs.ios_ipa.outputs.base }}
+          SHA: ${{ needs.ios_ipa.outputs.sha }}
         run: |
           gh release create "ios-$VERSION" release-ios/* \
             --target "$SHA" --title "T3 Code iPhone $VERSION" --latest=false \
