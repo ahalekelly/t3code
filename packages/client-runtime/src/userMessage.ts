@@ -216,7 +216,9 @@ export function resolveUserMessageGrouping(
   };
 }
 
-export function isSteerIntent(intent: OrchestrationV2UserMessageInputIntent | undefined): boolean {
+export function isSteerIntent(
+  intent: OrchestrationV2UserMessageInputIntent | undefined,
+): intent is "steer" | "promoted_queued_to_steer" {
   return intent === "steer" || intent === "promoted_queued_to_steer";
 }
 
@@ -236,16 +238,24 @@ export function isUnreadSteer(message: {
     : isUnreadSteerItem(message.projectedItem.item);
 }
 
+const placedRows = new WeakMap<
+  ReadonlyArray<OrchestrationV2ProjectedTurnItem>,
+  ReadonlyArray<OrchestrationV2ProjectedTurnItem>
+>();
+
 /** Moves each unread steer below its run's work, where the server puts it once the agent reads it. */
 export function placeUnreadSteersLast(
   rows: ReadonlyArray<OrchestrationV2ProjectedTurnItem>,
 ): ReadonlyArray<OrchestrationV2ProjectedTurnItem> {
   const unread = rows.filter((row) => isUnreadSteerItem(row.item));
   if (unread.length === 0) return rows;
+  const cached = placedRows.get(rows);
+  if (cached) return cached;
   const placed = rows.filter((row) => !isUnreadSteerItem(row.item));
   for (const steer of unread) {
     const runEnd = placed.findLastIndex((row) => row.item.runId === steer.item.runId);
     placed.splice(runEnd === -1 ? placed.length : runEnd + 1, 0, steer);
   }
+  placedRows.set(rows, placed);
   return placed;
 }

@@ -103,6 +103,7 @@ import { runStopReasonLabel } from "../contractLabels.ts";
 import {
   IDLE_COMPACTION_TITLES,
   IDLE_COMPACTING_LABELS,
+  isSteerIntent,
   isUnreadSteer,
   placeUnreadSteersLast,
 } from "../userMessage.ts";
@@ -2134,10 +2135,7 @@ function splitTrailingActivityGroup(entry: ThreadFeedActivityGroup) {
 }
 
 function isSteerMessage(message: ThreadFeedMessage): boolean {
-  return (
-    message.role === "user" &&
-    (message.inputIntent === "steer" || message.inputIntent === "promoted_queued_to_steer")
-  );
+  return message.role === "user" && isSteerIntent(message.inputIntent);
 }
 
 function startsResponse(feed: ReadonlyArray<ThreadFeedEntry>, index: number): boolean {

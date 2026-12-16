@@ -625,12 +625,12 @@ export interface TimelineEntriesProjection {
 }
 
 export function deriveTimelineEntriesFromVisibleTurnItems(
-  committed: TimelineEntriesInput,
+  input: TimelineEntriesInput,
 ): TimelineEntry[] {
-  const input = {
-    ...committed,
-    visibleTurnItems: placeUnreadSteersLast(committed.visibleTurnItems),
-  };
+  return deriveTimelineEntriesFromVisibleTurnItemsWithState(input).entries;
+}
+
+function projectTimelineEntries(input: TimelineEntriesInput): TimelineEntry[] {
   const committedMessageIds = new Set<string>();
   const entries: TimelineEntry[] = [];
   const attemptByRootNodeId = new Map(
@@ -1121,7 +1121,7 @@ function reuseTimelineEntries(
   const rederived =
     changedItems.length === 0
       ? []
-      : deriveTimelineEntriesFromVisibleTurnItems({
+      : projectTimelineEntries({
           ...input,
           visibleTurnItems: changedItems,
           optimisticMessages: [],
@@ -1162,7 +1162,7 @@ function reuseTimelineEntries(
   if (rederivedCount !== rederivedEntries.size) return null;
   if (appended) {
     entries.push(
-      ...deriveTimelineEntriesFromVisibleTurnItems({
+      ...projectTimelineEntries({
         ...input,
         visibleTurnItems: input.visibleTurnItems.slice(before.visibleTurnItems.length),
       }),
@@ -1181,7 +1181,7 @@ export function deriveTimelineEntriesFromVisibleTurnItemsWithState(
   };
   const reused = previous === null ? null : reuseTimelineEntries(input, previous);
   if (reused !== null) return { input, entries: reused };
-  const entries = deriveTimelineEntriesFromVisibleTurnItems(input);
+  const entries = projectTimelineEntries(input);
   if (previous === null || !shallow(input.attachmentUrlById, previous.input.attachmentUrlById)) {
     return { input, entries };
   }
