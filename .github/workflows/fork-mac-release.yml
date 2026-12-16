@@ -2,9 +2,10 @@ name: Fork Mac release
 
 # Builds the macOS desktop app for each main revision whose Fork release run passed, when its code
 # changed since its last release, and publishes it as `mac-<version>` with that run's version and
-# JS bundle. It waits for GitHub's scarce macOS runners, so nothing that ships main waits for it,
-# and a newer main replaces a waiting run but never cancels a running one. fork-ios-release.yml
-# does the same for the iPhone app, in its own queue.
+# JS bundle. It waits for GitHub's scarce macOS runners, so nothing that ships main waits for it.
+# A waiting run keeps its place in the queue and builds the newest passing revision once it gets a
+# runner; a newer run waits behind it, then finds its version published. fork-ios-release.yml does
+# the same for the iPhone app, in its own queue.
 # Mac apps update from latest-mac.yml on the mac-update-feed branch, which points into the newest
 # `mac-` release, because electron-updater otherwise reads the Latest release, which has no Mac build.
 
@@ -13,7 +14,7 @@ on:
     workflows: [Fork release]
     types: [completed]
 
-# Only a passing run's Mac run may replace a waiting one; any other run gets a group of its own.
+# Only a passing run's Mac run joins the queue; any other run gets a group of its own.
 concurrency:
   group: fork-mac-release-${{ github.event.workflow_run.conclusion == 'success' && 'main' || github.run_id }}
   cancel-in-progress: false
@@ -23,9 +24,6 @@ permissions:
   # release-desktop.yml asks for it; a called workflow gets no more than its caller.
   actions: read
 
-env:
-  SHA: ${{ github.event.workflow_run.head_sha }}
-
 jobs:
   plan:
     name: Read the release plan
@@ -34,8 +32,8 @@ jobs:
     timeout-minutes: 10
     outputs:
       version: ${{ steps.plan.outputs.version }}
-      base: ${{ steps.plan.outputs.base }}
       mac: ${{ steps.plan.outputs.mac }}
+      published: ${{ steps.published.outputs.published }}
     steps:
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
         with:
@@ -46,11 +44,20 @@ jobs:
       - id: plan
         run: tee -a "$GITHUB_OUTPUT" < release-plan.env
 
+      - id: published
+        name: Check whether an earlier run built this version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: mac-${{ steps.plan.outputs.version }}
+        run: |
+          published=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$TAG" --jq 'length > 0')
+          echo "published=$published" >> "$GITHUB_OUTPUT"
+
   # The Mac runs the desktop app, which bundles its own server, so it needs no CLI archive.
   desktop_mac_arm64:
     name: macOS arm64
     needs: [plan]
-    if: needs.plan.outputs.mac == 'true'
+    if: needs.plan.outputs.mac == 'true' && needs.plan.outputs.published == 'false'
     uses: ./.github/workflows/release-desktop.yml
     with:
       version: ${{ needs.plan.outputs.version }}
@@ -62,7 +69,7 @@ jobs:
       clerk_cli_oauth_client_id: hzxSgY2cH10sDU2r
       relay_url: https://relay.t3.codes
       update_url: https://raw.githubusercontent.com/${{ github.repository }}/mac-update-feed/
-      bundle_run_id: ${{ github.event.workflow_run.id }}
+      newest_fork_release: true
       label: macOS arm64
       runner: macos-26
       platform: mac
@@ -80,7 +87,7 @@ jobs:
 
   release_mac:
     name: Publish macOS release
-    needs: [plan, desktop_mac_arm64]
+    needs: [desktop_mac_arm64]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -88,8 +95,9 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      VERSION: ${{ needs.plan.outputs.version }}
-      BASE: ${{ needs.plan.outputs.base }}
+      VERSION: ${{ needs.desktop_mac_arm64.outputs.version }}
+      BASE: ${{ needs.desktop_mac_arm64.outputs.base }}
+      SHA: ${{ needs.desktop_mac_arm64.outputs.sha }}
     steps:
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
         with:
@@ -105,7 +113,7 @@ jobs:
   # Its own job, so a failed push reruns without publishing the release again.
   feed_mac:
     name: Point the Mac update feed at the release
-    needs: [plan, release_mac]
+    needs: [desktop_mac_arm64, release_mac]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -113,7 +121,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      VERSION: ${{ needs.plan.outputs.version }}
+      VERSION: ${{ needs.desktop_mac_arm64.outputs.version }}
     steps:
       # electron-updater resolves the feed's file names against the feed's URL, so this copy names
       # them by their download URLs. A rerun of an older revision's run leaves a newer feed alone.

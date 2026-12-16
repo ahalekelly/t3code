@@ -2,16 +2,17 @@ name: Fork iPhone build
 
 # Builds the production app as an ad hoc IPA for Adrian's iPhone, signed by his team. The build
 # number is the version's run number, so `xcrun devicectl device info apps` shows which release a
-# phone runs. fork-ios-release.yml calls it when the app's code changes; dispatch it to try a branch.
+# phone runs. fork-ios-release.yml calls it to build the newest main
+# that passed Fork release; dispatch it to try a branch.
 on:
   workflow_call:
-    inputs:
+    outputs:
       version:
-        type: string
-        required: true
-      ref:
-        type: string
-        required: true
+        value: ${{ jobs.ipa.outputs.version }}
+      base:
+        value: ${{ jobs.ipa.outputs.base }}
+      sha:
+        value: ${{ jobs.ipa.outputs.sha }}
   workflow_dispatch:
     inputs:
       version:
@@ -27,6 +28,10 @@ jobs:
     name: iPhone
     runs-on: macos-26
     timeout-minutes: 120
+    outputs:
+      version: ${{ steps.newest.outputs.version }}
+      base: ${{ steps.newest.outputs.base }}
+      sha: ${{ steps.newest.outputs.sha }}
     env:
       # T3 Connect's public values, as in fork-release.yml. Without them the app never loads its
       # T3 Connect sign-in, so no environment connects.
@@ -42,14 +47,30 @@ jobs:
       # checks and the fingerprint that names its runtime.
       T3CODE_MOBILE_UPDATES_ENABLED: "0"
       MOBILE_VERSION_POLICY: appVersion
-      VERSION: ${{ inputs.version }}
-      # The app's About screen shows this release.
-      T3CODE_RELEASE_VERSION: ${{ inputs.version }}
     steps:
+      # Read here, not before the job queues: main can move while the job waits for a runner.
+      - id: newest
+        name: Find the newest passing release run
+        if: github.event_name != 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          read -r run_id sha < <(gh run list -R "$GITHUB_REPOSITORY" -w "Fork release" -b main -s success -L 1 \
+            --json databaseId,headSha --jq '.[0] | "\(.databaseId) \(.headSha)"')
+          gh run download "$run_id" -R "$GITHUB_REPOSITORY" -n release-plan -D "$RUNNER_TEMP/release-plan"
+          cat "$RUNNER_TEMP/release-plan/release-plan.env" >> "$GITHUB_OUTPUT"
+          printf 'sha=%s\n' "$sha" >> "$GITHUB_OUTPUT"
+      # The app's About screen shows T3CODE_RELEASE_VERSION.
+      - name: Set the version
+        env:
+          RELEASE: ${{ steps.newest.outputs.version || inputs.version }}
+        run: printf 'VERSION=%s\nT3CODE_RELEASE_VERSION=%s\n' "$RELEASE" "$RELEASE" >> "$GITHUB_ENV"
+
       # The app's About screen names the upstream release it builds on, from `git describe`.
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          ref: ${{ inputs.ref }}
+          ref: ${{ steps.newest.outputs.sha }}
           fetch-depth: 0
           filter: blob:none
           sparse-checkout: |
