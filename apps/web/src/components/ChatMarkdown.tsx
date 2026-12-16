@@ -3,7 +3,7 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { resolvePathLinkTarget } from "@t3tools/shared/fileLinks";
 import { clientHostEnvironmentAtom } from "../state/clientHostEnvironment";
-import { buildFileLinkParentSuffixByPath, fileLinkLabel } from "@t3tools/shared/fileLinks";
+import { fileLinkLabel } from "@t3tools/shared/fileLinks";
 import {
   isMarkdownFileLinkLabel,
   isWindowsDrivePathHref,
@@ -482,6 +482,7 @@ function markdownServerConfigFields(config: ServerConfig | null, serverBrowser: 
     issuesEnabled: config?.environment.capabilities.issues === true,
     serverBrowser,
     isMacOS: config?.environment.platform.os === "darwin",
+    homeDirectory: config?.homeDirectory,
     availableEditors: config?.availableEditors ?? NO_MARKDOWN_EDITORS,
     revealInFileManager:
       config?.shellRevealInFileManager === true && config.availableEditors.includes("file-manager")
@@ -499,6 +500,7 @@ function markdownServerConfigFieldsEqual(
     previous.issuesEnabled === next.issuesEnabled &&
     previous.serverBrowser === next.serverBrowser &&
     previous.isMacOS === next.isMacOS &&
+    previous.homeDirectory === next.homeDirectory &&
     previous.revealInFileManager === next.revealInFileManager &&
     previous.availableEditors.length === next.availableEditors.length &&
     previous.availableEditors.every((editor, index) => editor === next.availableEditors[index])
@@ -596,11 +598,7 @@ function resolveFileLinkSources(
     const meta = resolveInlineCodeFileLinkMeta(span, cwd, imageBaseDir ?? cwd);
     if (meta) inlineCodeFileLinkMetaByText.set(span, meta);
   }
-  const fileLinkParentSuffixByPath = buildFileLinkParentSuffixByPath([
-    ...[...markdownFileLinkMetaByHref.values()].map((meta) => meta.filePath),
-    ...[...inlineCodeFileLinkMetaByText.values()].map((meta) => meta.filePath),
-  ]);
-  return { markdownFileLinkMetaByHref, inlineCodeFileLinkMetaByText, fileLinkParentSuffixByPath };
+  return { markdownFileLinkMetaByHref, inlineCodeFileLinkMetaByText };
 }
 
 function useChatMarkdownState(
@@ -760,6 +758,7 @@ function useChatMarkdownState(
     availableEditors,
     revealInFileManager,
     isMacOS,
+    homeDirectory,
     serverBrowser,
   } = useAtomValue(markdownServerConfigFieldsAtom(environmentId));
   const canPreviewFiles =
@@ -849,8 +848,11 @@ function useChatMarkdownState(
   // A template literal marks the key as a string, so the compiler memoizes the maps on its value.
   // oxlint-disable-next-line typescript/no-unnecessary-template-expression -- the template literal is what lets the React Compiler treat the key as a primitive string, as the comment above says
   const fileLinksKey = `${fileLinkSourcesKey(text, cwd, imageBaseDir, isStreaming ? (streamingBlocks ?? splitMarkdownBlocks(text) ?? [text]) : null)}`;
-  const { markdownFileLinkMetaByHref, inlineCodeFileLinkMetaByText, fileLinkParentSuffixByPath } =
-    resolveFileLinkSources(fileLinksKey, cwd, imageBaseDir);
+  const { markdownFileLinkMetaByHref, inlineCodeFileLinkMetaByText } = resolveFileLinkSources(
+    fileLinksKey,
+    cwd,
+    imageBaseDir,
+  );
   const resolveThreadPullRequest = (
     href: string,
   ): (ThreadPullRequestKey & { readonly url: string }) | null => {
@@ -1151,7 +1153,7 @@ function useChatMarkdownState(
             ...(fileLinkMeta.column !== undefined ? { column: fileLinkMeta.column } : {}),
             ...(fileLinkMeta.endLine !== undefined ? { endLine: fileLinkMeta.endLine } : {}),
           },
-          fileLinkParentSuffixByPath,
+          homeDirectory,
         )}
         spoken={spoken}
         copyMarkdown={copyMarkdown}
