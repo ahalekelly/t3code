@@ -16,8 +16,11 @@ import {
   AuthFilesystemReadScope,
   AuthSettingsWriteScope,
   CLOUD_SPEECH_PROVIDER_NAMES,
+  READ_ALOUD_API_KEYS,
   READ_ALOUD_LABELS,
   READ_ALOUD_SPEEDS,
+  SPEECH_KEY_NAMES,
+  type SpeechKeyProvider,
   type EnvironmentId,
   EMPTY_SPEECH_SYNTHESIS_CATALOG,
   type ReadAloudSettings,
@@ -542,6 +545,7 @@ export function ReadAloudSettingsSection() {
   // A hosted provider is confirmed in its key dialog before read aloud switches to it.
   const [pendingCloud, setPendingCloud] = useState<{
     readonly provider: CloudSpeechSynthesisProvider;
+    readonly keyProvider: SpeechKeyProvider;
     readonly environmentId: EnvironmentId;
   } | null>(null);
   const catalogKey = JSON.stringify([settings.environmentId, settings.provider]);
@@ -635,7 +639,7 @@ export function ReadAloudSettingsSection() {
     cloudProvider !== null &&
     AsyncResult.isSuccess(keys) &&
     !keys.waiting &&
-    keys.value?.[cloudProvider] === false;
+    READ_ALOUD_API_KEYS[cloudProvider].every((slot) => keys.value?.[slot] === false);
   const pendingEnvironment = environments.find(
     (entry) => entry.environmentId === pendingCloud?.environmentId,
   );
@@ -684,6 +688,8 @@ export function ReadAloudSettingsSection() {
                     else
                       setPendingCloud({
                         provider: provider as CloudSpeechSynthesisProvider,
+                        keyProvider:
+                          READ_ALOUD_API_KEYS[provider as CloudSpeechSynthesisProvider][0],
                         environmentId: environment.environmentId,
                       });
                   }
@@ -784,40 +790,46 @@ export function ReadAloudSettingsSection() {
                   )}
                 </SelectPopup>
               </Select>
-              {cloudProvider && selectedEnvironment && (
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <Button
-                        size="icon-sm"
-                        type="button"
-                        variant="ghost"
-                        aria-label={gt`Manage read-aloud key`}
-                        onClick={() =>
-                          setPendingCloud({
-                            provider: cloudProvider,
-                            environmentId: selectedEnvironment.environmentId,
-                          })
-                        }
-                      >
-                        <KeyRoundIcon aria-hidden className="size-4" />
-                      </Button>
-                    }
-                  />
-                  <TooltipPopup>
-                    <T>Manage key</T>
-                  </TooltipPopup>
-                </Tooltip>
-              )}
+              {cloudProvider &&
+                selectedEnvironment &&
+                READ_ALOUD_API_KEYS[cloudProvider].map((keyProvider) => (
+                  <Tooltip key={keyProvider}>
+                    <TooltipTrigger
+                      render={
+                        <Button
+                          size="icon-sm"
+                          type="button"
+                          variant="ghost"
+                          aria-label={gt`Manage ${{ company: SPEECH_KEY_NAMES[keyProvider] }} key`}
+                          onClick={() =>
+                            setPendingCloud({
+                              provider: cloudProvider,
+                              keyProvider,
+                              environmentId: selectedEnvironment.environmentId,
+                            })
+                          }
+                        >
+                          <KeyRoundIcon aria-hidden className="size-4" />
+                        </Button>
+                      }
+                    />
+                    <TooltipPopup>
+                      <T>
+                        Manage <Var>{SPEECH_KEY_NAMES[keyProvider]}</Var> key
+                      </T>
+                    </TooltipPopup>
+                  </Tooltip>
+                ))}
             </div>
           }
         />
       </SettingsSearchTarget>
       {pendingCloud && pendingEnvironment && (
         <ReadAloudKeyDialog
-          key={`${pendingCloud.environmentId}:${pendingCloud.provider}`}
+          key={`${pendingCloud.environmentId}:${pendingCloud.keyProvider}`}
           environment={pendingEnvironment}
           provider={pendingCloud.provider}
+          keyProvider={pendingCloud.keyProvider}
           active={
             settings.provider === pendingCloud.provider &&
             settings.environmentId === pendingCloud.environmentId
