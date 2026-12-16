@@ -593,12 +593,17 @@ export class DeviceOperationError extends Schema.TaggedError<DeviceOperationErro
       "package_manager_missing",
     ]),
     exitCode: Schema.optional(Schema.Number),
+    npmCode: Schema.optional(Schema.String),
     cause: Schema.Defect(),
   },
 ) {
   override get message(): string {
+    const details = [
+      ...(this.exitCode === undefined ? [] : [`exit code ${this.exitCode}`]),
+      ...(this.npmCode === undefined ? [] : [`npm error code ${this.npmCode}`]),
+    ];
     const explanation = {
-      command_failed: `The device command failed${this.exitCode === undefined ? "" : ` (exit code ${this.exitCode})`}.`,
+      command_failed: `The device command failed${details.length === 0 ? "" : ` (${details.join(", ")})`}.`,
       request_failed: "Could not communicate with device support. Try refreshing devices.",
       invalid_payload: "The device request could not be encoded.",
       settings_failed: "Could not read or save device settings.",
