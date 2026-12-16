@@ -4092,7 +4092,11 @@ const make = Effect.gen(function* () {
     sendToThread: Effect.fn("OrchestratorMcpService.sendToThread")(function* (scope, input) {
       const { parent, limits, target } = yield* loadScopedThread(scope, input.threadId, ["runs"]);
       yield* assertLiveCallerForOtherThread(scope, parent, target);
-      yield* assertTargetWithinLimits(limits, target.thread, scope.client);
+      // A child's final report already wakes its parent, so a mid-task message grants nothing more.
+      const toOwnParent =
+        parent?.thread.lineage.relationshipToParent === "subagent" &&
+        parent.thread.lineage.parentThreadId === target.thread.id;
+      if (!toOwnParent) yield* assertTargetWithinLimits(limits, target.thread, scope.client);
       yield* assertSendableThread(target.thread, parent?.thread.id);
 
       const mode = input.mode ?? "auto";
