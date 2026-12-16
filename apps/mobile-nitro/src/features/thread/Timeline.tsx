@@ -9,6 +9,7 @@ import {
 import { voiceMessageDuration } from "@t3tools/shared/speech";
 import { formatMessageTimestamp } from "@t3tools/shared/messageTimestamp";
 import { commandNotificationLabel } from "@t3tools/shared/toolActivity";
+import { subagentTypeLabel } from "@t3tools/client-runtime/state/subagent-display";
 import { notificationChildThreadId } from "@t3tools/client-runtime/state/thread-execution";
 import {
   type SubagentThreadTarget,
@@ -1960,6 +1961,10 @@ function Subagents({
   const agents = entry.activities.flatMap(({ projectedItem }) =>
     projectedItem.item.type === "subagent" ? [projectedItem.item] : [],
   );
+  const records = useAtomValue(
+    environmentThreadDetails.threadAtom(threadRef),
+    (thread) => thread?.projection.subagents,
+  );
   const reach = useLinkedThreadReach(threadRef.environmentId, agents);
   return (
     <View layout={ACTIVITY_GROUP_END}>
@@ -1971,6 +1976,9 @@ function Subagents({
           reach.isLinked,
         );
         const presentation = resolveSubagentRowPresentation(agent, target !== null, m);
+        const agentType = subagentTypeLabel(
+          records?.find((record) => record.id === agent.subagentId)?.agentType,
+        );
         return (
           <Pressable
             key={agent.id}
@@ -1992,6 +2000,11 @@ function Subagents({
             >
               {presentation.title}
             </Text>
+            {agentType === null ? null : (
+              <Text fontSize={12} color={theme.muted} numberOfLines={1} iosRenderer="label">
+                {agentType}
+              </Text>
+            )}
             <Text fontSize={12} color={theme.muted} numberOfLines={1} iosRenderer="label">
               {presentation.statusLabel}
             </Text>
