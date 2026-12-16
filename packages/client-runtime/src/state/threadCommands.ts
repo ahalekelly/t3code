@@ -74,6 +74,7 @@ import {
   updateThreadMetadata,
   withCommandDispatch,
   visitThread,
+  watchThreadIssue,
   watchThreadPullRequest,
 } from "../operations/commands.ts";
 import { connectionProjectionPhase } from "../connection/model.ts";
@@ -416,6 +417,12 @@ export function createThreadEnvironmentAtoms<R, E>(
     unlinkIssue: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:thread:unlink-issue",
       execute: unlinkThreadIssue,
+      scheduler,
+      concurrency,
+    }),
+    watchIssue: createEnvironmentCommand(runtime, {
+      label: "environment-data:commands:thread:watch-issue",
+      execute: watchThreadIssue,
       scheduler,
       concurrency,
     }),
