@@ -249,9 +249,17 @@ it.effect("splits CJK replies into pieces of at most 1,000 characters", () =>
 
 it.effect("uploads to OpenRouter only for a listed exact model, as zero-retention JSON WAV", () =>
   Effect.gen(function* () {
+    const endpoint = (supported_parameters: object) => ({
+      output_modalities: [{ type: "transcription", supported_parameters }],
+    });
     const upstream = vi.fn<typeof fetch>(async (input) =>
       new URL(String(input)).pathname.endsWith("/models")
-        ? Response.json({ data: [{ id: "acme/transcribe-1" }, { id: "acme/transcribe-2" }] })
+        ? Response.json({
+            data: [
+              { id: "acme/transcribe-1", endpoints: [endpoint({}), endpoint({ keyterms: {} })] },
+              { id: "acme/transcribe-2", endpoints: [endpoint({ keyterms: {} })] },
+            ],
+          })
         : Response.json({ text: "hello" }),
     );
     const service = yield* CloudSpeech.CloudSpeech.pipe(
@@ -272,7 +280,11 @@ it.effect("uploads to OpenRouter only for a listed exact model, as zero-retentio
         .transcribe(
           "openrouter",
           new Uint8Array(new Float32Array([0, 0.5]).buffer),
-          { ...DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS, speechLanguage: "en" },
+          {
+            ...DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
+            speechLanguage: "en",
+            speechThreadTerms: ["Keenable"],
+          },
           model,
         )
         .pipe(Effect.provideService(FetchHttpClient.Fetch, upstream));
@@ -302,6 +314,7 @@ it.effect("uploads to OpenRouter only for a listed exact model, as zero-retentio
     };
     expect(body).toMatchObject({
       model: "acme/transcribe-2",
+      keyterms: ["Keenable"],
       provider: { zdr: true },
       input_audio: { format: "wav" },
     });
@@ -309,6 +322,11 @@ it.effect("uploads to OpenRouter only for a listed exact model, as zero-retentio
     const wav = Buffer.from(body.input_audio.data, "base64");
     expect(wav.toString("ascii", 0, 4)).toBe("RIFF");
     expect(wav.readInt16LE(46)).toBe(16384);
+
+    // One of this model's endpoints would reject key terms.
+    yield* transcribe("acme/transcribe-1");
+    const unsupported = new Response(uploads()[1]![1]!.body);
+    expect(yield* Effect.promise(() => unsupported.json())).not.toHaveProperty("keyterms");
   }),
 );
 
@@ -402,7 +420,7 @@ it.effect(
         return Response.json({ text: "hello" });
       catalogRequests += 1;
       catalogRequested.resolve();
-      return await catalog.promise;
+      return (await catalog.promise).clone();
     });
     const cloudLayer = CloudSpeech.layer.pipe(
       Layer.provide(SecretResolverLayer.layer),
@@ -432,14 +450,15 @@ it.effect(
       expect(yield* service.configured("openrouter")).toMatchObject({ openrouter: true });
       yield* Effect.promise(() => catalogRequested.promise);
       const pending = yield* transcribe("acme/transcribe-1").pipe(Effect.forkChild);
-      catalog.resolve(Response.json({ data: [{ id: "acme/transcribe-1" }] }));
+      catalog.resolve(Response.json({ data: [{ id: "acme/transcribe-1", endpoints: [] }] }));
       expect(yield* Fiber.join(pending)).toBe("hello");
 
       expect(yield* Effect.flip(transcribe("acme/delisted"))).toMatchObject({
         provider: "openrouter",
         reason: "model-unavailable",
       });
-      expect(catalogRequests).toBe(1);
+      // One fetch of the model list and one of its parameters, both from the key check.
+      expect(catalogRequests).toBe(2);
     }).pipe(Effect.provide(cloudLayer), Effect.provideService(FetchHttpClient.Fetch, upstream));
   },
 );

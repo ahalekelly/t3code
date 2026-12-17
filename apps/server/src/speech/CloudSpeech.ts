@@ -183,11 +183,31 @@ function maiVoiceSsml(text: string, model: string, voice: string) {
 }
 const OPENROUTER_CATALOG_URL =
   "https://openrouter.ai/api/v1/models?output_modalities=transcription&zdr=true";
+// Says which models take key terms, but can't be filtered to zero-retention ones.
+const OPENROUTER_PARAMETERS_URL = "https://openrouter.ai/api/v1/audio/transcriptions/models";
 const isApiKey = Schema.is(CloudSpeechApiKey);
 const isModelId = Schema.is(CloudSpeechModelId);
 const sameCredential = Schema.toEquivalence(SettingsSecretValue);
 const OpenRouterCatalog = Schema.Struct({
   data: Schema.Array(Schema.Struct({ id: Schema.String, name: Schema.optionalKey(Schema.String) })),
+});
+const OpenRouterParameters = Schema.Struct({
+  data: Schema.Array(
+    Schema.Struct({
+      id: Schema.String,
+      endpoints: Schema.Array(
+        Schema.Struct({
+          output_modalities: Schema.Array(
+            Schema.Struct({
+              supported_parameters: Schema.optionalKey(
+                Schema.Struct({ keyterms: Schema.optionalKey(Schema.Unknown) }),
+              ),
+            }),
+          ),
+        }),
+      ),
+    }),
+  ),
 });
 
 const OPENROUTER_DEFAULT_SYNTHESIS_MODEL = "qwen/qwen-audio-3.0-tts-flash";
@@ -249,17 +269,15 @@ const XAI_SPEECH_RATE = 24_000;
 const MAI_VOICE_RATE = 24_000;
 const SYNTHESIS_STALL_TIMEOUT = "30 seconds";
 
+/** Scribe, also offered through OpenRouter, takes key terms of up to 50 characters and five words. */
+const scribeKeyterms = (options: SpeechTranscriptionOptions) =>
+  speechRecognitionWords(options, (term) => term.length <= 50 && term.split(/\s+/).length <= 5);
+
 function elevenLabsAudioBody(audio: File, language: string, options: SpeechTranscriptionOptions) {
   const form = new FormData();
   form.set("model_id", endpoints.elevenlabs.model);
   if (language !== "auto") form.set("language_code", language);
-  // Scribe accepts key terms of up to 50 characters and five words.
-  for (const term of speechRecognitionWords(
-    options,
-    (term) => term.length <= 50 && term.split(/\s+/).length <= 5,
-  )) {
-    form.append("keyterms", term);
-  }
+  for (const term of scribeKeyterms(options)) form.append("keyterms", term);
   form.set("tag_audio_events", "false");
   form.set("file", audio);
   return HttpClientRequest.bodyFormData(form);
@@ -293,7 +311,13 @@ function audioBody(
   return HttpClientRequest.bodyFormData(form);
 }
 
-function openRouterBody(model: string, audio: Uint8Array, language: string, format: "wav" | "m4a") {
+function openRouterBody(
+  model: string,
+  audio: Uint8Array,
+  language: string,
+  format: "wav" | "m4a",
+  keyterms: readonly string[],
+) {
   return HttpClientRequest.bodyJsonUnsafe({
     model,
     input_audio: {
@@ -301,6 +325,7 @@ function openRouterBody(model: string, audio: Uint8Array, language: string, form
       format,
     },
     ...(language !== "auto" ? { language } : {}),
+    ...(keyterms.length > 0 ? { keyterms } : {}),
     provider: { zdr: true },
   });
 }
@@ -369,19 +394,44 @@ export const layer = Layer.effect(
     const fetchCatalog = Effect.fn("CloudSpeech.catalog")(function* () {
       const unavailable = () =>
         new CloudSpeechError({ provider: "openrouter", reason: "unavailable" });
-      const response = yield* execute(HttpClientRequest.get(OPENROUTER_CATALOG_URL)).pipe(
-        Effect.mapError(unavailable),
-      );
-      if (response.status < 200 || response.status >= 300) return yield* unavailable();
-      const { data } = yield* HttpClientResponse.schemaBodyJson(OpenRouterCatalog)(response).pipe(
-        Effect.mapError(unavailable),
-      );
-      return data.flatMap(({ id, name }) =>
-        isModelId(id) ? [{ id, name: name?.trim() || id }] : [],
-      );
+      const get = (url: string) =>
+        execute(HttpClientRequest.get(url)).pipe(
+          Effect.flatMap(HttpClientResponse.filterStatusOk),
+          Effect.mapError(unavailable),
+        );
+      const [catalog, parameters] = yield* Effect.all(
+        [
+          get(OPENROUTER_CATALOG_URL).pipe(
+            Effect.flatMap(HttpClientResponse.schemaBodyJson(OpenRouterCatalog)),
+          ),
+          get(OPENROUTER_PARAMETERS_URL).pipe(
+            Effect.flatMap(HttpClientResponse.schemaBodyJson(OpenRouterParameters)),
+          ),
+        ],
+        { concurrency: 2 },
+      ).pipe(Effect.mapError(unavailable));
+      return {
+        models: catalog.data.flatMap(({ id, name }) =>
+          isModelId(id) ? [{ id, name: name?.trim() || id }] : [],
+        ),
+        // OpenRouter rejects key terms a model can't use, and may route to any of its endpoints.
+        keytermModels: new Set(
+          parameters.data
+            .filter(
+              ({ endpoints }) =>
+                endpoints.length > 0 &&
+                endpoints.every(({ output_modalities }) =>
+                  output_modalities.some(
+                    ({ supported_parameters }) => supported_parameters?.keyterms !== undefined,
+                  ),
+                ),
+            )
+            .map(({ id }) => id),
+        ),
+      };
     });
     // The catalog is public, so the cache holds no credential or consent state.
-    const models = yield* Effect.cachedWithTTL(
+    const openRouterCatalog = yield* Effect.cachedWithTTL(
       fetchCatalog().pipe(
         Effect.timeoutOrElse({
           duration: "10 seconds",
@@ -914,7 +964,8 @@ export const layer = Layer.effect(
                   }),
               });
         const language = effectiveSpeechLanguage(cloudSpeechLanguages, options.speechLanguage);
-        if (provider === "openrouter" && !(yield* models).some((entry) => entry.id === model))
+        const catalog = provider === "openrouter" ? yield* openRouterCatalog : null;
+        if (catalog && !catalog.models.some((entry) => entry.id === model))
           return yield* new CloudSpeechError({ provider, reason: "model-unavailable" });
         const key = yield* resolveKey(
           source,
@@ -934,7 +985,13 @@ export const layer = Layer.effect(
         const request = HttpClientRequest.post(endpoints[provider].url).pipe(
           authorize(provider, key),
           provider === "openrouter"
-            ? openRouterBody(model!, audio, language, format)
+            ? openRouterBody(
+                model!,
+                audio,
+                language,
+                format,
+                catalog?.keytermModels.has(model!) ? scribeKeyterms(options) : [],
+              )
             : provider === "elevenlabs"
               ? elevenLabsAudioBody(file(), language, options)
               : audioBody(provider, file(), language, options),
@@ -997,6 +1054,7 @@ export const layer = Layer.effect(
           ),
         ),
     );
+    const models = openRouterCatalog.pipe(Effect.map((catalog) => catalog.models));
     return CloudSpeech.of({ configured, models, setKey, transcribe, synthesisModels, stream });
   }),
 );
