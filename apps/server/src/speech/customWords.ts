@@ -1,4 +1,4 @@
-import type { SpeechCustomWords } from "@t3tools/contracts/speech";
+import { DEFAULT_SPEECH_CUSTOM_WORDS, type SpeechCustomWords } from "@t3tools/contracts/speech";
 
 // These scripts are written without spaces, so a neighbor in one of them still ends a word.
 const UNSPACED_SCRIPTS = "\\p{scx=Han}\\p{scx=Hiragana}\\p{scx=Katakana}";
@@ -322,6 +322,12 @@ export function makeSpeechTextCorrector(
     return output + apply(text.slice(cursor));
   };
 }
+
+const defaultTerms = new Set(DEFAULT_SPEECH_CUSTOM_WORDS.map(({ term }) => term));
+
+/** Terms safe to match by sound. "Claude" would otherwise replace every "cloud" and "could". */
+export const soundMatchedWords = (terms: ReadonlyArray<string>): string[] =>
+  terms.filter((term) => !defaultTerms.has(term));
 
 const ALIAS_CACHE_MAX = 64;
 const aliasCorrectorCache = new Map<string, (text: string) => string>();

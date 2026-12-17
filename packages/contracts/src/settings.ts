@@ -68,6 +68,7 @@ import {
   CloudSpeechModelId,
   SpeechAcceleration,
   SpeechCorrectionCue,
+  DEFAULT_SPEECH_CUSTOM_WORDS,
   SpeechCustomWords,
   SpeechLanguage,
   SpeechModelUnloadTimeout,
@@ -1608,7 +1609,9 @@ export const ServerSettings = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed("min_15")),
   ),
   // Vocabulary shared by everyone who dictates in a project; it lives with the project's environment.
-  speechProjectCustomWords: SpeechCustomWords.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
+  speechProjectCustomWords: SpeechCustomWords.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_SPEECH_CUSTOM_WORDS)),
+  ),
   // Null follows textGenerationModelSelection; a selection pins transcript cleanup to its own model.
   speechPostProcessingModelSelection: Schema.NullOr(ModelSelection).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
