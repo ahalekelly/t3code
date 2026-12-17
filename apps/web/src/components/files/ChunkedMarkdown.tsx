@@ -2,6 +2,7 @@ import type { ScopedThreadRef } from "@t3tools/contracts";
 import { classifyMarkdownImageSource } from "@t3tools/client-runtime/markdown-images";
 import { LegendList, type LegendListRef } from "@legendapp/list/react";
 import type { Nodes } from "hast";
+import { useAtomValue } from "@effect/atom-react";
 import { useRef, type MouseEvent as ReactMouseEvent } from "react";
 
 import {
@@ -22,7 +23,8 @@ import { FileMarkdownPreview, fileMarkdownBaseDir } from "./FileMarkdownPreview"
 import { RenderedMarkdownFind } from "./RenderedMarkdownFind";
 import { selectRenderedContentOnSelectAll } from "./fileSurfaceChrome";
 import { createPositionMemory, previewPositionKey } from "./previewPosition";
-import { buildFileLinkParentSuffixByPath, fileLinkLabel } from "@t3tools/shared/fileLinks";
+import { serverEnvironment } from "~/state/server";
+import { fileLinkLabel } from "@t3tools/shared/fileLinks";
 import { maskMarkdownFrontmatter } from "@t3tools/shared/markdownFrontmatter";
 import { chatMarkdownImageSource } from "@t3tools/shared/markdownHast";
 import {
@@ -61,6 +63,8 @@ function chunkExtensions(footnotesMode: "omit" | "omit-seeded" | undefined) {
 interface LinkBase {
   readonly cwd: string;
   readonly dir: string;
+  /** The server user's home directory, which file chips write as `~`. */
+  readonly homeDirectory?: string | undefined;
 }
 
 function plainText(node: Nodes): string {
@@ -115,9 +119,6 @@ export function renderedMarkdownText(
     if (node.type === "element" || node.type === "root") node.children.forEach(collect);
   };
   collect(root);
-  const parentSuffixByPath = buildFileLinkParentSuffixByPath(
-    [...chips.values()].map((meta) => meta.filePath),
-  );
   const chipLabel = (meta: MarkdownFileLinkMeta) =>
     fileLinkLabel(
       {
@@ -126,7 +127,7 @@ export function renderedMarkdownText(
         ...(meta.column !== undefined ? { column: meta.column } : {}),
         ...(meta.endLine !== undefined ? { endLine: meta.endLine } : {}),
       },
-      parentSuffixByPath,
+      base.homeDirectory,
     );
 
   const blocks: string[] = [];
@@ -276,6 +277,9 @@ export function ChunkedMarkdown(props: {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const listRef = useRef<LegendListRef | null>(null);
   const math = useClientSettings((settings) => settings.mathRenderingEnabled);
+  const homeDirectory = useAtomValue(
+    serverEnvironment.homeDirectoryAtom(props.threadRef.environmentId),
+  );
   const positionKey = previewPositionKey(
     props.threadRef.environmentId,
     props.threadRef.threadId,
@@ -296,6 +300,7 @@ export function ChunkedMarkdown(props: {
   const linkBase: LinkBase = {
     cwd: props.cwd,
     dir: fileMarkdownBaseDir(props.cwd, props.relativePath),
+    homeDirectory,
   };
   const findText = (row: number) => {
     const item = items[row];
