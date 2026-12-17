@@ -221,6 +221,17 @@ export function resolveSpeechVocabulary(input: {
   return { speechCustomWords, speechHints, speechThreadTerms: unknownTerms(input.threadTerms) };
 }
 
+/** OpenRouter's public list of zero-retention transcription models; it needs no key. */
+export const OPENROUTER_TRANSCRIPTION_CATALOG_URL =
+  "https://openrouter.ai/api/v1/models?output_modalities=transcription&zdr=true";
+
+/** The highest MAI-Transcribe version, such as "2.5", among OpenRouter model ids. */
+export function latestMaiTranscribeVersion(modelIds: readonly string[]): string | undefined {
+  return modelIds
+    .flatMap((id) => /^microsoft\/mai-transcribe-(\d+(?:\.\d+)*)$/.exec(id)?.[1] ?? [])
+    .sort((left, right) => right.localeCompare(left, "en", { numeric: true }))[0];
+}
+
 /** Most important first, cut to the 100 terms that cloud providers such as xAI accept. */
 export function speechRecognitionWords(
   options: Pick<

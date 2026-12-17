@@ -1,7 +1,11 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it } from "@effect/vitest";
-import { DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS, SecretProviderId } from "@t3tools/contracts";
+import {
+  DEFAULT_OPENROUTER_TRANSCRIPTION_MODEL,
+  DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
+  SecretProviderId,
+} from "@t3tools/contracts";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -248,6 +252,8 @@ it.effect("uploads to OpenRouter only for a listed exact model, as zero-retentio
             data: [
               { id: "acme/transcribe-1", endpoints: [endpoint({}), endpoint({ keyterms: {} })] },
               { id: "acme/transcribe-2", endpoints: [endpoint({ keyterms: {} })] },
+              { id: "microsoft/mai-transcribe-2", endpoints: [endpoint({})] },
+              { id: "microsoft/mai-transcribe-2.5", endpoints: [endpoint({ keyterms: {} })] },
             ],
           })
         : Response.json({ text: "hello" }),
@@ -317,6 +323,13 @@ it.effect("uploads to OpenRouter only for a listed exact model, as zero-retentio
     yield* transcribe("acme/transcribe-1");
     const unsupported = new Response(uploads()[1]![1]!.body);
     expect(yield* Effect.promise(() => unsupported.json())).not.toHaveProperty("keyterms");
+
+    yield* transcribe(DEFAULT_OPENROUTER_TRANSCRIPTION_MODEL);
+    const latest = new Response(uploads()[2]![1]!.body);
+    expect(yield* Effect.promise(() => latest.json())).toMatchObject({
+      model: "microsoft/mai-transcribe-2.5",
+      keyterms: ["Keenable"],
+    });
   }),
 );
 
