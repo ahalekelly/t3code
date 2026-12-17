@@ -2664,6 +2664,8 @@ export const OrchestrationV2ThreadShell = Schema.Struct({
   lineage: OrchestrationV2AppThreadLineage,
   forkedFrom: Schema.NullOr(OrchestrationV2AppThread.fields.forkedFrom),
   activeProviderThreadId: Schema.NullOr(ProviderThreadId),
+  /** The provider's own id for the active provider thread, e.g. a Codex thread or Claude session id. */
+  activeNativeThreadId: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
   historyOrigin: Schema.optional(OrchestrationV2ThreadHistoryOrigin),
   linkOrigin: Schema.optional(OrchestrationV2LinkOrigin),
   delegatedFrom: Schema.optional(OrchestrationV2DelegatedFrom),
@@ -2760,6 +2762,7 @@ export const OrchestrationV2ThreadShellPatch = Schema.Struct({
   activeProviderThreadId: Schema.optionalKey(
     OrchestrationV2ThreadShell.fields.activeProviderThreadId,
   ),
+  activeNativeThreadId: OrchestrationV2ThreadShell.fields.activeNativeThreadId,
   historyOrigin: OrchestrationV2ThreadShell.fields.historyOrigin,
   linkOrigin: OrchestrationV2ThreadShell.fields.linkOrigin,
   delegatedFrom: OrchestrationV2ThreadShell.fields.delegatedFrom,
