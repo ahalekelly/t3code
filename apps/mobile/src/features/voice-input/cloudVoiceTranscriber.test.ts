@@ -17,6 +17,9 @@ const io: CloudTranscriptionIO = {
     return upload(uri);
   },
   uploadMultipart: (_uri, url, options) => mocks.upload(url, options),
+  fetchJson: async () => ({
+    data: [{ id: "microsoft/mai-transcribe-2.5" }, { id: "microsoft/mai-transcribe-2" }],
+  }),
   log: () => {},
 };
 
@@ -95,7 +98,7 @@ describe("createCloudVoiceTranscriber", () => {
     );
   });
 
-  it("uploads to Azure with MAI-Transcribe-2, project hints first, and reads the combined transcript", async () => {
+  it("uploads to Azure with the newest MAI-Transcribe, project hints first, and reads the combined transcript", async () => {
     mocks.upload.mockResolvedValue(
       response(200, { combinedPhrases: [{ text: "Hej världen." }], phrases: [] }),
     );
@@ -103,7 +106,6 @@ describe("createCloudVoiceTranscriber", () => {
     await expect(
       transcribe(new AbortController().signal, "azure", {
         speechHints: ["T3 Code"],
-        speechThreadTerms: [],
         speechCustomWords: [{ term: "Effect", aliases: ["affect"] }],
         speechThreadTerms: ["Keenable"],
       }),
@@ -119,7 +121,7 @@ describe("createCloudVoiceTranscriber", () => {
     expect(JSON.parse(options.parameters!.definition!)).toEqual({
       enhancedMode: {
         enabled: true,
-        model: "MAI-Transcribe-2",
+        model: "MAI-Transcribe-2.5",
         modelOptions: { transcribeStyle: "clean" },
       },
       phraseList: { phrases: ["T3 Code", "Effect", "Keenable"] },

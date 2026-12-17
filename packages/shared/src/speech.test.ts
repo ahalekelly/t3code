@@ -13,6 +13,7 @@ import {
   decodeSpeechPcmRequest,
   encodeSpeechPcm16,
   encodeSpeechPcmRequest,
+  latestMaiTranscribeVersion,
   resolveSpeechVocabulary,
   speechThreadTerms,
 } from "./speech.ts";
@@ -103,6 +104,13 @@ describe("resolveSpeechVocabulary", () => {
     ]);
     expect(resolved.speechCustomWords.at(-1)?.term).toBe("word98");
   });
+});
+
+it("picks the newest MAI-Transcribe by version, not spelling or list order", () => {
+  const ids = ["2", "10", "2.5", "10-preview"].map((v) => `microsoft/mai-transcribe-${v}`);
+  expect(latestMaiTranscribeVersion(ids)).toBe("10");
+  expect(latestMaiTranscribeVersion(ids.filter((id) => !id.includes("10")))).toBe("2.5");
+  expect(latestMaiTranscribeVersion(["openai/whisper-1"])).toBeUndefined();
 });
 
 describe("speechThreadTerms", () => {

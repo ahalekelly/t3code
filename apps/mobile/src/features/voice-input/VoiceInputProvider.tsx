@@ -79,6 +79,17 @@ const cloudTranscriptionIO: CloudTranscriptionIO = {
   withUploadRecording,
   uploadMultipart: (uri, url, options) =>
     new File(uri).upload(url, { ...options, uploadType: UploadType.MULTIPART }),
+  fetchJson: async (url) => {
+    const timeout = new AbortController();
+    const timer = setTimeout(() => timeout.abort(), 10_000);
+    try {
+      const response = await fetch(url, { signal: timeout.signal });
+      if (!response.ok) throw new Error(`${url} answered ${response.status}.`);
+      return await response.json();
+    } finally {
+      clearTimeout(timer);
+    }
+  },
   log: logVoiceInput,
 };
 

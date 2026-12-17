@@ -15,6 +15,7 @@ import {
   CloudSpeechError,
   CloudSpeechModel,
   CloudSpeechModelId,
+  DEFAULT_OPENROUTER_TRANSCRIPTION_MODEL,
   EnvironmentSpeechTranscriptionResult,
   type CloudSpeechKeys,
   type CloudSpeechProvider,
@@ -29,6 +30,8 @@ import {
   cloudSpeechLanguages,
   effectiveSpeechLanguage,
   encodeSpeechWav,
+  latestMaiTranscribeVersion,
+  OPENROUTER_TRANSCRIPTION_CATALOG_URL,
   speechRecognitionWords,
 } from "@t3tools/shared/speech";
 import * as Context from "effect/Context";
@@ -181,8 +184,6 @@ function maiVoiceSsml(text: string, model: string, voice: string) {
     .replace(/>/g, "&gt;");
   return `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="en-US"><voice name="en-US-${voice}:${model}">${escaped}</voice></speak>`;
 }
-const OPENROUTER_CATALOG_URL =
-  "https://openrouter.ai/api/v1/models?output_modalities=transcription&zdr=true";
 // Says which models take key terms, but can't be filtered to zero-retention ones.
 const OPENROUTER_PARAMETERS_URL = "https://openrouter.ai/api/v1/audio/transcriptions/models";
 const isApiKey = Schema.is(CloudSpeechApiKey);
@@ -401,7 +402,7 @@ export const layer = Layer.effect(
         );
       const [catalog, parameters] = yield* Effect.all(
         [
-          get(OPENROUTER_CATALOG_URL).pipe(
+          get(OPENROUTER_TRANSCRIPTION_CATALOG_URL).pipe(
             Effect.flatMap(HttpClientResponse.schemaBodyJson(OpenRouterCatalog)),
           ),
           get(OPENROUTER_PARAMETERS_URL).pipe(
@@ -410,10 +411,22 @@ export const layer = Layer.effect(
         ],
         { concurrency: 2 },
       ).pipe(Effect.mapError(unavailable));
+      const latestMai = latestMaiTranscribeVersion(catalog.data.map(({ id }) => id));
       return {
-        models: catalog.data.flatMap(({ id, name }) =>
-          isModelId(id) ? [{ id, name: name?.trim() || id }] : [],
-        ),
+        defaultModel: latestMai && `microsoft/mai-transcribe-${latestMai}`,
+        models: [
+          ...(latestMai
+            ? [
+                {
+                  id: DEFAULT_OPENROUTER_TRANSCRIPTION_MODEL,
+                  name: `MAI-Transcribe (latest, now ${latestMai})`,
+                },
+              ]
+            : []),
+          ...catalog.data.flatMap(({ id, name }) =>
+            isModelId(id) ? [{ id, name: name?.trim() || id }] : [],
+          ),
+        ],
         // OpenRouter rejects key terms a model can't use, and may route to any of its endpoints.
         keytermModels: new Set(
           parameters.data
@@ -967,6 +980,8 @@ export const layer = Layer.effect(
         const catalog = provider === "openrouter" ? yield* openRouterCatalog : null;
         if (catalog && !catalog.models.some((entry) => entry.id === model))
           return yield* new CloudSpeechError({ provider, reason: "model-unavailable" });
+        const routedModel =
+          model === DEFAULT_OPENROUTER_TRANSCRIPTION_MODEL ? catalog?.defaultModel : model;
         const key = yield* resolveKey(
           source,
           (reason, cause) => new CloudSpeechError({ provider, reason, cause }),
@@ -986,11 +1001,11 @@ export const layer = Layer.effect(
           authorize(provider, key),
           provider === "openrouter"
             ? openRouterBody(
-                model!,
+                routedModel!,
                 audio,
                 language,
                 format,
-                catalog?.keytermModels.has(model!) ? scribeKeyterms(options) : [],
+                catalog?.keytermModels.has(routedModel!) ? scribeKeyterms(options) : [],
               )
             : provider === "elevenlabs"
               ? elevenLabsAudioBody(file(), language, options)

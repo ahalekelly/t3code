@@ -1,6 +1,10 @@
 import * as Schema from "effect/Schema";
 import { azureQuotaRefill } from "@t3tools/shared/azureSpeech";
-import { speechRecognitionWords } from "@t3tools/shared/speech";
+import {
+  latestMaiTranscribeVersion,
+  OPENROUTER_TRANSCRIPTION_CATALOG_URL,
+  speechRecognitionWords,
+} from "@t3tools/shared/speech";
 import type { UploadOptions, UploadResult } from "expo-file-system";
 
 import {
@@ -26,18 +30,45 @@ export interface CloudTranscriptionIO {
     url: string,
     options: UploadOptions,
   ) => Promise<UploadResult>;
+  readonly fetchJson: (url: string) => Promise<unknown>;
   readonly log: (event: string, fields?: VoiceInputLogFields) => void;
 }
 
 const isVoiceTranscriptionError = Schema.is(VoiceTranscriptionError);
+
+const decodeModelList = Schema.decodeUnknownSync(
+  Schema.Struct({ data: Schema.Array(Schema.Struct({ id: Schema.String })) }),
+);
+const MODEL_TTL_MS = 60 * 60 * 1000;
+let latestMaiModel: { readonly name: string; readonly expires: number } | undefined;
+
+/** Azure has no "latest" name or keyless model list, but OpenRouter lists the models it serves. */
+async function resolveLatestMaiModel(io: CloudTranscriptionIO): Promise<string> {
+  if (latestMaiModel && latestMaiModel.expires > Date.now()) return latestMaiModel.name;
+  try {
+    const { data } = decodeModelList(await io.fetchJson(OPENROUTER_TRANSCRIPTION_CATALOG_URL));
+    const version = latestMaiTranscribeVersion(data.map(({ id }) => id));
+    if (version === undefined) throw new Error("No MAI-Transcribe model is listed.");
+    latestMaiModel = { name: `MAI-Transcribe-${version}`, expires: Date.now() + MODEL_TTL_MS };
+    return latestMaiModel.name;
+  } catch (cause) {
+    // An outage of the list must not stop dictation that already knows a model.
+    if (latestMaiModel) return latestMaiModel.name;
+    throw new VoiceTranscriptionError({
+      code: "transcription-failed",
+      message: `The latest MAI-Transcribe model could not be looked up: ${String(cause)}`,
+    });
+  }
+}
 
 const PROVIDERS = {
   openai: {
     url: "https://api.openai.com/v1/audio/transcriptions",
     fieldName: "file",
     headers: (apiKey: string) => ({ Authorization: `Bearer ${apiKey}` }),
-    parameters: (locale: string, phrases: readonly string[]) => ({
-      model: "gpt-transcribe",
+    resolveModel: async () => "gpt-transcribe",
+    parameters: (model: string, locale: string, phrases: readonly string[]) => ({
+      model,
       language: locale.split(/[-_]/)[0] ?? locale,
       response_format: "json",
       // Expo's upload takes one value per field name, so the terms can't repeat `keywords[]`.
@@ -45,17 +76,18 @@ const PROVIDERS = {
     }),
     readText: (body: Record<string, unknown>) => body.text,
   },
-  // MAI-Transcribe-2 detects the language itself. West US 2 serves MAI-Transcribe and the MAI
+  // MAI-Transcribe detects the language itself. West US 2 serves MAI-Transcribe and the MAI
   // voices, so one key covers both.
   azure: {
     url: "https://westus2.api.cognitive.microsoft.com/speechtotext/transcriptions:transcribe?api-version=2025-10-15",
     fieldName: "audio",
     headers: (apiKey: string) => ({ "Ocp-Apim-Subscription-Key": apiKey }),
-    parameters: (_locale: string, phrases: readonly string[]) => ({
+    resolveModel: resolveLatestMaiModel,
+    parameters: (model: string, _locale: string, phrases: readonly string[]) => ({
       definition: JSON.stringify({
         enhancedMode: {
           enabled: true,
-          model: "MAI-Transcribe-2",
+          model,
           // Drops fillers and false starts, as dictation wants.
           modelOptions: { transcribeStyle: "clean" },
         },
@@ -89,13 +121,26 @@ export function createCloudVoiceTranscriber(
   return {
     prepare: async ({ signal }: VoiceTranscriptionOptions): Promise<PreparedVoiceTranscription> => {
       throwIfVoiceTranscriptionAborted(signal);
+      const { resolveModel } = PROVIDERS[source];
+      // Looked up while recording, so it adds no wait; a failure is retried before the upload.
+      const model = resolveModel(io);
+      void model.catch(() => {});
       const locale = Intl.DateTimeFormat().resolvedOptions().locale;
       return {
         locale,
         transcribe: async (uri, options) => {
           throwIfVoiceTranscriptionAborted(options.signal);
-          return io.withUploadRecording(uri, (ogg) =>
-            transcribe(io, source, ogg, locale, phrases, apiKeys, options),
+          return io.withUploadRecording(uri, async (ogg) =>
+            transcribe(
+              io,
+              source,
+              ogg,
+              await model.catch(() => resolveModel(io)),
+              locale,
+              phrases,
+              apiKeys,
+              options,
+            ),
           );
         },
       };
@@ -107,6 +152,7 @@ async function transcribe(
   io: CloudTranscriptionIO,
   source: CloudTranscriptionSource,
   uri: string,
+  model: string,
   locale: string,
   phrases: readonly string[],
   apiKeys: readonly string[],
@@ -127,7 +173,7 @@ async function transcribe(
       // OpenAI documents Ogg Opus; MAI-Transcribe reads it too.
       mimeType: "audio/ogg",
       headers: provider.headers(apiKey),
-      parameters: provider.parameters(locale, phrases),
+      parameters: provider.parameters(model, locale, phrases),
     } as const;
     // A reused connection the provider already closed fails at once, and iOS never retries a POST.
     const result =
