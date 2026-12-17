@@ -9,7 +9,11 @@ import {
   worktreeSetupAgentStarted,
   worktreeSetupSettledTurn,
 } from "@t3tools/client-runtime/worktree-setup";
-import { resolveUserMessagePresentation } from "@t3tools/client-runtime/user-message";
+import {
+  isSteerIntent,
+  isUnreadSteer,
+  resolveUserMessagePresentation,
+} from "@t3tools/client-runtime/user-message";
 import {
   isLiveSubagentTurnItem,
   createSubagentWakeMatcher,
@@ -1010,8 +1014,7 @@ function timelineEntryIsSteer(entry: TimelineEntry): boolean {
   return (
     entry.kind === "message" &&
     entry.message.role === "user" &&
-    (entry.message.inputIntent === "steer" ||
-      entry.message.inputIntent === "promoted_queued_to_steer")
+    isSteerIntent(entry.message.inputIntent)
   );
 }
 
@@ -1813,8 +1816,25 @@ function timelineRowEntries(
   return withoutSubagentDelegationRows(settleSupersededReasoning(shown));
 }
 
+/** Unread steers follow the live activity row, so the rest derives as if they were not there. */
+function splitUnreadSteers(entries: ReadonlyArray<TimelineEntry>) {
+  const isUnread = (entry: TimelineEntry) =>
+    entry.kind === "message" &&
+    isUnreadSteer({
+      inputIntent: entry.message.inputIntent,
+      projectedItem: entry.projectedItem,
+    });
+  const start = entries.findLastIndex((entry) => !isUnread(entry)) + 1;
+  return {
+    timelineEntries: start === entries.length ? entries : entries.slice(0, start),
+    unreadSteers: entries
+      .slice(start)
+      .filter((entry): entry is Extract<TimelineEntry, { kind: "message" }> => isUnread(entry)),
+  };
+}
+
 function deriveTimelineTurnFolds(
-  input: Pick<
+  fullInput: Pick<
     MessagesTimelineRowsInput,
     | "timelineEntries"
     | "latestRun"
@@ -1825,7 +1845,11 @@ function deriveTimelineTurnFolds(
     | "revealedMessageId"
   >,
 ) {
-  if (input.toolCallVisibility === "zen") return new Map<string, TurnFold>();
+  if (fullInput.toolCallVisibility === "zen") return new Map<string, TurnFold>();
+  const input = {
+    ...fullInput,
+    timelineEntries: splitUnreadSteers(fullInput.timelineEntries).timelineEntries,
+  };
   const timelineEntries = timelineRowEntries(input);
   const unsettledRunId = deriveUnsettledRunId(input.latestRun ?? null, input.runningRunId ?? null);
   const activeVisualResponseRunIds = deriveActiveVisualResponseRunIds({
@@ -1852,7 +1876,7 @@ function deriveTimelineTurnFolds(
 }
 
 export function deriveMessagesTimelineRows(
-  input: {
+  fullInput: {
     locale?: string;
     timelineEntries: ReadonlyArray<TimelineEntry>;
     pendingApprovalRequestIds?: ReadonlySet<RuntimeRequestId>;
@@ -1876,6 +1900,8 @@ export function deriveMessagesTimelineRows(
   },
   resolve: MessageResolver = m,
 ): MessagesTimelineRow[] {
+  const { unreadSteers, ...read } = splitUnreadSteers(fullInput.timelineEntries);
+  const input = { ...fullInput, ...read };
   const timelineEntries = timelineRowEntries(input);
   const embeddedResultRunIds = new Set<RunId>();
   for (const entry of timelineEntries) {
@@ -2751,6 +2777,20 @@ export function deriveMessagesTimelineRows(
   const result = attachTrailingToolGroupsToAssistant(
     attachCreatedThreadSummaries(nextRows, timelineEntries, collapsedFoldMemberIds),
   );
+  for (const { id, createdAt, message, projectedItem } of unreadSteers) {
+    result.push({
+      kind: "message",
+      id,
+      createdAt,
+      message,
+      ...(projectedItem === undefined ? {} : { projectedItem }),
+      showAssistantMeta: false,
+      suppressEmptyResponse: false,
+      showAssistantCopyButton: false,
+      assistantCopyStreaming: false,
+      revertTurnCount: undefined,
+    });
+  }
   return result.map((row, index) => {
     if (timelineRowIsWorkLog(row) && timelineRowIsWorkLog(result[index + 1])) {
       return { ...row, continuesWorkLog: true };
@@ -2777,7 +2817,7 @@ function timelineRowIsOwnUserMessage(
 }
 
 function messageIsSteer(message: ChatMessage): boolean {
-  return message.inputIntent === "steer" || message.inputIntent === "promoted_queued_to_steer";
+  return isSteerIntent(message.inputIntent);
 }
 
 function timelineRowIsWorkLog(row: MessagesTimelineRow | undefined): boolean {
