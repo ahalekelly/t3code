@@ -25,7 +25,11 @@ import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 
 import * as ServerSettings from "../serverSettings.ts";
-import { makeSpeechTextCorrector, normalizeSpeechCustomWords } from "./customWords.ts";
+import {
+  makeSpeechTextCorrector,
+  normalizeSpeechCustomWords,
+  soundMatchedWords,
+} from "./customWords.ts";
 import * as SpeechCleanupTagger from "./cleanup/CleanupTagger.ts";
 import { removeSpeechFillerWords } from "./fillerWords.ts";
 import {
@@ -781,7 +785,7 @@ const make = Effect.gen(function* () {
               }),
             );
             const correct = makeSpeechTextCorrector(
-              vocabularyFor(inference).length > 0 ? [] : customWords,
+              vocabularyFor(inference).length > 0 ? [] : soundMatchedWords(dictionary),
               dictionary,
             );
             return yield* finalizeTranscript(
@@ -867,7 +871,7 @@ const make = Effect.gen(function* () {
       ...options,
       speechCustomWords: dictionary,
     });
-    let correct = makeSpeechTextCorrector(customWords, dictionary);
+    let correct = makeSpeechTextCorrector(soundMatchedWords(dictionary), dictionary);
     const modelPath = yield* installedModelPath(definition);
     const installedVadPath = yield* store.installedPath(SILERO_VAD);
     let streamModel = yield* attempt(operation, () =>
@@ -897,7 +901,10 @@ const make = Effect.gen(function* () {
         options.speechSilenceFiltering,
         vadPath,
       );
-      correct = makeSpeechTextCorrector(vocabulary ? [] : customWords, dictionary);
+      correct = makeSpeechTextCorrector(
+        vocabulary ? [] : soundMatchedWords(dictionary),
+        dictionary,
+      );
       started = true;
     };
     // Audio already fed is kept so a CPU restart can replay it; the limit caps it at one recording.

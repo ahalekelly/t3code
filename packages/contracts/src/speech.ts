@@ -175,6 +175,11 @@ export const SpeechCustomWords = Schema.Array(
   }),
 );
 export type SpeechCustomWords = typeof SpeechCustomWords.Type;
+/** The words a shared dictionary starts with; people can remove them. */
+export const DEFAULT_SPEECH_CUSTOM_WORDS: SpeechCustomWords = [
+  { term: "Claude", aliases: [] },
+  { term: "GPT", aliases: [] },
+];
 
 export const SpeechAcceleration = Schema.Union([
   Schema.Literal("auto"),
