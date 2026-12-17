@@ -197,6 +197,28 @@ index c56e98e97c71249ffec01b182302d2c2e66d5122..f94541c2dc6785e258d61261af685c43
      /*
          TODO list
  
+diff --git a/android/src/main/java/com/horcrux/svg/RenderableViewManager.java b/android/src/main/java/com/horcrux/svg/RenderableViewManager.java
+index 06095e45f25703137cc9c6c7b75ab77264550a0b..dd8aabbdb949d49c5c64a342af58822f12b1bd31 100644
+--- a/android/src/main/java/com/horcrux/svg/RenderableViewManager.java
++++ b/android/src/main/java/com/horcrux/svg/RenderableViewManager.java
+@@ -374,8 +374,15 @@ class VirtualViewManager<V extends VirtualView> extends ViewGroupManager<Virtual
+     if (pointerEventsStr == null) {
+       view.setPointerEvents(PointerEvents.AUTO);
+     } else {
+-      PointerEvents pointerEvents =
+-          PointerEvents.valueOf(pointerEventsStr.toUpperCase(Locale.US).replace("-", "_"));
++      PointerEvents pointerEvents;
++      try {
++        pointerEvents =
++            PointerEvents.valueOf(pointerEventsStr.toUpperCase(Locale.US).replace("-", "_"));
++      } catch (IllegalArgumentException e) {
++        // an SVG keyword without a React Native equivalent (e.g. "all") falls back instead of
++        // crashing
++        pointerEvents = PointerEvents.AUTO;
++      }
+       view.setPointerEvents(pointerEvents);
+     }
+   }
 diff --git a/android/src/main/java/com/horcrux/svg/SVGLength.java b/android/src/main/java/com/horcrux/svg/SVGLength.java
 index 5fe876b22ec20890ab561d2315c56d29646491bb..edfff3fc88ee2ea1cae42dc3d23024e59b25cdb5 100644
 --- a/android/src/main/java/com/horcrux/svg/SVGLength.java
@@ -321,6 +343,24 @@ index b6e0a3892eb5416b1badf447d4f8c4e4baef828c..4660fb4b7b49ec44e78fb413a543dd5f
            builder.setWeight(weight);
            builder.setItalic(isItalic);
            typeface = builder.build();
+diff --git a/android/src/main/java/com/horcrux/svg/TextView.java b/android/src/main/java/com/horcrux/svg/TextView.java
+index fdf5cb2a063ad4578ae99b563f428636a848d4d9..0f014208105fc298cad3c11b77fc2dcba5c701d2 100644
+--- a/android/src/main/java/com/horcrux/svg/TextView.java
++++ b/android/src/main/java/com/horcrux/svg/TextView.java
+@@ -71,7 +71,12 @@ class TextView extends GroupView {
+   }
+ 
+   public void setMethod(@Nullable String alignment) {
+-    mAlignmentBaseline = AlignmentBaseline.getEnum(alignment);
++    try {
++      mAlignmentBaseline = AlignmentBaseline.getEnum(alignment);
++    } catch (IllegalArgumentException e) {
++      // an unknown alignment (e.g. alignment-baseline="inherit") falls back instead of crashing
++      mAlignmentBaseline = AlignmentBaseline.baseline;
++    }
+     invalidate();
+   }
+ 
 diff --git a/apple/Text/RNSVGGlyphContext.mm b/apple/Text/RNSVGGlyphContext.mm
 index 7e6d475be0e8489ce0c23d3cedb8742e7b2b9357..1c98e26ab70c2496a92c5a01fd9da075affe07fe 100644
 --- a/apple/Text/RNSVGGlyphContext.mm
