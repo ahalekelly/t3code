@@ -23,15 +23,19 @@ const SILENT_LEVELS: ReadonlyArray<number> = Array<number>(VOICE_WAVEFORM_SAMPLE
 export type SpeechVocabulary = ReturnType<typeof resolveSpeechVocabulary>;
 
 /** A project's dictionary, with its name as a hint. Mobile has no personal dictionary. */
-export function projectSpeechVocabulary(project: {
-  readonly settings: ServerSettings;
-  readonly id: ProjectId;
-  readonly title: string;
-}): SpeechVocabulary {
+export function projectSpeechVocabulary(
+  project: {
+    readonly settings: ServerSettings;
+    readonly id: ProjectId;
+    readonly title: string;
+  },
+  threadTerms: readonly string[],
+): SpeechVocabulary {
   return resolveSpeechVocabulary({
     personal: [],
     project: resolveProjectSettings(project.settings, project.id).settings.speechProjectCustomWords,
     hints: [project.title],
+    threadTerms,
   });
 }
 

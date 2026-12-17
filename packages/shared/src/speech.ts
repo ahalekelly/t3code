@@ -1,4 +1,5 @@
 import {
+  type OrchestrationV2ProjectedTurnItem,
   SPEECH_MAX_OPTIONS_BYTES,
   SpeechTranscriptionOptions,
   type SpeechCustomWords,
@@ -185,8 +186,13 @@ const vocabularyKey = (value: string) => value.trim().normalize("NFC").toLocaleL
 export function resolveSpeechVocabulary(input: {
   readonly personal: SpeechCustomWords;
   readonly project: SpeechCustomWords;
-  readonly hints?: ReadonlyArray<string>;
-}): { readonly speechCustomWords: SpeechCustomWords; readonly speechHints: string[] } {
+  readonly hints: ReadonlyArray<string>;
+  readonly threadTerms: ReadonlyArray<string>;
+}): {
+  readonly speechCustomWords: SpeechCustomWords;
+  readonly speechHints: string[];
+  readonly speechThreadTerms: string[];
+} {
   const seen = new Set<string>();
   const speechCustomWords = [...input.project, ...input.personal]
     .flatMap(({ term, aliases }) => {
@@ -204,13 +210,85 @@ export function resolveSpeechVocabulary(input: {
     speechCustomWords.flatMap(({ term, aliases }) => [term, ...aliases].map(vocabularyKey)),
   );
   // A hint that is already a dictionary entry keeps that entry and its aliases in place.
-  const speechHints = (input.hints ?? []).flatMap((hint) => {
-    const term = hint.replace(/\s+/g, " ").trim();
-    if (term.length === 0 || term.length > 50 || known.has(vocabularyKey(term))) return [];
-    known.add(vocabularyKey(term));
-    return [term];
-  });
-  return { speechCustomWords, speechHints };
+  const unknownTerms = (terms: ReadonlyArray<string>) =>
+    terms.flatMap((value) => {
+      const term = value.replace(/\s+/g, " ").trim();
+      if (term.length === 0 || term.length > 50 || known.has(vocabularyKey(term))) return [];
+      known.add(vocabularyKey(term));
+      return [term];
+    });
+  const speechHints = unknownTerms(input.hints);
+  return { speechCustomWords, speechHints, speechThreadTerms: unknownTerms(input.threadTerms) };
+}
+
+/** Most important first, cut to the 100 terms that cloud providers such as xAI accept. */
+export function speechRecognitionWords(
+  options: Pick<
+    SpeechTranscriptionOptions,
+    "speechCustomWords" | "speechHints" | "speechThreadTerms"
+  >,
+  accepts: (term: string) => boolean = () => true,
+): string[] {
+  const words = new Set([
+    ...(options.speechHints ?? []),
+    ...options.speechCustomWords.map(({ term }) => term),
+    ...(options.speechThreadTerms ?? []),
+  ]);
+  return [...words].filter(accepts).slice(0, 100);
+}
+
+const INLINE_CODE = /`([^`\n]+)`/g;
+const SPOKEN_CODE = /^\p{L}[\p{L}\p{M}\p{N}_.-]*(?: [\p{L}\p{N}][\p{L}\p{M}\p{N}_.-]*){0,2}$/u;
+const WORD = /[\p{L}\p{N}][\p{L}\p{M}\p{N}_-]*/gu;
+// Capitals after the first letter (GitHub, iOS, MCP) or letters mixed with digits (T3, gpt-4o).
+const UNUSUAL_SHAPE = /^\p{L}.*\p{Lu}|^\p{L}.*\p{N}/u;
+const CAPITALIZED = /^\p{Lu}\p{Ll}{2,}$/u;
+const MID_SENTENCE = /[\p{Ll}\p{N},] $/u;
+const VERSION_OR_ID = /^v\d|\d{5}|^(?=.*\d)[0-9a-f-]{7,}$/i;
+
+/**
+ * Product names, identifiers and acronyms from the thread's last messages, most used and most recent
+ * first. Dictated messages are left out, since they can hold the misheard spelling.
+ */
+export function speechThreadTerms(
+  items: ReadonlyArray<Pick<OrchestrationV2ProjectedTurnItem, "item">>,
+): string[] {
+  const messages = items
+    .flatMap(({ item }) =>
+      item.type === "assistant_message" || (item.type === "user_message" && !item.context?.dictated)
+        ? [item.text]
+        : [],
+    )
+    .slice(-20)
+    .reverse();
+  const scores = new Map<string, { readonly term: string; score: number }>();
+  for (const [age, message] of messages.entries()) {
+    const add = (term: string) => {
+      if (term.length < 2 || term.length > 40 || VERSION_OR_ID.test(term)) return;
+      const key = vocabularyKey(term);
+      const entry = scores.get(key) ?? { term, score: 0 };
+      entry.score += 1 / (age + 1);
+      scores.set(key, entry);
+    };
+    const prose = message
+      .replace(/```[\s\S]*?(?:```|$)/g, "\n")
+      .replace(/\]\([^)\n]*\)/g, "]")
+      .replace(/\S*(?:\/\S*){2,}/g, "\n")
+      .replace(INLINE_CODE, (_, code: string) => {
+        if (SPOKEN_CODE.test(code)) add(code);
+        return "\n";
+      });
+    for (const match of prose.matchAll(WORD)) {
+      const word = match[0].replace(/[-_]+$/, "");
+      const before = prose.slice(Math.max(0, match.index - 2), match.index);
+      if (UNUSUAL_SHAPE.test(word) || (CAPITALIZED.test(word) && MID_SENTENCE.test(before)))
+        add(word);
+    }
+  }
+  return [...scores.values()]
+    .sort((left, right) => right.score - left.score)
+    .slice(0, 50)
+    .map(({ term }) => term);
 }
 
 /** Rounds Float32 samples to the 16-bit PCM a live stream sends, halving its bytes. */

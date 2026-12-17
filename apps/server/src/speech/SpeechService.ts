@@ -10,7 +10,7 @@ import {
 } from "@t3tools/contracts/speech";
 import { makeVoiceDecoder } from "@t3tools/shared/m4a";
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import { speechPcm16ToFloat32 } from "@t3tools/shared/speech";
+import { speechPcm16ToFloat32, speechRecognitionWords } from "@t3tools/shared/speech";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -27,11 +27,7 @@ import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 
 import * as ServerSettings from "../serverSettings.ts";
-import {
-  makeSpeechTextCorrector,
-  normalizeSpeechCustomWords,
-  speechRecognitionWords,
-} from "./customWords.ts";
+import { makeSpeechTextCorrector, normalizeSpeechCustomWords } from "./customWords.ts";
 import * as SpeechCleanupTagger from "./cleanup/CleanupTagger.ts";
 import { removeSpeechFillerWords } from "./fillerWords.ts";
 import {
@@ -779,7 +775,10 @@ const make = Effect.gen(function* () {
             });
             const vadPath = yield* silenceModelPath(loaded, options, false);
             const customWords = normalizeSpeechCustomWords(options.speechCustomWords).terms;
-            const recognitionWords = speechRecognitionWords(options.speechHints, customWords);
+            const recognitionWords = speechRecognitionWords({
+              ...options,
+              speechCustomWords: customWords.map((term) => ({ term, aliases: [] })),
+            });
             // The vocabulary capability guarantees plain transcription, not translation.
             const vocabularyFor = (inference: LoadedModel) =>
               inference.supportsVocabulary && !translateToEnglish ? recognitionWords : [];
@@ -914,7 +913,10 @@ const make = Effect.gen(function* () {
     if (downloading?.modelId === definition.id) return yield* new SpeechBusyError({ operation });
     const language = effectiveSpeechLanguage(definition, options.speechLanguage);
     const customWords = normalizeSpeechCustomWords(options.speechCustomWords).terms;
-    const recognitionWords = speechRecognitionWords(options.speechHints, customWords);
+    const recognitionWords = speechRecognitionWords({
+      ...options,
+      speechCustomWords: customWords.map((term) => ({ term, aliases: [] })),
+    });
     let correct: (text: string) => string = (text) => text;
     const [modelPath, installedVadPath] = yield* Effect.all(
       [installedModelPath(definition), store.installedPath(SILERO_VAD)],

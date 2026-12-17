@@ -29,6 +29,7 @@ import {
   cloudSpeechLanguages,
   effectiveSpeechLanguage,
   encodeSpeechWav,
+  speechRecognitionWords,
 } from "@t3tools/shared/speech";
 import * as Context from "effect/Context";
 import * as ByteSize from "effect/ByteSize";
@@ -47,7 +48,7 @@ import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage";
 import { isEncodableFormat, MAX_SYNTHESIS_BYTES, streamingMp3Encoder } from "./synthesisAudio.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { requireSettingsSecret } from "../secrets/settingsSecretValue.ts";
-import { applySpeechAliases, speechRecognitionWords } from "./customWords.ts";
+import { applySpeechAliases } from "./customWords.ts";
 import { removeSpeechFillerWords } from "./fillerWords.ts";
 import { decodeSpeechPcm, SpeechInvalidAudioError } from "./SpeechService.ts";
 import { alignedWords, mp3Duration, type CharacterAlignment } from "./synthesisTimings.ts";
@@ -254,8 +255,7 @@ function elevenLabsAudioBody(audio: File, language: string, options: SpeechTrans
   if (language !== "auto") form.set("language_code", language);
   // Scribe accepts key terms of up to 50 characters and five words.
   for (const term of speechRecognitionWords(
-    options.speechHints,
-    options.speechCustomWords.map(({ term }) => term),
+    options,
     (term) => term.length <= 50 && term.split(/\s+/).length <= 5,
   )) {
     form.append("keyterms", term);
@@ -275,8 +275,7 @@ function audioBody(
   form.set("model", endpoints[provider].model);
   if (language !== "auto") form.set(provider === "openai" ? "languages[]" : "language", language);
   for (const term of speechRecognitionWords(
-    options.speechHints,
-    options.speechCustomWords.map(({ term }) => term),
+    options,
     provider === "openai" ? (term) => !/[<>\r\n]/.test(term) : undefined,
   )) {
     form.append(provider === "openai" ? "keywords[]" : "keyterm", term);

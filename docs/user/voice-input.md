@@ -55,6 +55,7 @@ The **Model** line downloads the selected model. To pick another, open **Advance
 
 - **Language & translation**: Pick a language or **Auto** (plus **Translate to English** where supported).
 - **Personal & project dictionaries**: Add custom terms and common misspelling aliases in **Settings → Voice** (device-level) or scoped to a project/environment under **Advanced → Dictionary** (up to 100 combined entries; project entries take priority). The mobile app uses only the project's dictionary.
+- **Words from the thread**: Dictation also picks up product names, acronyms, and identifiers from the thread's recent messages, so they need no dictionary entry. They go to the service that transcribes your recording. Messages you dictated are skipped. Apple Speech, OpenRouter, and some local models can't use them.
 - **Silence filtering & filler removal**: Skip silence (on by default) and strip hesitation words.
 - **Transcript cleanup** (off by default): Sends the finished transcript and surrounding draft text (never audio) to your [text generation model](./text-generation.md) (or a dedicated **Cleanup model**) to fix punctuation, numbers, and spoken self-corrections (optionally using a custom **Correction cue** like "scratch that"). Press **Skip** during cleanup to insert raw text.
 

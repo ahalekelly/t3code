@@ -338,16 +338,6 @@ export function applySpeechAliases(text: string, words: SpeechCustomWords): stri
   return corrector(text);
 }
 
-/** Hints first, so they survive the 100-term cap that cloud providers such as xAI enforce. */
-export const speechRecognitionWords = (
-  hints: readonly string[] | undefined,
-  terms: readonly string[],
-  accepts?: (term: string) => boolean,
-): string[] => {
-  const words = [...new Set([...(hints ?? []), ...terms])];
-  return (accepts ? words.filter(accepts) : words).slice(0, 100);
-};
-
 const normalizeWord = (word: string) => word.replace(/\s+/g, " ").trim();
 
 export function normalizeSpeechCustomWords(words: SpeechCustomWords) {
