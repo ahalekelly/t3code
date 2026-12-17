@@ -78,11 +78,14 @@ import {
   threadTriagePermitted,
   useOrchestrationCommand,
 } from "../../state/use-orchestration-command";
+import { BackgroundSubagentCards } from "./BackgroundSubagentCards";
 import {
   backgroundWorkNowItem,
+  backgroundWorkOf,
   childInputNowItem,
   goalNowItem,
   runStopNowItem,
+  StopBackgroundWorkButton,
 } from "./ThreadActivityBanners";
 import { useForceStopThread } from "./useForceStopThread";
 import { useAtomValue } from "@effect/atom-react";
@@ -128,8 +131,8 @@ interface ThreadLifecycleInput {
   readonly isWorking: boolean;
   /** Also true while the server prepares, starts, or queues a run this client did not send. */
   readonly runIsLive: boolean;
-  readonly pendingBackgroundTasks: Parameters<typeof backgroundWorkNowItem>[0]["tasks"];
-  readonly turnItems: Parameters<typeof backgroundWorkNowItem>[0]["turnItems"];
+  readonly pendingBackgroundTasks: Parameters<typeof backgroundWorkOf>[0];
+  readonly turnItems: Parameters<typeof backgroundWorkOf>[1];
   readonly activePendingApproval: PendingThreadRequests["activePendingApproval"];
   readonly activePendingUserInput: PendingThreadRequests["activePendingUserInput"];
   readonly localCheckoutBranchMismatch: {
@@ -653,17 +656,35 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
           onForceStop: () => void forceStop.forceStopThread(activeThread.id, runStop.runId),
         })
       : null;
+  const backgroundWork = backgroundWorkOf(activeBackgroundTasks, turnItems);
+  const subagentItems = backgroundWork.flatMap(({ item }) =>
+    item?.type === "subagent" ? [item] : [],
+  );
+  const otherWork = backgroundWork.filter(({ item }) => item?.type !== "subagent");
+  const backgroundStop = {
+    // Interrupt stops the active run first, not this work; the composer owns that Stop.
+    disabled: runIsLive || !canOperateThread || isStoppingBackgroundWork,
+    stopping: isStoppingBackgroundWork,
+    all: subagentItems.length > 0 && backgroundWork.length > 1,
+    onStop: handleStopBackgroundWorkStable,
+  };
+  const subagentsNow =
+    subagentItems.length > 0 ? (
+      <BackgroundSubagentCards
+        environmentId={environmentId}
+        items={subagentItems}
+        canOperate={canOperateThread}
+        threadStop={backgroundStop}
+        onOpenThread={onOpenRelatedThreadStable}
+      />
+    ) : null;
   const backgroundWorkNow = activeThread
     ? backgroundWorkNowItem(
         {
           environmentId,
           threadId: activeThread.id,
-          tasks: activeBackgroundTasks,
-          turnItems,
-          // Interrupt stops the active run first, not this work; the composer owns that Stop.
-          stopDisabled: runIsLive || !canOperateThread || isStoppingBackgroundWork,
-          stopping: isStoppingBackgroundWork,
-          onStop: handleStopBackgroundWorkStable,
+          work: otherWork,
+          stop: <StopBackgroundWorkButton {...backgroundStop} />,
           onOpenThread: onOpenRelatedThreadStable,
         },
         messages,
@@ -797,6 +818,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
     activeBranchMismatchKey,
     // A Stop that went unanswered needs the user; one in progress is the thread's work.
     attentionNow: runStop?.state === "unresponsive" ? runStopNow : childInputNow,
+    subagentsNow,
     workNow: runStop?.state === "stopping" ? runStopNow : backgroundWorkNow,
     childInputNow,
     goalNow,
