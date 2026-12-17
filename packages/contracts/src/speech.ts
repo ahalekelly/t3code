@@ -108,7 +108,7 @@ export const CloudSpeechModelId = Schema.String.check(
 );
 export type CloudSpeechModelId = typeof CloudSpeechModelId.Type;
 /** The OpenRouter model dictation starts with; it is changed in voice settings afterwards. */
-export const DEFAULT_OPENROUTER_TRANSCRIPTION_MODEL = "openai/whisper-large-v3-turbo";
+export const DEFAULT_OPENROUTER_TRANSCRIPTION_MODEL = "microsoft/mai-transcribe-2.5";
 export const CloudSpeechModel = Schema.Struct({ id: CloudSpeechModelId, name: Schema.String });
 export type CloudSpeechModel = typeof CloudSpeechModel.Type;
 export const CloudSpeechModels = Schema.Struct({ models: Schema.Array(CloudSpeechModel) });
