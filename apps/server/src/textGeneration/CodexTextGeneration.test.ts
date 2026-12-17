@@ -53,8 +53,8 @@ interface FakeCodexInput {
   requireServiceTier?: string;
   requireReasoningEffort?: string;
   forbidReasoningEffort?: boolean;
-  requireArg?: string;
-  forbidArg?: string;
+  requireArgs?: ReadonlyArray<string>;
+  forbidArgs?: ReadonlyArray<string>;
   stdinMustContain?: string;
   stdinMustNotContain?: string;
   mcpServers?: ReadonlyArray<{ name: string; enabled: boolean }> | number;
@@ -73,8 +73,8 @@ function makeFakeCodexBinary(dir: string, input: FakeCodexInput) {
     requireServiceTier: input.requireServiceTier ?? null,
     requireReasoningEffort: input.requireReasoningEffort ?? null,
     forbidReasoningEffort: input.forbidReasoningEffort ?? false,
-    requireArg: input.requireArg ?? null,
-    forbidArg: input.forbidArg ?? null,
+    requireArgs: input.requireArgs ?? [],
+    forbidArgs: input.forbidArgs ?? [],
     stdinMustContain: input.stdinMustContain ?? null,
     stdinMustNotContain: input.stdinMustNotContain ?? null,
     mcpServers: input.mcpServers ?? [],
@@ -183,11 +183,11 @@ function makeFakeCodexBinary(dir: string, input: FakeCodexInput) {
         '  fail("output path is not canonical: " + outputPath, 16);',
         "}",
         'if (check.requireInstructions !== null && !instructions.includes(check.requireInstructions)) fail("missing writer task", 11);',
-        "if (check.requireArg !== null && !originalArgs.includes(` ${check.requireArg} `)) {",
-        '  fail("missing arg: " + check.requireArg, 8);',
+        "for (const arg of check.requireArgs) {",
+        '  if (!originalArgs.includes(` ${arg} `)) fail("missing arg: " + arg, 8);',
         "}",
-        "if (check.forbidArg !== null && originalArgs.includes(` ${check.forbidArg} `)) {",
-        '  fail("forbidden arg: " + check.forbidArg, 9);',
+        "for (const arg of check.forbidArgs) {",
+        '  if (originalArgs.includes(` ${arg} `)) fail("forbidden arg: " + arg, 9);',
         "}",
         'if (check.requireImage && !seenImage) fail("missing --image input", 2);',
         "if (",
@@ -320,7 +320,7 @@ it.layer(layerCodexTextGenerationTest)("CodexTextGeneration", (it) => {
           output: JSON.stringify({ title: "Live title" }),
           models,
           ...(defaultModel ? { defaultModel } : {}),
-          requireArg: `--model ${expected}`,
+          requireArgs: [`--model ${expected}`],
         },
         (textGeneration) =>
           Effect.gen(function* () {
@@ -341,14 +341,16 @@ it.layer(layerCodexTextGenerationTest)("CodexTextGeneration", (it) => {
         launchArgs: "--config 'developer_instructions=\"Use TEAM: as the PR title prefix\"'",
         requiredCwd: process.cwd(),
         requireInstructions: "Use TEAM: as the PR title prefix",
-        forbidArg: "--config features.shell_tool=false",
+        forbidArgs: ["--config features.shell_tool=false"],
         mcpServers: [
           { name: "augmenter", enabled: true },
           { name: "my.server", enabled: true },
           { name: "already-off", enabled: false },
         ],
-        requireArg:
-          'exec --config mcp_servers={"augmenter"={enabled=false},"my.server"={enabled=false}} --config developer_instructions="Use',
+        requireArgs: [
+          "--config features.plugins=false --config features.apps=false",
+          'exec --config mcp_servers={"augmenter"={enabled=false},"my.server"={enabled=false}}',
+        ],
       },
       (textGeneration) =>
         Effect.gen(function* () {
@@ -378,8 +380,8 @@ it.layer(layerCodexTextGenerationTest)("CodexTextGeneration", (it) => {
           output: JSON.stringify({ title: "Remove default shapes" }),
           cliVersion,
           ...(expected
-            ? { requireArg: "--thread-source thread_title" }
-            : { forbidArg: "--thread-source" }),
+            ? { requireArgs: ["--thread-source thread_title"] }
+            : { forbidArgs: ["--thread-source"] }),
         },
         (textGeneration) =>
           Effect.gen(function* () {
@@ -418,8 +420,8 @@ it.layer(layerCodexTextGenerationTest)("CodexTextGeneration", (it) => {
       {
         output: JSON.stringify({ title: "Hookless title" }),
         launchArgs: "--config features.hooks=true --enable hooks",
-        requireArg: "--config features.codex_hooks=false --config features.hooks=false",
-        forbidArg: "--enable",
+        requireArgs: ["--config features.codex_hooks=false --config features.hooks=false"],
+        forbidArgs: ["--enable"],
       },
       (textGeneration) =>
         Effect.gen(function* () {
@@ -468,8 +470,8 @@ it.layer(layerCodexTextGenerationTest)("CodexTextGeneration", (it) => {
           body: "",
         }),
         launchArgs: "--strict-config --oss --local-provider ollama --listen off",
-        requireArg: "--strict-config --oss --local-provider ollama",
-        forbidArg: "--listen",
+        requireArgs: ["--strict-config --oss --local-provider ollama"],
+        forbidArgs: ["--listen"],
       },
       (textGeneration) =>
         textGeneration.generateCommitMessage({
