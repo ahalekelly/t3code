@@ -24,7 +24,7 @@ export type ThreadListStatusInput = Pick<
   | "runtime"
   | "blockedOnThreadWait"
   | "connectionPhase"
-  | "remoteWorking"
+  | "subagentWorking"
 > & {
   readonly pendingBackgroundTasks?: EnvironmentThreadShell["pendingBackgroundTasks"] | undefined;
 };
@@ -62,22 +62,21 @@ export function resolveThreadListStatus(thread: ThreadListStatusInput): ThreadLi
   }
   const connectionStatus = resolveThreadConnectionStatus(thread);
   if (connectionStatus !== null) return connectionStatus;
-  if (thread.runtime?.status === "running" && thread.blockedOnThreadWait === true) {
-    return "waiting";
-  }
+  const blocked = thread.runtime?.status === "running" && thread.blockedOnThreadWait === true;
   if (thread.runtime?.status === "preparing") {
     return "preparing";
   }
   if (
+    !blocked &&
     thread.runtime !== null &&
     ["queued", "starting", "running", "waiting"].includes(thread.runtime.status)
   ) {
     return "working";
   }
-  if (thread.runtime?.status === "idle") {
+  if (thread.subagentWorking) return "working";
+  if (blocked || thread.runtime?.status === "idle") {
     return "waiting";
   }
-  if (thread.remoteWorking) return "working";
   if (thread.runtime?.status === "failed") {
     return thread.runtime.lastErrorClass === "usage_limit" ? "limited" : "failed";
   }
