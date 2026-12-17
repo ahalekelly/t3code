@@ -238,12 +238,14 @@ export function speechRecognitionWords(
 }
 
 const INLINE_CODE = /`([^`\n]+)`/g;
-const SPOKEN_CODE = /^\p{L}[\p{L}\p{M}\p{N}_.-]*(?: [\p{L}\p{N}][\p{L}\p{M}\p{N}_.-]*){0,2}$/u;
+const SPOKEN_CODE = /^\p{L}[\p{L}\p{M}\p{N}_.-]*$/u;
 const WORD = /[\p{L}\p{N}][\p{L}\p{M}\p{N}_-]*/gu;
 // Capitals after the first letter (GitHub, iOS, MCP) or letters mixed with digits (T3, gpt-4o).
 const UNUSUAL_SHAPE = /^\p{L}.*\p{Lu}|^\p{L}.*\p{N}/u;
 const CAPITALIZED = /^\p{Lu}\p{Ll}{2,}$/u;
 const MID_SENTENCE = /[\p{Ll}\p{N},] $/u;
+// An API key or token: ten or more letters and digits with no separator.
+const SECRET = /(?=[a-z]*\d)(?=\d*[a-z])[a-z\d]{10}/i;
 const VERSION_OR_ID = /^v\d|\d{5}|^(?=.*\d)[0-9a-f-]{7,}$/i;
 
 /**
@@ -264,7 +266,8 @@ export function speechThreadTerms(
   const scores = new Map<string, { readonly term: string; score: number }>();
   for (const [age, message] of messages.entries()) {
     const add = (term: string) => {
-      if (term.length < 2 || term.length > 40 || VERSION_OR_ID.test(term)) return;
+      if (term.length < 2 || term.length > 40) return;
+      if (VERSION_OR_ID.test(term) || SECRET.test(term)) return;
       const key = vocabularyKey(term);
       const entry = scores.get(key) ?? { term, score: 0 };
       entry.score += 1 / (age + 1);
@@ -273,11 +276,12 @@ export function speechThreadTerms(
     const prose = message
       .replace(/```[\s\S]*?(?:```|$)/g, "\n")
       .replace(/\]\([^)\n]*\)/g, "]")
-      .replace(/\S*(?:\/\S*){2,}/g, "\n")
+      .replace(/\S+/g, (token) => (token.split("/").length > 2 ? "\n" : token))
       .replace(INLINE_CODE, (_, code: string) => {
         if (SPOKEN_CODE.test(code)) add(code);
         return "\n";
-      });
+      })
+      .replace(/[*"“”()[\]]/g, "");
     for (const match of prose.matchAll(WORD)) {
       const word = match[0].replace(/[-_]+$/, "");
       const before = prose.slice(Math.max(0, match.index - 2), match.index);

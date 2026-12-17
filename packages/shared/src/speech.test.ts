@@ -130,6 +130,17 @@ describe("speechThreadTerms", () => {
     ]);
   });
 
+  it("finds formatted names and leaves out keys and commands", () => {
+    expect(
+      speechThreadTerms([
+        item(
+          "user_message",
+          'We use **Tailscale** with (Vercel) and "Exa", key AKIAIOSFODNN7EXAMPLE, ghp_16C7e42F292c6912E7, `git status`',
+        ),
+      ]),
+    ).toEqual(["Tailscale", "Vercel", "Exa"]);
+  });
+
   it("ranks repeated and recent terms first", () => {
     expect(
       speechThreadTerms([
