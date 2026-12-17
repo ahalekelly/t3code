@@ -8,6 +8,7 @@ import {
 import { formatMessageTimestamp } from "@t3tools/shared/messageTimestamp";
 import {
   formatSubagentDisplayTitle,
+  subagentTypeLabel,
   summarizeSubagentStatuses,
 } from "@t3tools/client-runtime/state/subagent-display";
 import { isActiveSubagentStatus } from "@t3tools/client-runtime/state/subagentRuntime";
@@ -1369,6 +1370,10 @@ function Subagents(props: {
   const agents = props.activities.flatMap(({ projectedItem }) =>
     projectedItem.item.type === "subagent" ? [projectedItem.item] : [],
   );
+  const records = useAtomValue(
+    environmentThreadDetails.threadAtom(threadRef),
+    (thread) => thread?.projection.subagents,
+  );
   const reach = useLinkedThreadReach(threadRef.environmentId, agents);
   const grouped = agents.length > 1;
   const summary = summarizeSubagentStatuses(
@@ -1431,6 +1436,9 @@ function Subagents(props: {
               reach.isLinked,
             );
             const live = isActiveSubagentStatus(agent.status);
+            const agentType = subagentTypeLabel(
+              records?.find((record) => record.id === agent.subagentId)?.agentType,
+            );
             return (
               <Pressable
                 key={agent.id}
@@ -1466,6 +1474,17 @@ function Subagents(props: {
                 >
                   {formatSubagentDisplayTitle(agent.title || m(msg("Subagent")))}
                 </Text>
+                {agentType === null ? null : (
+                  <Text
+                    fontSize={12}
+                    color={theme.muted}
+                    numberOfLines={1}
+                    iosRenderer="label"
+                    layout={{ flexShrink: 1 }}
+                  >
+                    {agentType}
+                  </Text>
+                )}
                 <Text
                   fontSize={12}
                   color={
