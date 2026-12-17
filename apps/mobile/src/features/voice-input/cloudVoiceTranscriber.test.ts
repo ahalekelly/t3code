@@ -82,6 +82,19 @@ describe("createCloudVoiceTranscriber", () => {
     );
   });
 
+  it("sends OpenAI the vocabulary in its prompt", async () => {
+    mocks.upload.mockResolvedValue(response(200, { text: "Keenable." }));
+    await transcribe(new AbortController().signal, "openai", {
+      speechHints: ["T3 Code"],
+      speechCustomWords: [],
+      speechThreadTerms: ["Keenable"],
+    });
+    expect(mocks.upload.mock.calls[0]![1].parameters).toHaveProperty(
+      "prompt",
+      "Terms that may come up: T3 Code, Keenable.",
+    );
+  });
+
   it("uploads to Azure with MAI-Transcribe-2, project hints first, and reads the combined transcript", async () => {
     mocks.upload.mockResolvedValue(
       response(200, { combinedPhrases: [{ text: "Hej världen." }], phrases: [] }),
@@ -92,6 +105,7 @@ describe("createCloudVoiceTranscriber", () => {
         speechHints: ["T3 Code"],
         speechThreadTerms: [],
         speechCustomWords: [{ term: "Effect", aliases: ["affect"] }],
+        speechThreadTerms: ["Keenable"],
       }),
     ).resolves.toBe("Hej världen.");
     const [url, options] = mocks.upload.mock.calls[0]!;
@@ -108,7 +122,7 @@ describe("createCloudVoiceTranscriber", () => {
         model: "MAI-Transcribe-2",
         modelOptions: { transcribeStyle: "clean" },
       },
-      phraseList: { phrases: ["T3 Code", "Effect"] },
+      phraseList: { phrases: ["T3 Code", "Effect", "Keenable"] },
     });
   });
 
