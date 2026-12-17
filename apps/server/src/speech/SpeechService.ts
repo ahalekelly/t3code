@@ -25,7 +25,11 @@ import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 
 import * as ServerSettings from "../serverSettings.ts";
-import { makeSpeechTextCorrector, normalizeSpeechCustomWords } from "./customWords.ts";
+import {
+  makeSpeechTextCorrector,
+  normalizeSpeechCustomWords,
+  soundMatchedWords,
+} from "./customWords.ts";
 import * as SpeechCleanupTagger from "./cleanup/CleanupTagger.ts";
 import { removeSpeechFillerWords } from "./fillerWords.ts";
 import {
@@ -809,7 +813,7 @@ const make = Effect.gen(function* () {
               }),
             );
             const correct = makeSpeechTextCorrector(
-              vocabularyFor(inference).length > 0 ? [] : customWords,
+              vocabularyFor(inference).length > 0 ? [] : soundMatchedWords(dictionary),
               dictionary,
             );
             return yield* finalizeTranscript(
@@ -906,11 +910,13 @@ const make = Effect.gen(function* () {
     loaded = streamModel;
     const vadPath = yield* silenceModelPath(streamModel, options, streamModel.supportsStreaming);
     let translateToEnglish = false;
-    // Native streaming decoders ignore vocabulary, so a stream with dictionary terms decodes
-    // the finished recording once more the way a batch transcription would. Hints alone
-    // (sent with nearly every recording) are not worth a second decode.
+    // Native streaming decoders ignore vocabulary, so a stream with added dictionary terms decodes
+    // the finished recording once more the way a batch transcription would. Hints and the
+    // default terms (sent with nearly every recording) are not worth a second decode.
     const finalPass = () =>
-      streamModel.supportsStreaming && streamModel.supportsVocabulary && customWords.length > 0;
+      streamModel.supportsStreaming &&
+      streamModel.supportsVocabulary &&
+      soundMatchedWords(dictionary).length > 0;
     const finalVadPath = finalPass()
       ? yield* silenceModelPath(streamModel, options, false)
       : undefined;
@@ -933,7 +939,10 @@ const make = Effect.gen(function* () {
         ...(vocabulary ? { vocabulary } : {}),
       };
       await streamModel.begin(nativeOptions, options.speechSilenceFiltering, vadPath);
-      correct = makeSpeechTextCorrector(vocabulary ? [] : customWords, dictionary);
+      correct = makeSpeechTextCorrector(
+        vocabulary ? [] : soundMatchedWords(dictionary),
+        dictionary,
+      );
       started = true;
     };
     // Audio already fed is kept only for the final pass or while a CPU restart is still possible.
