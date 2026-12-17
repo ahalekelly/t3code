@@ -90,6 +90,7 @@ describe("createCloudVoiceTranscriber", () => {
     await expect(
       transcribe(new AbortController().signal, "azure", {
         speechHints: ["T3 Code"],
+        speechThreadTerms: [],
         speechCustomWords: [{ term: "Effect", aliases: ["affect"] }],
       }),
     ).resolves.toBe("Hej världen.");

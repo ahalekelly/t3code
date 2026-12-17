@@ -1,5 +1,6 @@
 import * as Schema from "effect/Schema";
 import { azureQuotaRefill } from "@t3tools/shared/azureSpeech";
+import { speechRecognitionWords } from "@t3tools/shared/speech";
 import type { UploadOptions, UploadResult } from "expo-file-system";
 
 import {
@@ -35,10 +36,12 @@ const PROVIDERS = {
     url: "https://api.openai.com/v1/audio/transcriptions",
     fieldName: "file",
     headers: (apiKey: string) => ({ Authorization: `Bearer ${apiKey}` }),
-    parameters: (locale: string) => ({
+    parameters: (locale: string, phrases: readonly string[]) => ({
       model: "gpt-transcribe",
       language: locale.split(/[-_]/)[0] ?? locale,
       response_format: "json",
+      // Expo's upload takes one value per field name, so the terms can't repeat `keywords[]`.
+      ...(phrases.length > 0 ? { prompt: `Terms that may come up: ${phrases.join(", ")}.` } : {}),
     }),
     readText: (body: Record<string, unknown>) => body.text,
   },
@@ -82,13 +85,7 @@ export function createCloudVoiceTranscriber(
   vocabulary: SpeechVocabulary | undefined,
   io: CloudTranscriptionIO,
 ): VoiceTranscriber {
-  // Hints first, so they survive the cap, as the server sends them.
-  const phrases = vocabulary
-    ? [...vocabulary.speechHints, ...vocabulary.speechCustomWords.map(({ term }) => term)].slice(
-        0,
-        100,
-      )
-    : [];
+  const phrases = vocabulary ? speechRecognitionWords(vocabulary) : [];
   return {
     prepare: async ({ signal }: VoiceTranscriptionOptions): Promise<PreparedVoiceTranscription> => {
       throwIfVoiceTranscriptionAborted(signal);
