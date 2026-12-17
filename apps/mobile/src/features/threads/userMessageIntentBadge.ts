@@ -1,4 +1,5 @@
 import type { OrchestrationV2UserMessageInputIntent } from "@t3tools/contracts";
+import { isSteerIntent } from "@t3tools/client-runtime/user-message";
 import { msg } from "gt-react-native";
 
 import { m, type MessageResolver } from "../../i18n/messages";
@@ -13,7 +14,7 @@ export function resolveUserMessageIntentBadge(
   unread = false,
   resolve: MessageResolver = m,
 ): UserMessageIntentBadgePresentation | null {
-  if (unread && (intent === "steer" || intent === "promoted_queued_to_steer")) {
+  if (unread && isSteerIntent(intent)) {
     return {
       label: resolve(msg("Steer · waiting to be read")),
       accessibilityLabel: resolve(
