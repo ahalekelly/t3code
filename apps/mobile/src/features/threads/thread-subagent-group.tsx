@@ -132,6 +132,7 @@ export function ThreadSubagentGroup(props: {
       completedAt: live?.completedAt ?? item.completedAt,
       result: live?.result ?? item.result,
       progress: live?.progress ?? item.progress,
+      agentType: live?.agentType,
       model: live?.model ?? null,
       modelSelection: live?.modelSelection,
     };
