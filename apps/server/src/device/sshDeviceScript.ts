@@ -1,5 +1,10 @@
 import { deviceToolMaintenanceScript } from "./deviceToolMaintenance.ts";
-import { AGENT_DEVICE_VERSION, DEVICE_HUB_VERSION } from "./DeviceToolchain.ts";
+import {
+  AGENT_DEVICE_VERSION,
+  DEVICE_HUB_VERSION,
+  DeviceToolchainInstallError,
+  NPM_ERROR_CODE,
+} from "./DeviceToolchain.ts";
 
 export const quoteRemoteArg = (value: string) => `'${value.replaceAll("'", "'\"'\"'")}'`;
 
@@ -18,6 +23,21 @@ fi
 if [ -n "$JAVA_HOME" ]; then export PATH="$JAVA_HOME/bin:$PATH"; fi
 `;
 
+const REMOTE_INSTALL_FAILURE =
+  /^Installing (\S+) with npm failed(?: \(npm error code (E[A-Z0-9]+)\))?\.$/mu;
+
+/** Reads the line the script's install() prints when npm fails. */
+export const remoteInstallError = (stderr: string, cause: unknown) => {
+  const match = REMOTE_INSTALL_FAILURE.exec(stderr);
+  if (!match) return undefined;
+  return new DeviceToolchainInstallError({
+    tool: match[1]!,
+    step: "running npm install",
+    npmCode: match[2],
+    cause,
+  });
+};
+
 /** Runs on the host and returns host-local paths. */
 export const remoteDeviceScript = (
   owner: string,
@@ -28,6 +48,7 @@ const owner = ${JSON.stringify(owner)};
 const mode = ${JSON.stringify(mode)};
 const hubVersion = ${JSON.stringify(DEVICE_HUB_VERSION)};
 const agentVersion = ${JSON.stringify(AGENT_DEVICE_VERSION)};
+const npmErrorCode = ${NPM_ERROR_CODE};
 ` +
   deviceToolMaintenanceScript +
   String.raw`
@@ -120,8 +141,12 @@ async function install(name, version, entry) {
   try {
     if (complete()) return file;
     staging = fs.mkdtempSync(path.join(path.dirname(dir), '.install-'));
-    const result = run('npm', ['install', '--prefix', staging, '--no-fund', '--no-audit', name + '@' + version], { timeout: 600000, maxBuffer: 8 * 1024 * 1024 });
-    if (result.status !== 0) throw Error('Installing ' + name + ': ' + (result.error?.message || result.stderr?.slice(-2000)));
+    const result = run('npm', ['install', '--prefix', staging, '--no-fund', '--no-audit', '--min-release-age-exclude=' + name, name + '@' + version], { timeout: 600000, maxBuffer: 8 * 1024 * 1024 });
+    if (result.status !== 0) {
+      console.error(result.error?.message || result.stderr?.slice(-2000));
+      const npmCode = npmErrorCode.exec(result.stderr || '')?.[1];
+      throw Error('Installing ' + name + ' with npm failed' + (npmCode ? ' (npm error code ' + npmCode + ')' : '') + '.');
+    }
     if (!fs.existsSync(path.join(staging, 'node_modules', name, entry))) throw Error('Missing installed entry for ' + name);
     fs.writeFileSync(path.join(staging, '.install-complete'), version);
     fs.rmSync(dir, { recursive: true, force: true });
