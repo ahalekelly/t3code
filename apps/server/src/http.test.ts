@@ -1548,6 +1548,9 @@ describe("assetResponseHeaders", () => {
       "Content-Type": "text/html; charset=utf-8",
       "Content-Security-Policy": "sandbox allow-scripts allow-forms allow-popups allow-downloads",
     });
+    expect(assetResponseHeaders("/reports/notes.MD")).toMatchObject({
+      "Content-Type": "text/plain; charset=utf-8",
+    });
   });
 
   it("serves the real filename and mime type when the claims carry them", () => {
