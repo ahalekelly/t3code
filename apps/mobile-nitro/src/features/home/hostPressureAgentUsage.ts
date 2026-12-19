@@ -1,16 +1,19 @@
-import type { HostPressureAgent } from "@t3tools/contracts";
+import type { HostPressureAgent, HostPressureRanking } from "@t3tools/contracts";
 import { formatBytes } from "@t3tools/shared/formatBytes";
 import { msg, part, plural } from "gt-i18n";
 
 import type { MessageResolver } from "../../i18n/messages.ts";
 
-/** Memory or cores, whichever the server ranked agents by. */
+/** Memory, cores or disk wait, whichever the server ranked agents by. */
 export function hostPressureAgentUsage(
   resolve: MessageResolver,
   agent: HostPressureAgent,
-  rankedBy: "memory" | "cpu",
+  rankedBy: HostPressureRanking,
 ): string {
-  return rankedBy === "memory" || agent.cpuCores === null
+  if (agent.ioWaitPercent !== undefined) {
+    return resolve(msg`${{ percent: agent.ioWaitPercent }}% disk wait`);
+  }
+  return rankedBy !== "cpu" || agent.cpuCores === null
     ? formatBytes(agent.memoryBytes)
     : resolve(
         msg`${plural(
