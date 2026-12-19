@@ -46,6 +46,7 @@ import {
   EyeIcon,
   type LucideIcon,
   MessagesSquareIcon,
+  MicIcon,
   MonitorUpIcon,
   Redo2Icon,
   PencilIcon,
@@ -1120,12 +1121,20 @@ function UserTimelineRow({
       </div>
     </div>
   );
+  const dictatedIcon =
+    row.message.context?.dictated && (!folded || expanded) ? (
+      <MicIcon
+        role="img"
+        aria-label={gt`Dictated`}
+        className="size-3 shrink-0 text-muted-foreground"
+      />
+    ) : null;
   const footerActions =
     !folded || expanded ? (
       <div
         className={cn(
           "flex justify-end",
-          note ? "max-w-full shrink-0" : "w-full max-w-[80%] pe-1",
+          note || dictatedIcon ? "max-w-full shrink-0" : "w-full max-w-[80%] pe-1",
           floatActions && "@min-[37rem]:hidden",
           ACTIONS_REVEAL_CLASS_NAME,
         )}
@@ -1374,9 +1383,10 @@ function UserTimelineRow({
         ) : null}
       </div>
       <UserMessageProjectedStatus row={row} />
-      {note ? (
+      {note || dictatedIcon ? (
         <div className="flex w-full max-w-[80%] min-w-0 flex-wrap-reverse items-center justify-end gap-x-2 pe-1">
           {footerActions}
+          {dictatedIcon}
           {note}
         </div>
       ) : (

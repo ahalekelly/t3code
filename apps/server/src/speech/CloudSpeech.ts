@@ -1,4 +1,5 @@
 import {
+  READ_ALOUD_API_KEYS,
   SpeechSynthesisError,
   type CloudSpeechSynthesisProvider,
   type SpeechSynthesisProvider,
@@ -11,25 +12,32 @@ import {
   CloudSpeechError,
   CloudSpeechModel,
   CloudSpeechModelId,
+  DEFAULT_OPENROUTER_TRANSCRIPTION_MODEL,
   SettingsSecretValue,
   isSecretReference,
   type SecretReference,
   type ServerSettingsError,
   type CloudSpeechKeys,
   type CloudSpeechProvider,
+  type SpeechKeyProvider,
   EnvironmentSpeechTranscriptionResult,
   type SpeechAudioEncoding,
   type SpeechTranscriptionOptions,
 } from "@t3tools/contracts";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
+import { azureQuotaRefill } from "@t3tools/shared/azureSpeech";
 import { splitReadAloudSpans } from "@t3tools/shared/read-aloud";
 import {
   cloudSpeechLanguages,
   effectiveSpeechLanguage,
   encodeSpeechWav,
+  latestMaiTranscribeVersion,
+  OPENROUTER_TRANSCRIPTION_CATALOG_URL,
+  speechRecognitionWords,
 } from "@t3tools/shared/speech";
 import * as Context from "effect/Context";
 import * as ByteSize from "effect/ByteSize";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Stream from "effect/Stream";
@@ -41,7 +49,7 @@ import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage";
 import { isEncodableFormat, MAX_SYNTHESIS_BYTES, streamingMp3Encoder } from "./synthesisAudio.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { requireSettingsSecret } from "../secrets/settingsSecretValue.ts";
-import { applySpeechAliases, speechRecognitionWords } from "./customWords.ts";
+import { applySpeechAliases } from "./customWords.ts";
 import { removeSpeechFillerWords } from "./fillerWords.ts";
 import { decodeSpeechPcm, SpeechInvalidAudioError } from "./SpeechService.ts";
 import { alignedWords, mp3Duration, type CharacterAlignment } from "./synthesisTimings.ts";
@@ -145,18 +153,58 @@ const ELEVENLABS_API = "https://api.elevenlabs.io";
 const ELEVENLABS_DEFAULT_MODEL = "eleven_multilingual_v2";
 // George, a premade voice every account has, as in ElevenLabs' own examples.
 const ELEVENLABS_DEFAULT_VOICE = "JBFqnCBsd6RMkjVDRZzb";
-// ElevenLabs authenticates with its own header rather than a bearer token.
-const authorize = (provider: CloudSpeechProvider, key: string) =>
+// ElevenLabs and Azure authenticate with their own headers rather than a bearer token.
+const authorize = (provider: CloudSpeechProvider | CloudSpeechSynthesisProvider, key: string) =>
   provider === "elevenlabs"
     ? HttpClientRequest.setHeader("xi-api-key", key)
-    : HttpClientRequest.bearerToken(Redacted.make(key));
-const OPENROUTER_CATALOG_URL =
-  "https://openrouter.ai/api/v1/models?output_modalities=transcription&zdr=true";
+    : provider === "microsoft"
+      ? HttpClientRequest.setHeader("Ocp-Apim-Subscription-Key", key)
+      : HttpClientRequest.bearerToken(Redacted.make(key));
+// West US 2 serves the MAI voices; keys must come from a Speech resource there.
+const MAI_VOICE_URL = "https://westus2.tts.speech.microsoft.com/cognitiveservices/v1";
+const MAI_VOICE_MODELS = [
+  { id: "MAI-Voice-2.1-Flash", name: "MAI-Voice-2.1 Flash" },
+  { id: "MAI-Voice-2.1", name: "MAI-Voice-2.1" },
+];
+// US English voices; SSML names them with the en-US prefix.
+const MAI_VOICES = ["Harper", "Olivia", "Iris", "Ethan", "Grant", "Jasper", "Sage"];
+
+function maiVoiceSsml(text: string, model: string, voice: string) {
+  // MAI reads square brackets as delivery tags: a bracket starting a sentence gets a 400, and
+  // others can stall the stream. Braces drop words. Parentheses read as written.
+  const escaped = text
+    .replace(/[[{]/g, "(")
+    .replace(/[\]}]/g, ")")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+  return `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="en-US"><voice name="en-US-${voice}:${model}">${escaped}</voice></speak>`;
+}
+// Says which models take key terms, but can't be filtered to zero-retention ones.
+const OPENROUTER_PARAMETERS_URL = "https://openrouter.ai/api/v1/audio/transcriptions/models";
 const isApiKey = Schema.is(CloudSpeechApiKey);
 const isModelId = Schema.is(CloudSpeechModelId);
 const sameCredential = Schema.toEquivalence(SettingsSecretValue);
 const OpenRouterCatalog = Schema.Struct({
   data: Schema.Array(Schema.Struct({ id: Schema.String, name: Schema.optionalKey(Schema.String) })),
+});
+const OpenRouterParameters = Schema.Struct({
+  data: Schema.Array(
+    Schema.Struct({
+      id: Schema.String,
+      endpoints: Schema.Array(
+        Schema.Struct({
+          output_modalities: Schema.Array(
+            Schema.Struct({
+              supported_parameters: Schema.optionalKey(
+                Schema.Struct({ keyterms: Schema.optionalKey(Schema.Unknown) }),
+              ),
+            }),
+          ),
+        }),
+      ),
+    }),
+  ),
 });
 
 const OPENROUTER_DEFAULT_SYNTHESIS_MODEL = "qwen/qwen-audio-3.0-tts-flash";
@@ -215,7 +263,12 @@ export type SpeechSynthesisPart =
 // and OpenRouter's Seed Audio accepts 3,000 characters. Pieces stream back to back, so small is cheap.
 const CLOUD_SYNTHESIS_TEXT_LIMIT = 1000;
 const XAI_SPEECH_RATE = 24_000;
+const MAI_VOICE_RATE = 24_000;
 const SYNTHESIS_STALL_TIMEOUT = "30 seconds";
+
+/** Scribe, also offered through OpenRouter, takes key terms of up to 50 characters and five words. */
+const scribeKeyterms = (options: SpeechTranscriptionOptions) =>
+  speechRecognitionWords(options, (term) => term.length <= 50 && term.split(/\s+/).length <= 5);
 
 function elevenLabsAudioBody(
   audio: ArrayBuffer,
@@ -225,14 +278,7 @@ function elevenLabsAudioBody(
   const form = new FormData();
   form.set("model_id", endpoints.elevenlabs.model);
   if (language !== "auto") form.set("language_code", language);
-  // Scribe accepts key terms of up to 50 characters and five words.
-  for (const term of speechRecognitionWords(
-    options.speechHints,
-    options.speechCustomWords.map(({ term }) => term),
-    (term) => term.length <= 50 && term.split(/\s+/).length <= 5,
-  )) {
-    form.append("keyterms", term);
-  }
+  for (const term of scribeKeyterms(options)) form.append("keyterms", term);
   form.set("tag_audio_events", "false");
   form.set("file", new Blob([audio], { type: "audio/wav" }), "dictation.wav");
   return HttpClientRequest.bodyFormData(form);
@@ -248,8 +294,7 @@ function audioBody(
   form.set("model", endpoints[provider].model);
   if (language !== "auto") form.set(provider === "openai" ? "languages[]" : "language", language);
   for (const term of speechRecognitionWords(
-    options.speechHints,
-    options.speechCustomWords.map(({ term }) => term),
+    options,
     provider === "openai" ? (term) => !/[<>\r\n]/.test(term) : undefined,
   )) {
     form.append(provider === "openai" ? "keywords[]" : "keyterm", term);
@@ -267,11 +312,17 @@ function audioBody(
   return HttpClientRequest.bodyFormData(form);
 }
 
-function openRouterBody(model: string, audio: ArrayBuffer, language: string) {
+function openRouterBody(
+  model: string,
+  audio: ArrayBuffer,
+  language: string,
+  keyterms: readonly string[],
+) {
   return HttpClientRequest.bodyJsonUnsafe({
     model,
     input_audio: { data: Buffer.from(audio).toString("base64"), format: "wav" },
     ...(language !== "auto" ? { language } : {}),
+    ...(keyterms.length > 0 ? { keyterms } : {}),
     provider: { zdr: true },
   });
 }
@@ -293,7 +344,7 @@ export class CloudSpeech extends Context.Service<
     /** OpenRouter's public transcription catalog, cached briefly on this server. */
     readonly models: Effect.Effect<ReadonlyArray<CloudSpeechModel>, CloudSpeechError>;
     readonly setKey: (
-      provider: CloudSpeechProvider,
+      provider: SpeechKeyProvider,
       key: Redacted.Redacted<string> | SecretReference | null,
     ) => Effect.Effect<void, ServerSettingsError>;
     readonly transcribe: (
@@ -316,6 +367,8 @@ export const layer = Layer.effect(
     const credentials = settings.getSettings.pipe(
       Effect.map((value) => value.cloudSpeechCredentials),
     );
+    // Keys whose quota ran out, mapped to when it refills; skipped until then while a key follows.
+    const spentKeys = new Map<string, number>();
     const resolveKey = Effect.fn("CloudSpeech.resolveKey")(function* <E>(
       source: SettingsSecretValue | undefined,
       failure: (reason: "missing-key" | "unreadable-key", cause?: unknown) => E,
@@ -338,19 +391,56 @@ export const layer = Layer.effect(
     const fetchCatalog = Effect.fn("CloudSpeech.catalog")(function* () {
       const unavailable = () =>
         new CloudSpeechError({ provider: "openrouter", reason: "unavailable" });
-      const response = yield* execute(HttpClientRequest.get(OPENROUTER_CATALOG_URL)).pipe(
-        Effect.mapError(unavailable),
-      );
-      if (response.status < 200 || response.status >= 300) return yield* unavailable();
-      const { data } = yield* HttpClientResponse.schemaBodyJson(OpenRouterCatalog)(response).pipe(
-        Effect.mapError(unavailable),
-      );
-      return data.flatMap(({ id, name }) =>
-        isModelId(id) ? [{ id, name: name?.trim() || id }] : [],
-      );
+      const get = (url: string) =>
+        execute(HttpClientRequest.get(url)).pipe(
+          Effect.flatMap(HttpClientResponse.filterStatusOk),
+          Effect.mapError(unavailable),
+        );
+      const [catalog, parameters] = yield* Effect.all(
+        [
+          get(OPENROUTER_TRANSCRIPTION_CATALOG_URL).pipe(
+            Effect.flatMap(HttpClientResponse.schemaBodyJson(OpenRouterCatalog)),
+          ),
+          get(OPENROUTER_PARAMETERS_URL).pipe(
+            Effect.flatMap(HttpClientResponse.schemaBodyJson(OpenRouterParameters)),
+          ),
+        ],
+        { concurrency: 2 },
+      ).pipe(Effect.mapError(unavailable));
+      const latestMai = latestMaiTranscribeVersion(catalog.data.map(({ id }) => id));
+      return {
+        defaultModel: latestMai && `microsoft/mai-transcribe-${latestMai}`,
+        models: [
+          ...(latestMai
+            ? [
+                {
+                  id: DEFAULT_OPENROUTER_TRANSCRIPTION_MODEL,
+                  name: `MAI-Transcribe (latest, now ${latestMai})`,
+                },
+              ]
+            : []),
+          ...catalog.data.flatMap(({ id, name }) =>
+            isModelId(id) ? [{ id, name: name?.trim() || id }] : [],
+          ),
+        ],
+        // OpenRouter rejects key terms a model can't use, and may route to any of its endpoints.
+        keytermModels: new Set(
+          parameters.data
+            .filter(
+              ({ endpoints }) =>
+                endpoints.length > 0 &&
+                endpoints.every(({ output_modalities }) =>
+                  output_modalities.some(
+                    ({ supported_parameters }) => supported_parameters?.keyterms !== undefined,
+                  ),
+                ),
+            )
+            .map(({ id }) => id),
+        ),
+      };
     });
     // The catalog is public, so the cache holds no credential or consent state.
-    const models = yield* Effect.cachedWithTTL(
+    const openRouterCatalog = yield* Effect.cachedWithTTL(
       fetchCatalog().pipe(
         Effect.timeoutOrElse({
           duration: "10 seconds",
@@ -361,12 +451,14 @@ export const layer = Layer.effect(
       (exit) => (Exit.isSuccess(exit) ? "10 minutes" : 0),
     );
     const configured = Effect.fn("CloudSpeech.configured")(function* (warm?: CloudSpeechProvider) {
-      const { openai, xai, openrouter, elevenlabs } = yield* credentials;
+      const { openai, xai, openrouter, elevenlabs, microsoftFree, microsoft } = yield* credentials;
       const keys: CloudSpeechKeys = {
         openai: Boolean(openai),
         xai: Boolean(xai),
         openrouter: Boolean(openrouter),
         elevenlabs: Boolean(elevenlabs),
+        microsoftFree: Boolean(microsoftFree),
+        microsoft: Boolean(microsoft),
       };
       // Warm the public ZDR catalog while the user records so stopping does not wait on a cold fetch.
       if (warm === "openrouter" && keys.openrouter) {
@@ -484,7 +576,6 @@ export const layer = Layer.effect(
       xai: {
         catalog: {
           defaultModel: "grok-tts",
-          apiKeyProvider: "xai",
           supportsModelSelection: true,
           supportsVoiceSelection: true,
           speedAppliedByProvider: true,
@@ -509,7 +600,6 @@ export const layer = Layer.effect(
       openrouter: {
         catalog: {
           defaultModel: "",
-          apiKeyProvider: "openrouter",
           supportsModelSelection: true,
           supportsVoiceSelection: true,
           speedAppliedByProvider: false,
@@ -551,7 +641,6 @@ export const layer = Layer.effect(
       elevenlabs: {
         catalog: {
           defaultModel: ELEVENLABS_DEFAULT_MODEL,
-          apiKeyProvider: "elevenlabs",
           supportsModelSelection: true,
           supportsVoiceSelection: true,
           // Eleven v4 has no speed setting, so players speed up every model alike.
@@ -588,11 +677,45 @@ export const layer = Layer.effect(
             })),
           ),
       },
+      microsoft: {
+        catalog: {
+          defaultModel: MAI_VOICE_MODELS[0]!.id,
+          supportsModelSelection: true,
+          supportsVoiceSelection: true,
+          speedAppliedByProvider: false,
+        },
+        models: Effect.succeed({
+          models: MAI_VOICE_MODELS.map((model) => ({
+            ...model,
+            voices: MAI_VOICES,
+            languages: ["en"],
+          })),
+        }),
+        request: (input) =>
+          Effect.succeed(
+            HttpClientRequest.post(MAI_VOICE_URL).pipe(
+              HttpClientRequest.setHeaders({
+                "X-Microsoft-OutputFormat": "raw-24khz-16bit-mono-pcm",
+                "User-Agent": "T3Code",
+              }),
+              HttpClientRequest.bodyText(
+                maiVoiceSsml(
+                  input.text,
+                  input.model || MAI_VOICE_MODELS[0]!.id,
+                  input.voice || MAI_VOICES[0]!,
+                ),
+                "application/ssml+xml",
+              ),
+            ),
+          ),
+        pcmFormat: () => ({ rate: MAI_VOICE_RATE, channels: 1 }),
+        errorReason: synthesisErrorReason,
+      },
     } satisfies Record<CloudSpeechSynthesisProvider, SynthesisBackend>;
     const synthesisModels = Effect.fn("CloudSpeech.synthesisCatalog")(function* (
       provider: CloudSpeechSynthesisProvider,
     ) {
-      const backend = synthesisBackends[provider];
+      const backend: SynthesisBackend = synthesisBackends[provider];
       return yield* backend.models.pipe(
         Effect.map(({ models }) => ({
           ...backend.catalog,
@@ -615,21 +738,49 @@ export const layer = Layer.effect(
           isSynthesisError(cause)
             ? cause
             : new SpeechSynthesisError({ provider, reason: "unavailable", cause });
-        const source = (yield* credentials)[provider];
+        const configured = yield* credentials;
+        const sources = READ_ALOUD_API_KEYS[provider].flatMap((slot: SpeechKeyProvider) => {
+          const source = configured[slot];
+          return source ? [{ slot, source }] : [];
+        });
         const backend: SynthesisBackend = synthesisBackends[provider];
         const synthesisRequest = yield* backend.request(input);
         // Resolved per piece and after building, which may fetch a catalog, so the key sent is
         // never older than the vault's state at send time.
-        const key = yield* resolveKey(
-          source,
-          (reason, cause) => new SpeechSynthesisError({ provider, reason, cause }),
+        const keys = yield* Effect.forEach(sources, ({ slot, source }) =>
+          resolveKey(
+            source,
+            (reason, cause) => new SpeechSynthesisError({ provider, reason, cause }),
+          ).pipe(Effect.map((key) => ({ slot, source, key }))),
         );
-        const current = (yield* credentials)[provider];
-        if (!current || !source || !sameCredential(source, current))
-          return yield* new SpeechSynthesisError({ provider, reason: "key-changed" });
-        const response = yield* execute(synthesisRequest.pipe(authorize(provider, key))).pipe(
-          Effect.mapError(unavailable),
+        if (keys.length === 0)
+          return yield* new SpeechSynthesisError({ provider, reason: "missing-key" });
+        const now = DateTime.toDate(yield* DateTime.now);
+        const usable = keys.filter(
+          ({ key }, index) =>
+            index === keys.length - 1 || (spentKeys.get(key) ?? 0) <= now.getTime(),
         );
+        // A key whose quota is spent (403) or that is over its rate limit (429) hands the piece to
+        // the next one.
+        const send: (
+          index: number,
+        ) => Effect.Effect<
+          HttpClientResponse.HttpClientResponse,
+          SpeechSynthesisError | ServerSettingsError
+        > = Effect.fn("CloudSpeech.sendSynthesis")(function* (index: number) {
+          const { slot, source, key } = usable[index]!;
+          const current = (yield* credentials)[slot];
+          if (!current || !sameCredential(source, current))
+            return yield* new SpeechSynthesisError({ provider, reason: "key-changed" });
+          const response = yield* execute(synthesisRequest.pipe(authorize(provider, key))).pipe(
+            Effect.mapError(unavailable),
+          );
+          if (index === usable.length - 1 || ![403, 429].includes(response.status)) return response;
+          if (response.status === 403)
+            spentKeys.set(key, azureQuotaRefill(response.headers["retry-after"], now));
+          return yield* send(index + 1);
+        });
+        const response = yield* send(0);
         if (response.status < 200 || response.status >= 300)
           return yield* new SpeechSynthesisError({
             provider,
@@ -781,7 +932,7 @@ export const layer = Layer.effect(
         );
       });
     const setKey = Effect.fn("CloudSpeech.setKey")(function* (
-      provider: CloudSpeechProvider,
+      provider: SpeechKeyProvider,
       key: Redacted.Redacted<string> | SecretReference | null,
     ) {
       yield* settings.updateSettings({
@@ -819,8 +970,11 @@ export const layer = Layer.effect(
             }),
         });
         const language = effectiveSpeechLanguage(cloudSpeechLanguages, options.speechLanguage);
-        if (provider === "openrouter" && !(yield* models).some((entry) => entry.id === model))
+        const catalog = provider === "openrouter" ? yield* openRouterCatalog : null;
+        if (catalog && !catalog.models.some((entry) => entry.id === model))
           return yield* new CloudSpeechError({ provider, reason: "model-unavailable" });
+        const routedModel =
+          model === DEFAULT_OPENROUTER_TRANSCRIPTION_MODEL ? catalog?.defaultModel : model;
         const key = yield* resolveKey(
           source,
           (reason, cause) => new CloudSpeechError({ provider, reason, cause }),
@@ -829,7 +983,12 @@ export const layer = Layer.effect(
         const request = HttpClientRequest.post(endpoints[provider].url).pipe(
           authorize(provider, key),
           provider === "openrouter"
-            ? openRouterBody(model!, audio, language)
+            ? openRouterBody(
+                routedModel!,
+                audio,
+                language,
+                catalog?.keytermModels.has(routedModel!) ? scribeKeyterms(options) : [],
+              )
             : provider === "elevenlabs"
               ? elevenLabsAudioBody(audio, language, options)
               : audioBody(provider, audio, language, options),
@@ -892,6 +1051,7 @@ export const layer = Layer.effect(
           ),
         ),
     );
+    const models = openRouterCatalog.pipe(Effect.map((catalog) => catalog.models));
     return CloudSpeech.of({ configured, models, setKey, transcribe, synthesisModels, stream });
   }),
 );
