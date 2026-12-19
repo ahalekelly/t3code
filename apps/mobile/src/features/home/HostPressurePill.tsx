@@ -19,6 +19,7 @@ import {
   type HostPressure,
   type HostPressureAgent,
   type HostPressureKind,
+  type HostPressureRanking,
   type RunId,
   hostPressureRanking,
 } from "@t3tools/contracts";
@@ -291,7 +292,7 @@ function AgentRows(props: { readonly entry: Strained; readonly onOpenThread: Ope
 function HostPressureAgentRow(props: {
   readonly environmentId: EnvironmentId;
   readonly agent: HostPressureAgent;
-  readonly rankedBy: "memory" | "cpu";
+  readonly rankedBy: HostPressureRanking;
   readonly canForceStop: boolean;
   readonly canMove: boolean;
   readonly onOpenThread: OpenThread;
@@ -317,7 +318,9 @@ function HostPressureAgentRow(props: {
     threadCanMoveNow(thread);
   const name =
     thread?.title ??
-    (threadId === null ? gt`${{ agent: props.agent.agent }} (shared)` : props.agent.agent);
+    (threadId === null && !props.agent.isProgram
+      ? gt`${{ agent: props.agent.agent }} (shared)`
+      : props.agent.agent);
   const usage = hostPressureAgentUsage(gt, props.agent, props.rankedBy);
   const forceStop = async (target: NonNullable<typeof threadId>, runId: RunId | null) => {
     setStopping(true);
