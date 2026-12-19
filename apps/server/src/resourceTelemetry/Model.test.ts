@@ -163,6 +163,7 @@ describe("resource telemetry process model", () => {
       startTimeMicros: startTimeMs * 1000,
       cpuTimeMicros: cpuSeconds * 1_000_000,
     });
+    const hidden = (pid: number, ppid: number) => ({ pid, ppid, name: "sudo", startTimeMicros: 1 });
     const usage = macCpuUsage({
       roots: new Map([[10, { agent: "claude", threadId: "thread", registeredAt: 1000 }]]),
       before: [
@@ -172,6 +173,9 @@ describe("resource telemetry process model", () => {
         // Reaped before the next reading, with 4 s more than it had here.
         row(21, 20, "Xcode", 30),
         row(30, 1, "Simulator", 50),
+        row(40, 10, "zsh", 1),
+        hidden(41, 40),
+        hidden(13, 10),
       ],
       after: [
         row(10, 1, "claude", 5),
@@ -180,13 +184,19 @@ describe("resource telemetry process model", () => {
         row(20, 1, "Xcode", 136),
         row(22, 20, "Xcode", 10, 6000),
         row(30, 1, "Simulator", 50),
+        // Absorbed the 600 s its hidden child used as root.
+        row(40, 10, "zsh", 601),
+        hidden(13, 10),
+        row(14, 13, "clang", 2, 6000),
       ],
       elapsedMicros: 5_000_000,
-      busyCores: 9,
+      busyCores: 9.4,
     });
-    expect(usage.map(({ threadId, agent, cpuCores }) => [threadId, agent, cpuCores])).toEqual([
-      ["thread", "claude", 2],
+    expect(
+      usage.map(({ threadId, agent, cpuCores }) => [threadId, agent, Number(cpuCores?.toFixed(3))]),
+    ).toEqual([
       [null, "Xcode", 3.2],
+      ["thread", "claude", 2.4],
       [null, "Simulator", 0],
       [null, "macOS", 3.8],
     ]);
