@@ -1,6 +1,10 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it } from "@effect/vitest";
-import { DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS, SecretProviderId } from "@t3tools/contracts";
+import {
+  DEFAULT_OPENROUTER_TRANSCRIPTION_MODEL,
+  DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
+  SecretProviderId,
+} from "@t3tools/contracts";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -67,6 +71,8 @@ it.effect.each(["openai", "xai", "elevenlabs"] as const)(
         xai: provider !== "elevenlabs",
         openrouter: false,
         elevenlabs: provider === "elevenlabs",
+        microsoftFree: false,
+        microsoft: false,
       });
       yield* Effect.flip(transcribe(new Uint8Array(3)));
       expect(upstream).not.toHaveBeenCalled();
@@ -220,9 +226,19 @@ it.effect("splits CJK replies into pieces of at most 1,000 characters", () =>
 
 it.effect("uploads to OpenRouter only for a listed exact model, as zero-retention JSON WAV", () =>
   Effect.gen(function* () {
+    const endpoint = (supported_parameters: object) => ({
+      output_modalities: [{ type: "transcription", supported_parameters }],
+    });
     const upstream = vi.fn<typeof fetch>(async (input) =>
       new URL(String(input)).pathname.endsWith("/models")
-        ? Response.json({ data: [{ id: "acme/transcribe-1" }, { id: "acme/transcribe-2" }] })
+        ? Response.json({
+            data: [
+              { id: "acme/transcribe-1", endpoints: [endpoint({}), endpoint({ keyterms: {} })] },
+              { id: "acme/transcribe-2", endpoints: [endpoint({ keyterms: {} })] },
+              { id: "microsoft/mai-transcribe-2", endpoints: [endpoint({})] },
+              { id: "microsoft/mai-transcribe-2.5", endpoints: [endpoint({ keyterms: {} })] },
+            ],
+          })
         : Response.json({ text: "hello" }),
     );
     const service = yield* CloudSpeech.CloudSpeech.pipe(
@@ -242,7 +258,11 @@ it.effect("uploads to OpenRouter only for a listed exact model, as zero-retentio
         .transcribe(
           "openrouter",
           new Uint8Array(new Float32Array([0, 0.5]).buffer),
-          { ...DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS, speechLanguage: "en" },
+          {
+            ...DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
+            speechLanguage: "en",
+            speechThreadTerms: ["Keenable"],
+          },
           model,
         )
         .pipe(Effect.provideService(FetchHttpClient.Fetch, upstream));
@@ -272,6 +292,7 @@ it.effect("uploads to OpenRouter only for a listed exact model, as zero-retentio
     };
     expect(body).toMatchObject({
       model: "acme/transcribe-2",
+      keyterms: ["Keenable"],
       provider: { zdr: true },
       input_audio: { format: "wav" },
     });
@@ -279,5 +300,17 @@ it.effect("uploads to OpenRouter only for a listed exact model, as zero-retentio
     const wav = Buffer.from(body.input_audio.data, "base64");
     expect(wav.toString("ascii", 0, 4)).toBe("RIFF");
     expect(wav.readInt16LE(46)).toBe(16384);
+
+    // One of this model's endpoints would reject key terms.
+    yield* transcribe("acme/transcribe-1");
+    const unsupported = new Response(uploads()[1]![1]!.body);
+    expect(yield* Effect.promise(() => unsupported.json())).not.toHaveProperty("keyterms");
+
+    yield* transcribe(DEFAULT_OPENROUTER_TRANSCRIPTION_MODEL);
+    const latest = new Response(uploads()[2]![1]!.body);
+    expect(yield* Effect.promise(() => latest.json())).toMatchObject({
+      model: "microsoft/mai-transcribe-2.5",
+      keyterms: ["Keenable"],
+    });
   }),
 );
