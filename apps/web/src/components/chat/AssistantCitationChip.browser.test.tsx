@@ -8,7 +8,6 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
-import type { AssistantCitationSourceAnchor } from "~/lib/assistantTextSelection";
 import "~/index.css";
 import { act, render } from "../../../test/render";
 import {
@@ -139,26 +138,15 @@ function setup() {
   mocks.observeSource.mockReset().mockReturnValue(mocks.dispose);
   mocks.dispose.mockClear();
   mocks.transcript = null;
-  const source = document.createElement("p");
-  source.textContent = "hello";
-  document.body.append(source);
-  const range = document.createRange();
-  range.selectNodeContents(source);
-  const sourceAnchor = { source, range, viewport: document.body } as AssistantCitationSourceAnchor;
-  return { sourceAnchor, [Symbol.dispose]: () => source.remove() };
 }
 
-function mount(
-  sourceAnchor: AssistantCitationSourceAnchor | undefined,
-  onSave: () => boolean,
-  chipCitation: AssistantCitation = citation,
-) {
+function mount(onSave: () => boolean, chipCitation: AssistantCitation = citation) {
   function Composer() {
     const [open, setOpen] = useState(true);
     return (
       <AssistantCitationChip
         citation={chipCitation}
-        commentEditor={{ open, sourceAnchor, onOpenChange: setOpen, onSave }}
+        commentEditor={{ open, onOpenChange: setOpen, onSave }}
       />
     );
   }
@@ -184,11 +172,6 @@ async function typeComment(value: string) {
   });
 }
 
-async function removeSource() {
-  const { onUnavailable } = mocks.observeSource.mock.lastCall![0];
-  await act(async () => onUnavailable());
-}
-
 async function clickButton(label: string) {
   const button = [...document.querySelectorAll("button")].find(
     (element) => element.textContent?.trim() === label,
@@ -197,28 +180,11 @@ async function clickButton(label: string) {
   await act(async () => button!.click());
 }
 
-describe("citation comment source disappearance", () => {
-  it("keeps a draft open and unsaved when the cited row unmounts mid-typing", async () => {
-    using source = setup();
-    const onSave = vi.fn(() => true);
-    await using _screen = await mount(source.sourceAnchor, onSave);
-    await typeComment("if it's a good bug rep");
-    await removeSource();
-
-    expect(onSave).not.toHaveBeenCalled();
-    expect(textarea()?.value).toBe("if it's a good bug rep");
-
-    await typeComment("if it's a good bug report");
-    await clickButton("Save");
-    expect(onSave).toHaveBeenCalledExactlyOnceWith("if it's a good bug report");
-  });
-});
-
 describe("citation comment Enter shortcuts", () => {
   it("does not save on Alt+Enter or Ctrl+Alt+Enter", async () => {
-    using source = setup();
+    setup();
     const onSave = vi.fn(() => true);
-    await using _screen = await mount(source.sourceAnchor, onSave);
+    await using _screen = await mount(onSave);
     await typeComment("draft");
 
     const press = (init: KeyboardEventInit) =>
@@ -245,9 +211,9 @@ describe("citation comment discard confirmation", () => {
     });
 
   it("asks before Escape or Cancel discards a typed comment", async () => {
-    using source = setup();
+    setup();
     const onSave = vi.fn(() => true);
-    await using _screen = await mount(source.sourceAnchor, onSave);
+    await using _screen = await mount(onSave);
     await typeComment("Check the second source");
     textarea()!.focus();
     textarea()!.setSelectionRange(2, 8);
@@ -368,7 +334,7 @@ describe("citation comment voice persistence across thread switches", () => {
   }
 
   it("preserves an in-flight citation comment transcript on thread A after switching to thread B", async () => {
-    using source = setup();
+    setup();
     chooseAudioDestination({
       kind: "environment",
       environmentId: EnvironmentId.make("environment"),
@@ -388,13 +354,7 @@ describe("citation comment voice persistence across thread switches", () => {
       />,
     );
     await act(async () =>
-      editorRef.current?.requestCitationComment({
-        previousValue: "See ",
-        value: storedPrompts["thread-a"]!,
-        citationStart: "See ".length,
-        sourceAnchor: source.sourceAnchor,
-        insertedSpaces: { before: false, after: true },
-      }),
+      document.querySelector<HTMLButtonElement>('[aria-label="Add comment to citation"]')!.click(),
     );
     await typeComment("Prefix");
     await startDictation();
@@ -421,7 +381,7 @@ describe("citation comment voice persistence across thread switches", () => {
   });
 
   it("saves typed text and keeps transcribing when a KeepAlive thread hides, while Cancel and Escape discard dictation", async () => {
-    using source = setup();
+    setup();
     chooseAudioDestination({
       kind: "environment",
       environmentId: EnvironmentId.make("environment"),
@@ -442,13 +402,7 @@ describe("citation comment voice persistence across thread switches", () => {
       />,
     );
     await act(async () =>
-      editorRef.current?.requestCitationComment({
-        previousValue: "See ",
-        value: storedPrompts["thread-keepalive"]!,
-        citationStart: "See ".length,
-        sourceAnchor: source.sourceAnchor,
-        insertedSpaces: { before: false, after: true },
-      }),
+      document.querySelector<HTMLButtonElement>('[aria-label="Add comment to citation"]')!.click(),
     );
     await typeComment("Prefix");
     await startDictation();
