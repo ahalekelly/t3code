@@ -596,6 +596,24 @@ describe("ClaudeAdapter MCP sign-in failures", () => {
     assert.include(detail, expected);
     assert.notInclude(detail, "SECRET");
   });
+
+  it.each([
+    [
+      'Error POSTing to endpoint: {"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"App is not enabled."}}',
+      "refused the connection. Fix this, then restart the agent session: App is not enabled.",
+    ],
+    ["Error POSTing to endpoint: <html>down</html>", "didn't reconnect"],
+  ])("explains a reconnect that failed with %s", (message, expected) => {
+    const detail = ClaudeAdapter.claudeMcpReconnectFailureDetail(
+      "slack",
+      new ClaudeAdapter.ClaudeAgentSdkQueryRunnerError({
+        method: "reconnectMcpServer",
+        cause: new Error(message),
+      }),
+    );
+    assert.include(detail, expected);
+    assert.notInclude(detail, "<html>");
+  });
 });
 
 describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () => {
