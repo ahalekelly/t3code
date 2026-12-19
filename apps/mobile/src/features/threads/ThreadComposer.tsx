@@ -78,7 +78,6 @@ import {
   useComposerDraftResetGeneration,
   waitForComposerContextImport,
 } from "../../state/use-composer-drafts";
-import { appAtomRegistry } from "../../state/atom-registry";
 import {
   getQueuedRunEdit,
   keptQueuedEditAttachments,
