@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { ENRICHED_INLINE_FILE_LINK_REGEX } from "./enrichedLinkPresentation";
-import { markdownForNativeRendering } from "./markdownDocument";
+import { markdownForNativeRendering, markdownWithFileLinkText } from "./markdownDocument";
 const render = (markdown: string) =>
   markdownForNativeRendering(markdown, ENRICHED_INLINE_FILE_LINK_REGEX);
 
@@ -67,5 +67,31 @@ describe("ruby annotations inside emphasis", () => {
     ["~~<ruby>茶<rt>ちゃ</rt></ruby>~~", "~~茶 (ちゃ)​~~"],
   ])("keep the closing delimiter able to close: %s", (markdown, expected) => {
     expect(render(markdown)).toBe(expected);
+  });
+});
+
+describe("markdownWithFileLinkText", () => {
+  const text = (href: string) => `~/repo/${href.replace(/:(\d+)$/, " · L$1")}`;
+
+  it("rewrites links whose text is their own path, keeping descriptions and web links", () => {
+    expect(
+      markdownWithFileLinkText(
+        "[src/a_b.ts:3](src/a_b.ts:3), [the view](src/View.tsx) and [docs](https://example.com)",
+        text,
+      ),
+    ).toBe(
+      "[\\~/repo/src/a\\_b.ts · L3](src/a_b.ts:3), [the view](src/View.tsx) and [docs](https://example.com)",
+    );
+  });
+
+  it("keeps linked images", () => {
+    const markdown = "[![diagram](docs/d.png)](docs/d.png)";
+    expect(markdownWithFileLinkText(markdown, text)).toBe(markdown);
+  });
+
+  it("keeps a link when no text is known for it", () => {
+    expect(markdownWithFileLinkText("[src/a.ts](src/a.ts)", () => null)).toBe(
+      "[src/a.ts](src/a.ts)",
+    );
   });
 });
