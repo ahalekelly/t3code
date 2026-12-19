@@ -21631,6 +21631,7 @@
   "b1334089f58d4000": "Déposez des fichiers sur un fil pour les joindre.",
   "ba96aa0a018ba351": "Déposez des dossiers pour ajouter des projets",
   "8331636ba4228be0": [["agent"], " (partagé)"],
+  "2925255807b652e1": [["percent"], " % d’attente disque"],
   "c153f5c952ec25fd": [["count"], " machines demandent votre attention"],
   "dbf65348c52b51c2": [["count"], " machines manquent de mémoire"],
   "a7bebb258ce00a08": [["count"], " machines n’ont presque plus d’espace disque"],
@@ -21689,6 +21690,11 @@
   "fb3e47fd490abb12": "Effacer la recherche de fils",
   "dc86c8aff6df73a3": ["Nouveau fil dans le projet actuel : Shift+clic (", ["shortcut"], ")"],
   "632c589328065f7f": "Nouveau fil dans le projet actuel : Shift+clic",
+  "40f93c101651cce3": [
+    "En attente du disque pendant ",
+    ["percent"],
+    " % de la dernière minute. L’arrêter peut aider les autres."
+  ],
   "0470729a34dd357e": [
     "Utilise ",
     ["usage"],
