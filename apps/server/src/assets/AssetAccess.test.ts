@@ -11,6 +11,7 @@ import {
 import {
   AuthSessionId,
   CommandId,
+  EnvironmentId,
   EventId,
   ProjectId,
   ThreadId,
@@ -47,6 +48,8 @@ import * as ProjectFaviconResolver from "../project/ProjectFaviconResolver.ts";
 import * as T3ProjectFileLoader from "../project/T3ProjectFileLoader.ts";
 import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
 import * as SessionStore from "../auth/SessionStore.ts";
+import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+import * as AuthSessions from "../persistence/AuthSessions.ts";
 import { assetFileResponse, layerAssetRoute } from "../http.ts";
 import { ASSET_ROUTE_PREFIX, issueAssetUrl, readMcpAppHtml, resolveAsset } from "./AssetAccess.ts";
 import * as NativeAppIconResolver from "./NativeAppIconResolver.ts";
@@ -216,6 +219,39 @@ const tokenAndPath = (relativeUrl: string) => {
   return [suffix.slice(0, separator), suffix.slice(separator + 1)] as const;
 };
 
+const layerActiveSession = Layer.effectDiscard(
+  Effect.gen(function* () {
+    const sessions = yield* AuthSessions.AuthSessionRepository;
+    yield* sessions.create({
+      sessionId: sessionId1,
+      subject: "asset-access",
+      scopes: [],
+      method: "browser-session-cookie",
+      client: {
+        label: null,
+        ipAddress: null,
+        userAgent: null,
+        deviceType: "unknown",
+        os: null,
+        browser: null,
+      },
+      issuedAt: DateTime.makeUnsafe("1970-01-01T00:00:00.000Z"),
+      expiresAt: DateTime.makeUnsafe("2100-01-01T00:00:00.000Z"),
+    });
+  }),
+).pipe(Layer.provide(AuthSessions.layer), Layer.provide(SqlitePersistence.layerMemory));
+
+const layerSessions = SessionStore.layer.pipe(
+  Layer.provide(SqlitePersistence.layerMemory),
+  Layer.provide(ServerSecretStore.layer.pipe(Layer.provide(layerConfig))),
+  Layer.provide(
+    Layer.succeed(ServerEnvironment.ServerEnvironmentIdentity, {
+      getEnvironmentId: Effect.succeed(EnvironmentId.make("asset-access")),
+    }),
+  ),
+  Layer.provide(layerConfig),
+);
+
 const layerTest = Layer.mergeAll(
   TestClock.layer(),
   NodeHttpPlatform.layer,
@@ -232,14 +268,12 @@ const layerTest = Layer.mergeAll(
     Layer.provideMerge(ServerSecretStore.layer.pipe(Layer.provide(layerConfig))),
   ),
   WorkspacePreviewRevisions.layer,
-  Layer.mock(SessionStore.SessionStore)({
-    cookieName: "t3_session",
-    legacyCookieName: undefined,
-    isActive: (sessionId) => Effect.succeed(sessionId === sessionId1),
-  }),
+  layerSessions,
 ).pipe(Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)));
 
-it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) => {
+const layerSuite = Layer.merge(layerOrchestrator, layerActiveSession);
+
+it.layer(layerSuite, { excludeTestServices: true })("AssetAccess", (it) => {
   describe("readMcpAppHtml", () => {
     it.effect("rejects snapshots one byte past the limit and much larger files", () =>
       Effect.gen(function* () {
