@@ -576,6 +576,28 @@ it.effect("keeps the newer MCP catalog across sessions and excludes echoed crede
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
+describe("ClaudeAdapter MCP sign-in failures", () => {
+  it.each([
+    ["bad_client_secret", "client ID or secret (bad_client_secret)"],
+    ["invalid_grant", "didn't accept the sign-in (invalid_grant)"],
+    ["OAuth error: access_denied - code=SECRET", "didn't accept the sign-in (access_denied)"],
+    ["No active OAuth flow for server: slack", "already ended"],
+    ["Callback URL not accepted: it belongs to a different sign-in attempt", "Paste the address"],
+    ["Invalid callback URL: missing authorization code.", "Paste the address"],
+    ["Bad request for code=SECRET", "couldn't finish the sign-in to slack"],
+  ])("explains %s without repeating what the server sent", (message, expected) => {
+    const detail = ClaudeAdapter.claudeMcpSignInFailureDetail(
+      "slack",
+      new ClaudeAdapter.ClaudeAgentSdkQueryRunnerError({
+        method: "mcpSubmitOAuthCallbackUrl",
+        cause: new Error(message),
+      }),
+    );
+    assert.include(detail, expected);
+    assert.notInclude(detail, "SECRET");
+  });
+});
+
 describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () => {
   it.each([
     {
