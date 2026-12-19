@@ -1338,19 +1338,18 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                       onPressVideo={isEditorLocked ? undefined : onPressVideo}
                     />
                   ))}
-                  {stripAttachments.length > compactAttachmentLimit ? (
-                    <View className="size-[30px] items-center justify-center rounded-lg bg-subtle-strong">
-                      <Text className="text-foreground-muted text-2xs font-t3-bold">
-                        +{stripAttachments.length - compactAttachmentLimit}
-                      </Text>
-                    </View>
-                  ) : null}
                   {pendingImageCount > 0 ? (
                     <View
                       accessibilityLabel={gt`Preparing attachment`}
                       className="size-[30px] items-center justify-center rounded-lg bg-subtle"
                     >
                       <AppActivityIndicator size="small" />
+                    </View>
+                  ) : stripAttachments.length > compactAttachmentLimit ? (
+                    <View className="size-[30px] items-center justify-center rounded-lg bg-subtle-strong">
+                      <Text className="text-foreground-muted text-2xs font-t3-bold">
+                        +{stripAttachments.length - compactAttachmentLimit}
+                      </Text>
                     </View>
                   ) : null}
                 </View>
