@@ -580,6 +580,20 @@ export const ThreadIssueKey = Schema.Struct({
 export type ThreadIssueKey = typeof ThreadIssueKey.Type;
 
 /**
+ * An issue the thread's agent is woken about: comments from other accounts, and closing or
+ * reopening. Comments up to `seenThrough` are reported or predate the watch; `seenIds` holds
+ * those made at exactly that time, so one landing later in the same second still counts.
+ * `closed` is null until the first read, which records the state without reporting it.
+ */
+export const ThreadIssueWatch = Schema.Struct({
+  startedAt: IsoDateTime,
+  seenThrough: IsoDateTime,
+  seenIds: Schema.Array(TrimmedNonEmptyString),
+  closed: Schema.NullOr(Schema.Boolean),
+});
+export type ThreadIssueWatch = typeof ThreadIssueWatch.Type;
+
+/**
  * An issue linked to a thread. `projectId` is the project the issue is read through, which the
  * detail panel needs; `url` is what the agent or user handed over.
  */
@@ -592,6 +606,7 @@ export const ThreadIssueLink = Schema.Struct({
   /** As the tracker named the issue when it was linked; opening it reads the live state. */
   displayKey: TrimmedNonEmptyString,
   title: TrimmedNonEmptyString,
+  watch: Schema.optional(ThreadIssueWatch),
 });
 export type ThreadIssueLink = typeof ThreadIssueLink.Type;
 
