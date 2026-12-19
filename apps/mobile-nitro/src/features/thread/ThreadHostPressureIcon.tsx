@@ -21,7 +21,7 @@ export interface ThreadHostPressureNote {
   readonly detail: string;
 }
 
-/** Set while the thread's agent is among the heaviest on a connected machine short on memory or CPU. */
+/** Set while the thread's agent is among the heaviest on a connected machine short on memory or CPU, or waiting on disk. */
 export function useThreadHostPressureNote(
   environmentId: EnvironmentId,
   threadId: ThreadId,
@@ -39,8 +39,16 @@ export function useThreadHostPressureNote(
     (presentations) => presentations.get(environmentId)?.connection.phase === "connected",
   );
   if (agent === null || !connected) return null;
+  if (agent.ioWaitPercent !== undefined) {
+    return {
+      title: m(msg("Disk I/O waits")),
+      detail: m(
+        msg`Waiting on the disk ${{ percent: agent.ioWaitPercent }}% of the last minute. Stopping it may help the rest.`,
+      ),
+    };
+  }
   const usage = hostPressureAgentUsage(m, agent, rankedBy);
-  return rankedBy === "memory"
+  return rankedBy !== "cpu"
     ? {
         title: m(msg("Low on memory")),
         detail: m(
@@ -59,7 +67,7 @@ export function showThreadHostPressureNote(note: ThreadHostPressureNote): void {
   alert(note.title, note.detail);
 }
 
-/** Marks a thread whose agent is among the heaviest on a machine short on memory or CPU. */
+/** Marks a thread whose agent is among the heaviest on a machine short on memory or CPU, or waiting on disk. */
 export function ThreadHostPressureIcon(props: {
   readonly note: ThreadHostPressureNote;
   readonly color?: string;
