@@ -602,22 +602,13 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   });
   const { isAvailable: canStartDictation, start: startDictation } = voiceInput;
   // A New Chat control link starts the microphone once per draft, when the composer can record.
-  useFocusEffect(
-    useCallback(() => {
-      if (!props.startsDictation || !composerDraftKey || !canStartDictation) return;
-      if (composerLocked || props.hidden) return;
-      if (draftsWithStartedDictation.has(composerDraftKey)) return;
-      draftsWithStartedDictation.add(composerDraftKey);
-      startDictation();
-    }, [
-      props.startsDictation,
-      props.hidden,
-      composerDraftKey,
-      composerLocked,
-      canStartDictation,
-      startDictation,
-    ]),
-  );
+  useFocusEffect(() => {
+    if (!props.startsDictation || !composerDraftKey || !canStartDictation) return;
+    if (composerLocked || props.hidden) return;
+    if (draftsWithStartedDictation.has(composerDraftKey)) return;
+    draftsWithStartedDictation.add(composerDraftKey);
+    startDictation();
+  });
   const startVoiceInput = () => {
     if (showingAudioHint.current) return;
     if (!acceptsAudio || rawAudioEnabled !== undefined) return voiceInput.start();
