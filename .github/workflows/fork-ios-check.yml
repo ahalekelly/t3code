@@ -64,14 +64,22 @@ jobs:
         run: |
           set -o pipefail
           vp run mobile:install ios "$UDID" | tee "$RUNNER_TEMP/install.json"
-          # The helper's result is its last line; verbose build output comes before it.
-          echo "built=$(tail -n1 "$RUNNER_TEMP/install.json" | jq '.source == "build"')" >> "$GITHUB_OUTPUT"
+          # The helper's result is the last JSON line; verbose build output comes before it, and a blank line after.
+          built=$(grep '^{"status"' "$RUNNER_TEMP/install.json" | tail -n1 | jq -r 'if .source then .source == "build" else error("no source in the result") end')
+          echo "built=$built" >> "$GITHUB_OUTPUT"
 
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         if: steps.install.outputs.built == 'true'
         with:
           path: ~/.cache/t3code/native-clients/artifacts
           key: ios-dev-client-${{ github.run_id }}
+
+      # Expo's developer menu and the "Open in T3 Code Dev?" alert a deep link raises would cover the app.
+      - name: Turn off the prompts that cover the app
+        run: |
+          xcrun simctl spawn "$UDID" defaults write com.t3tools.t3code.dev EXDevMenuShowsAtLaunch -bool NO
+          xcrun simctl spawn "$UDID" defaults write com.t3tools.t3code.dev EXDevMenuIsOnboardingFinished -bool YES
+          xcrun simctl spawn "$UDID" defaults write com.apple.launchservices.schemeapproval "com.apple.CoreSimulator.CoreSimulatorBridge-->t3code-dev" com.t3tools.t3code.dev
 
       - name: Open the app on Metro
         working-directory: apps/mobile
@@ -95,9 +103,6 @@ jobs:
             shows Chats && break
           done
           shows Chats || { echo "The app stayed on the development launcher." >&2; exit 1; }
-          # Expo's developer menu can open over the first launch.
-          sleep 5
-          if shows Close; then axe tap --label Close --udid "$UDID"; sleep 2; fi
           xcrun simctl io "$UDID" screenshot "$ARTIFACTS/launch.png"
           axe describe-ui --udid "$UDID" > "$ARTIFACTS/launch-ui.json"
 
