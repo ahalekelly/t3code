@@ -703,6 +703,23 @@ function startAnnotation(
   let voiceKeyCode: string | null = null;
   let pendingVoiceSubmission: PreviewAnnotationSubmission | null = null;
   let voiceSubmissionReady = false;
+  const strokeIcon = (d: string): Parameters<typeof createSvg>[1] => [
+    "svg",
+    { viewBox: "0 0 24 24", width: "16", height: "16", "aria-hidden": "true" },
+    [
+      [
+        "path",
+        {
+          d,
+          fill: "none",
+          stroke: "currentColor",
+          "stroke-width": "2",
+          "stroke-linecap": "round",
+          "stroke-linejoin": "round",
+        },
+      ],
+    ],
+  ];
   const micIcon: Parameters<typeof createSvg>[1] = [
     "svg",
     {
@@ -732,6 +749,12 @@ function startAnnotation(
   voiceSkip.className += " h-8 shrink-0 px-2.5";
   voiceSkip.hidden = true;
   composerRow.insertBefore(voiceSkip, voiceButton);
+  const voiceDiscard = createButton("", "Cancel dictation (Esc)");
+  voiceDiscard.replaceChildren(createSvg(document, strokeIcon("m18 6-12 12M6 6l12 12")));
+  voiceDiscard.className += " h-8 w-8 shrink-0 p-0 text-muted-foreground";
+  voiceDiscard.hidden = true;
+  voiceDiscard.setAttribute("aria-label", "Cancel dictation");
+  composerRow.insertBefore(voiceDiscard, voiceButton);
   // Only an error has a row of its own: what went wrong and a way to dismiss it.
   const voiceRow = document.createElement("div");
   voiceRow.className = "flex min-w-0 items-center justify-end gap-1 px-2 pb-2";
@@ -742,24 +765,7 @@ function startAnnotation(
   voiceStatusText.setAttribute("role", "status");
   const voiceCancel = createButton("", "Dismiss voice input error");
   voiceCancel.setAttribute("aria-label", "Dismiss voice input error");
-  voiceCancel.replaceChildren(
-    createSvg(document, [
-      "svg",
-      { viewBox: "0 0 24 24", width: "16", height: "16", "aria-hidden": "true" },
-      [
-        [
-          "path",
-          {
-            d: "m18 6-12 12M6 6l12 12",
-            fill: "none",
-            stroke: "currentColor",
-            "stroke-width": "2",
-            "stroke-linecap": "round",
-          },
-        ],
-      ],
-    ]),
-  );
+  voiceCancel.replaceChildren(createSvg(document, strokeIcon("m18 6-12 12M6 6l12 12")));
   voiceCancel.className += " h-7 w-7 shrink-0 p-0";
   voiceRow.append(voiceStatusText, voiceCancel);
   // Stop disables the microphone button, so its label change is not announced; this is.
@@ -834,7 +840,7 @@ function startAnnotation(
     voice.shortcuts.some((shortcut) =>
       matchesKeybindingShortcut(event, shortcut, navigator.platform),
     );
-  for (const button of [voiceButton, voiceCancel, voiceSkip]) {
+  for (const button of [voiceButton, voiceCancel, voiceDiscard, voiceSkip]) {
     button.addEventListener("pointerdown", (event) => event.preventDefault());
   }
   // Page scripts cannot reach the closed shadow root, and a synthetic click never counts.
@@ -847,11 +853,13 @@ function startAnnotation(
     if (!voiceAvailable || (voiceBusy && voicePhase !== "recording")) return;
     sendVoice(voicePhase === "recording" ? "stop" : "start");
   });
-  voiceCancel.addEventListener("click", (event) => {
-    if (!event.isTrusted) return;
-    pendingVoiceSubmission = null;
-    sendVoice("cancel");
-  });
+  for (const button of [voiceCancel, voiceDiscard]) {
+    button.addEventListener("click", (event) => {
+      if (!event.isTrusted) return;
+      pendingVoiceSubmission = null;
+      sendVoice("cancel");
+    });
+  }
   voiceSkip.addEventListener("click", (event) => {
     if (event.isTrusted) sendVoice("skip");
   });
@@ -905,43 +913,13 @@ function startAnnotation(
         createSvg(
           document,
           recording
-            ? [
-                "svg",
-                { viewBox: "0 0 12 12", width: "12", height: "12", "aria-hidden": "true" },
-                [
-                  [
-                    "rect",
-                    {
-                      x: "2",
-                      y: "2",
-                      width: "8",
-                      height: "8",
-                      rx: "1.5",
-                      fill: "var(--t3-destructive)",
-                    },
-                  ],
-                ],
-              ]
+            ? strokeIcon("M20 6 9 17l-5-5")
             : active
-              ? [
-                  "svg",
-                  { viewBox: "0 0 24 24", width: "16", height: "16", "aria-hidden": "true" },
-                  [
-                    [
-                      "path",
-                      {
-                        d: "M12 2a10 10 0 1 0 10 10",
-                        fill: "none",
-                        stroke: "currentColor",
-                        "stroke-width": "2",
-                        "stroke-linecap": "round",
-                      },
-                    ],
-                  ],
-                ]
+              ? strokeIcon("M12 2a10 10 0 1 0 10 10")
               : micIcon,
         ),
       );
+    voiceDiscard.hidden = !active;
     voiceSkip.hidden = state.phase !== "post-processing";
     voiceRow.hidden = state.phase !== "error";
     voiceStatusText.textContent = state.phase === "error" ? state.status : "";

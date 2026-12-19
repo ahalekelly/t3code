@@ -115,7 +115,9 @@ import { discardAttachmentFiles } from "../../state/attachmentCache.ts";
 import {
   clearComposerDraft,
   composerDraftContext,
+  composerDraftMessageContext,
   freshSessionAtom,
+  setComposerDraftDictated,
   queuedEditDraftKey,
   readComposerDraft,
   restoreComposerDraft,
@@ -534,7 +536,10 @@ export function useComposerQuoteLocked(ref: ScopedThreadRef) {
   return useSyncExternalStore(globalVoiceSession.subscribe, () => hasQueuedDictationSend(key));
 }
 
-/** Puts `text` in the thread's composer now if it is on screen, else its saved draft. */
+/**
+ * Puts `text` in the thread's composer now if it is on screen, else its saved draft. Replacing the
+ * draft drops its dictated mark; appending keeps it.
+ */
 export function queueComposerDraft(
   ref: ScopedThreadRef,
   text: string,
@@ -544,12 +549,13 @@ export function queueComposerDraft(
   // Callers build `text` from the thread's draft, which a composer editing a queued message is not showing.
   if (composerDraftKey(ref) !== key) {
     setComposerDraftText(key, text);
-    return;
+  } else {
+    if (mode === "replace") globalVoiceSession.cancel(key);
+    const loader = draftLoaders.get(key);
+    if (loader) loader.replace(text);
+    else setComposerDraftText(key, text);
   }
-  if (mode === "replace") globalVoiceSession.cancel(key);
-  const loader = draftLoaders.get(key);
-  if (loader) loader.replace(text);
-  else setComposerDraftText(key, text);
+  if (mode === "replace") setComposerDraftDictated(key, false);
 }
 
 /** Inserts an assistant citation chip into the thread's composer and focuses it. */
@@ -747,8 +753,12 @@ export const Composer = memo(function Composer(props: {
     clearComposerDraft(draftKey);
   };
   // Restore records before replacing the draft so chip sync resolves them instead of marking them unavailable.
-  const restoreDraft = (text: string, records: ReadonlyArray<ComposerContextRecord>) => {
-    restoreComposerDraft(draftKey, text, records);
+  const restoreDraft = (
+    text: string,
+    records: ReadonlyArray<ComposerContextRecord>,
+    dictated: boolean,
+  ) => {
+    restoreComposerDraft(draftKey, text, records, dictated);
     replaceDraft(readComposerDraft(draftKey).text);
   };
 
@@ -874,6 +884,7 @@ export const Composer = memo(function Composer(props: {
       } else {
         setComposerDraftText(composerDraftKey(props.threadRef), text);
       }
+      setComposerDraftDictated(composerDraftKey(props.threadRef), true);
     },
   });
   const editable = canEdit && !dictation.sendQueued;
@@ -1063,6 +1074,8 @@ export const Composer = memo(function Composer(props: {
     const typed = draftRef.current;
     const text = trimMessageText(typed);
     const records = composerDraftContext(draftKey, text);
+    const { dictated } = readComposerDraft(draftKey);
+    const context = composerDraftMessageContext({ records, dictated });
     const sendingReviewCommentIds = new Set(
       appAtomRegistry
         .get(pendingReviewCommentsAtom(props.threadRef))
@@ -1171,7 +1184,7 @@ export const Composer = memo(function Composer(props: {
     if (queuedEdit !== null) {
       // The edit's draft keeps its text and attachments until the save lands, so an edit whose
       // message started meanwhile still has them to hand back to the thread's draft.
-      const failure = await saveQueuedRunEdit(props.threadRef, text, references, records);
+      const failure = await saveQueuedRunEdit(props.threadRef, text, dictated, references, records);
       if (failure !== null) setError(failure);
       return;
     }
@@ -1183,11 +1196,9 @@ export const Composer = memo(function Composer(props: {
         return;
       }
       setError(failure);
-      restoreDraft(text, records);
+      restoreDraft(text, records, dictated);
       restoreDraftAttachments(draftKey, environmentId, sending);
     };
-    const context: OrchestrationMessageContext | undefined =
-      records.length > 0 ? { version: 1, records } : undefined;
     if (props.onSend) {
       // The text stays until the receiver leaves this screen; the thread's composer reads the
       // stored draft, so only that clears. Held until it answers, so a running upload finishes.
@@ -1223,7 +1234,7 @@ export const Composer = memo(function Composer(props: {
         source: props.threadRef,
         prompt: restoreAttachmentOnlyBootstrapPrompt(reviewComments.text, references.length > 0),
         attachments: references,
-        context: sideRecords.length > 0 ? { version: 1, records: sideRecords } : undefined,
+        context: composerDraftMessageContext({ records: sideRecords, dictated }),
         modelSelection: picks.selection,
         runtimeMode: picks.runtimeMode,
       });
@@ -1251,7 +1262,7 @@ export const Composer = memo(function Composer(props: {
       }
       if (!declined) {
         release();
-        restoreDraft(text, records);
+        restoreDraft(text, records, dictated);
         restoreDraftAttachments(draftKey, environmentId, sending);
         return;
       }
@@ -1272,7 +1283,7 @@ export const Composer = memo(function Composer(props: {
       ...props.threadRef,
       text: reviewComments.text,
       attachments: references,
-      ...(mergedRecords.length > 0 ? { context: { version: 1, records: mergedRecords } } : {}),
+      context: composerDraftMessageContext({ records: mergedRecords, dictated }),
       ...(approvals.length > 0 ? { followUp: "steer" as const } : followUp ? { followUp } : {}),
       ...(controls ? { canSteer: controls.canSteer } : {}),
       ...(freshContext ? { freshContext: true } : {}),
@@ -1522,9 +1533,17 @@ export const Composer = memo(function Composer(props: {
       {/* The expanded row spells out the model, as apps/mobile's expanded toolbar does. */}
       <ModelChip threadRef={props.threadRef} compact={!expanded} />
       {expanded ? <View layout={{ flex: 1 }} /> : null}
+      {dictating ? (
+        <RoundButton
+          icon="xmark"
+          onPress={dictation.cancel}
+          filled={false}
+          large={usesLargeControls}
+        />
+      ) : null}
       {dictation.isAvailable || dictating ? (
         <RoundButton
-          icon={phase === "recording" ? "stop.fill" : "mic"}
+          icon={phase === "recording" ? "checkmark" : "mic"}
           onPress={phase === "recording" ? dictation.stop : () => void startVoiceInput()}
           filled={false}
           large={usesLargeControls}
