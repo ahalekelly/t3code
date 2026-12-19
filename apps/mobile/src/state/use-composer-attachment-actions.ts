@@ -83,13 +83,17 @@ export function useComposerAttachmentActions(props: {
     const insertion = captureComposerDraftInsertion(key);
     await withDraftOperation(key, async (signal) => {
       let pending = 0;
+      const setPending = (count: number) => {
+        changeComposerPendingMedia(key, count - pending);
+        pending = count;
+      };
+      signal.addEventListener("abort", () => setPending(0));
       await pickComposerMedia({
         existingCount: countComposerDraftAttachmentsAfterSelection(key, insertion),
         source,
         maxVideoBytes: capabilities?.fileAttachments?.maxUploadBytes,
         onPending: (count) => {
-          changeComposerPendingMedia(key, count - pending);
-          pending = count;
+          if (!signal.aborted) setPending(count);
         },
         resizeImages: await loadResizeImageAttachments(),
       })
@@ -100,7 +104,7 @@ export function useComposerAttachmentActions(props: {
             await append(key, signal, result.attachments, insertion),
           ),
         )
-        .finally(() => changeComposerPendingMedia(key, -pending));
+        .finally(() => setPending(0));
     });
   };
   const onPickDraftFiles = async () => {
