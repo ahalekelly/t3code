@@ -1227,6 +1227,22 @@ export function claudeMcpSignInFailureDetail(
     : `${server} didn't accept the sign-in (${code}). Start again.`;
 }
 
+const decodeJsonRpcErrorBody = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Struct({ error: Schema.Struct({ message: Schema.String }) })),
+);
+
+/** Shows the MCP server's own JSON-RPC message; Claude Code redacts the token it connected with. */
+export function claudeMcpReconnectFailureDetail(
+  server: string,
+  { cause }: ClaudeAgentSdkQueryRunnerError,
+): string {
+  const message = cause instanceof Error ? cause.message : "";
+  const body = decodeJsonRpcErrorBody(message.replace(/^Error POSTing to endpoint: /, ""));
+  return Option.isSome(body)
+    ? `Signed in, but ${server} refused the connection. Fix this, then restart the agent session: ${body.value.error.message.slice(0, 500)}`
+    : `Signed in, but ${server} didn't reconnect. Restart the agent session to use it.`;
+}
+
 function closeClaudeQuery(queryRuntime: ClaudeQuery) {
   return Effect.try({
     try: () => queryRuntime.close(),
@@ -17428,11 +17444,10 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               const liveQuery = yield* liveQueryForThread(providerThread);
               yield* liveQuery.query.reconnectMcpServer(server).pipe(
                 Effect.mapError(
-                  () =>
-                    // oxlint-disable-next-line t3code/require-error-cause -- RPC wire error with no cause field; clients show only this detail
+                  (cause) =>
                     new ProviderMcpSignInError({
                       server,
-                      detail: `Signed in, but ${server} didn't reconnect. Restart the agent session to use it.`,
+                      detail: claudeMcpReconnectFailureDetail(server, cause),
                     }),
                 ),
               );
@@ -17463,11 +17478,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               yield* liveQuery.query
                 .reconnectMcpServer(server)
                 .pipe(
-                  Effect.mapError(() =>
-                    fail(
-                      `Signed in, but ${server} didn't reconnect. Restart the agent session to use it.`,
-                    ),
-                  ),
+                  Effect.mapError((cause) => fail(claudeMcpReconnectFailureDetail(server, cause))),
                 );
             }),
           },
