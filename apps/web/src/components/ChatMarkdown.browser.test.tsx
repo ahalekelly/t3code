@@ -88,16 +88,6 @@ vi.mock(import("../browser/previewRuntime"), async (original) => ({
   ...(await original()),
   isPreviewAvailableFor: () => environment.previewAvailable,
 }));
-vi.mock(import("../localApi"), async (original) => {
-  const actual = await original();
-  return {
-    ...actual,
-    readLocalApi: (() =>
-      environment.openExternal
-        ? { shell: { openExternal: environment.openExternal } }
-        : actual.readLocalApi()) as never,
-  };
-});
 
 // Atoms derived from the server config run in the real registry over a missing config.
 vi.mock(import("../state/server"), async (original) => {
@@ -174,9 +164,11 @@ vi.mock(import("../localApi"), async (original) => {
   return {
     ...actual,
     readLocalApi: (() =>
-      contextMenuChoice.value === null
-        ? actual.readLocalApi()
-        : { contextMenu: { show: async () => contextMenuChoice.value } }) as never,
+      contextMenuChoice.value !== null
+        ? { contextMenu: { show: async () => contextMenuChoice.value } }
+        : environment.openExternal
+          ? { shell: { openExternal: environment.openExternal } }
+          : actual.readLocalApi()) as never,
   };
 });
 const threadWorktrees = vi.hoisted(() => new Map<string, string>());
