@@ -16,10 +16,12 @@ export const HostPressureLevel = Schema.Literals(["none", "elevated", "severe"])
 export type HostPressureLevel = typeof HostPressureLevel.Type;
 
 export const HostPressureAgent = Schema.Struct({
-  /** Null for a process several threads share, such as a Codex app-server. */
+  /** Null for a program, or a process several threads share, such as a Codex app-server. */
   threadId: Schema.NullOr(ThreadId),
-  /** What launched it, such as `claude` or `codex`. */
+  /** What launched it, such as `claude` or `codex`, or the program's name. */
   agent: TrimmedNonEmptyString,
+  /** True for something other than an agent, such as Xcode. */
+  isProgram: Schema.optionalKey(Schema.Boolean),
   memoryBytes: NonNegativeInt,
   /** CPU cores in use, coarsely rounded; null until two samples exist. */
   cpuCores: Schema.NullOr(Schema.Number),
@@ -95,13 +97,17 @@ export function severeHostPressureKinds(pressure: HostPressure): ReadonlyArray<H
 
 export type HostPressureRanking = "memory" | "cpu" | "io";
 
-/** macOS only measures agent memory. Linux ranks by the highest pressure: memory, CPU, I/O on a tie. */
+/** The highest pressure: memory, CPU, I/O on a tie. macOS memory counts only while T3 warns about it. */
 export function hostPressureRanking(
   pressure: Pick<HostPressure, "cpu" | "io" | "memory" | "macOSMemory">,
 ): HostPressureRanking {
   if (pressure.macOSMemory) return "memory";
-  return (["memory", "cpu", "io"] as const).reduce((worst, kind) =>
-    HOST_PRESSURE_RANK[pressure[kind]] > HOST_PRESSURE_RANK[pressure[worst]] ? kind : worst,
+  const kinds =
+    pressure.macOSMemory === null ? (["cpu", "io"] as const) : (["memory", "cpu", "io"] as const);
+  return kinds.reduce<HostPressureRanking>(
+    (worst, kind) =>
+      HOST_PRESSURE_RANK[pressure[kind]] > HOST_PRESSURE_RANK[pressure[worst]] ? kind : worst,
+    kinds[0],
   );
 }
 
@@ -207,6 +213,7 @@ export const ResourceMonitorCapabilities = Schema.Struct({
   processTree: Schema.Boolean,
   processIdentities: Schema.optionalKey(Schema.Boolean),
   processFootprints: Schema.optionalKey(Schema.Boolean),
+  processCpuTimes: Schema.optionalKey(Schema.Boolean),
 });
 export type ResourceMonitorCapabilities = typeof ResourceMonitorCapabilities.Type;
 
@@ -258,6 +265,7 @@ export const ResourceMonitorProcessTableCommand = Schema.Struct({
   type: Schema.Literal("processTable"),
   identities: Schema.optionalKey(Schema.Boolean),
   footprints: Schema.optionalKey(Schema.Boolean),
+  cpuTimes: Schema.optionalKey(Schema.Boolean),
   requestId: TrimmedNonEmptyString,
 });
 export type ResourceMonitorProcessTableCommand = typeof ResourceMonitorProcessTableCommand.Type;
@@ -341,6 +349,8 @@ export const ResourceMonitorProcessTableEntry = Schema.Struct({
   pgid: Schema.optionalKey(NonNegativeInt),
   startTimeMicros: Schema.optionalKey(NonNegativeInt),
   footprintBytes: Schema.optionalKey(NonNegativeInt),
+  /** Includes reaped children. */
+  cpuTimeMicros: Schema.optionalKey(NonNegativeInt),
   pid: PositiveInt,
   ppid: NonNegativeInt,
   name: Schema.String,

@@ -1,6 +1,6 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, expect, it } from "@effect/vitest";
-import { hostPressureWarningKinds } from "@t3tools/contracts/resourceTelemetry";
+import { hostPressureWarningKinds, type HostPressure } from "@t3tools/contracts/resourceTelemetry";
 import * as AgentScope from "@t3tools/shared/AgentScope";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Deferred from "effect/Deferred";
@@ -26,6 +26,7 @@ interface DiskFixture {
 }
 
 interface HostProbeOptions {
+  readonly load?: number;
   readonly busy?: number;
   readonly disk?: DiskFixture;
   readonly worktreesDisk?: DiskFixture | null;
@@ -90,7 +91,7 @@ function makeHostProbes(options: HostProbeOptions = {}) {
     },
     totalmem: () => 4 * 1024 ** 3,
     freemem: () => 2 * 1024 ** 3,
-    loadavg: () => [0, 0, 0],
+    loadavg: () => [options.load ?? 0, 0, 0],
     availableParallelism: () => 8,
     cpus: () => {
       const elapsed = 100 * reads++;
@@ -1250,13 +1251,16 @@ const answersFor = (level: number, times: number) => {
   return Effect.sync(() => (answers++ < times ? level : null));
 };
 
-const layerDarwin = (monitor: Partial<NativeTelemetryClient.NativeTelemetryClient["Service"]>) =>
+const layerDarwin = (
+  monitor: Partial<NativeTelemetryClient.NativeTelemetryClient["Service"]>,
+  probes = makeHostProbes(),
+) =>
   HostResources.layer.pipe(
     Layer.provide(
       Layer.mergeAll(
         NativeTelemetryClient.layerTest(monitor),
         Layer.succeed(HostProcess.Platform, "darwin"),
-        makeHostProbes().layer,
+        probes.layer,
         FileSystem.layerNoop({}),
         layerConfig,
         // Under pressure a new process may never start, so sampling must not spawn one.
@@ -1290,6 +1294,44 @@ describe("HostResources pressure on macOS", () => {
             { pid: 2, ppid: 1, name: "agent", footprintBytes: 6 * GiB },
           ]),
         }),
+      ),
+    );
+  });
+
+  it.effect("names the programs using the CPU while the Mac is overloaded", () => {
+    let seconds = 0;
+    return Effect.gen(function* () {
+      const hostResources = yield* HostResources.HostResources;
+      const samples: Array<HostPressure> = [];
+      yield* hostResources.pressure.pipe(
+        Stream.runForEach((pressure) => Effect.sync(() => samples.push(pressure))),
+        Effect.forkScoped,
+      );
+      yield* TestClock.adjust("60 seconds");
+      const last = samples.at(-1);
+      // Memory pressure T3 does not warn about must not hide who uses the CPU.
+      expect(last).toMatchObject({ cpu: "severe", memory: "severe", macOSMemory: null });
+      expect(last?.heaviestAgents).toMatchObject([
+        { agent: "Xcode", isProgram: true, cpuCores: 5 },
+        { agent: "macOS", isProgram: true, cpuCores: 3 },
+      ]);
+    }).pipe(
+      Effect.provide(
+        layerDarwin(
+          {
+            memoryPressureLevel: Effect.succeed(4),
+            processCpuTimes: Effect.sync(() => [
+              {
+                pid: 2,
+                ppid: 1,
+                name: "Xcode",
+                startTimeMicros: 1,
+                cpuTimeMicros: (seconds += 25) * 1_000_000,
+              },
+            ]),
+          },
+          makeHostProbes({ busy: 0.98, load: 1000 }),
+        ),
       ),
     );
   });

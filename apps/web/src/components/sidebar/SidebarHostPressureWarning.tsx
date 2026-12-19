@@ -260,7 +260,9 @@ function HostPressureAgentRow(props: {
     threadCanMoveNow(thread);
   const name =
     thread?.title ??
-    (threadId === null ? gt`${{ agent: props.agent.agent }} (shared)` : props.agent.agent);
+    (threadId === null && !props.agent.isProgram
+      ? gt`${{ agent: props.agent.agent }} (shared)`
+      : props.agent.agent);
   return (
     <li className="flex min-w-0 items-center gap-2 text-xs">
       {threadRef === null ? (

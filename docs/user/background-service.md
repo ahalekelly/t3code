@@ -71,7 +71,9 @@ A machine that is merely busy shows nothing. With several machines in trouble,
 one notice covers them all. On Linux the warning names the agents using the most
 memory or CPU, or waiting longest on the disk, and you can force stop one there
 to free the machine for the rest. Their threads also show a warning icon in the
-thread list.
+thread list. On macOS a CPU warning names the busiest agents and programs, such
+as Xcode or Simulator; **macOS** stands for system processes T3 Code cannot
+measure.
 
 You can hide the notice until the problem clears, for an hour, or until tomorrow
 (on mobile, swipe the pill away to hide it until the problem clears). Hiding

@@ -82,6 +82,92 @@ export function macAgentUsage(
   return [...totals.values()].filter((agent) => agent.memoryBytes > 0);
 }
 
+type ProcessTable = ReadonlyArray<ResourceMonitorProcessTableEntry>;
+
+/** Cores used between two readings, by agent tree and otherwise by program. */
+export function macCpuUsage(input: {
+  readonly roots: ReadonlyMap<number, AgentProcess>;
+  readonly before: ProcessTable;
+  readonly after: ProcessTable;
+  readonly elapsedMicros: number;
+  /** Cores the whole machine used; macOS hides the CPU time of other users' processes. */
+  readonly busyCores: number | null;
+}): ReadonlyArray<HostPressureAgent> {
+  const identity = (row: ResourceMonitorProcessTableEntry) => `${row.pid}:${row.startTimeMicros}`;
+  const before = new Map(input.before.map((row) => [identity(row), row]));
+  const beforeByPid = new Map(input.before.map((row) => [row.pid, row]));
+  const after = new Map(input.after.map((row) => [row.pid, row]));
+  const survives = (row: ResourceMonitorProcessTableEntry) => {
+    const now = after.get(row.pid);
+    return now !== undefined && identity(now) === identity(row);
+  };
+
+  const agentOf = (row: ResourceMonitorProcessTableEntry): AgentProcess | undefined => {
+    const seen = new Set<number>();
+    for (
+      let current: ResourceMonitorProcessTableEntry | undefined = row;
+      current !== undefined && !seen.has(current.pid);
+      current = after.get(current.ppid)
+    ) {
+      seen.add(current.pid);
+      const root = input.roots.get(current.pid);
+      if (root && Math.floor((current.startTimeMicros ?? 0) / 1000) <= root.registeredAt) {
+        return root;
+      }
+    }
+    return undefined;
+  };
+
+  const usage = new Map<string, HostPressureAgent & { readonly micros: number }>();
+  const charge = (row: ResourceMonitorProcessTableEntry, micros: number) => {
+    const root = agentOf(row);
+    const key =
+      root === undefined
+        ? `program:${row.name}`
+        : root.threadId === undefined
+          ? `shared:${root.agent}`
+          : `thread:${root.threadId}`;
+    usage.set(key, {
+      threadId: root?.threadId === undefined ? null : ThreadId.make(root.threadId),
+      agent: root?.agent ?? row.name,
+      ...(root === undefined ? { isProgram: true } : {}),
+      memoryBytes: 0,
+      cpuCores: null,
+      micros: (usage.get(key)?.micros ?? 0) + micros,
+    });
+  };
+
+  for (const row of input.after) {
+    charge(row, (row.cpuTimeMicros ?? 0) - (before.get(identity(row))?.cpuTimeMicros ?? 0));
+  }
+  // Reaping moves a child's whole CPU time to its parent, including what was already counted.
+  for (const row of input.before) {
+    if (survives(row)) continue;
+    const seen = new Set<number>([row.pid]);
+    let parent = beforeByPid.get(row.ppid);
+    while (parent !== undefined && !survives(parent) && !seen.has(parent.pid)) {
+      seen.add(parent.pid);
+      parent = beforeByPid.get(parent.ppid);
+    }
+    if (parent !== undefined && survives(parent)) charge(parent, -(row.cpuTimeMicros ?? 0));
+  }
+
+  const measured = [...usage.values()].map(({ micros, ...agent }) => ({
+    ...agent,
+    cpuCores: Math.max(0, micros) / input.elapsedMicros,
+  }));
+  const hidden =
+    input.busyCores === null
+      ? 0
+      : input.busyCores - measured.reduce((total, agent) => total + agent.cpuCores, 0);
+  return hidden > 0
+    ? [
+        ...measured,
+        { threadId: null, agent: "macOS", isProgram: true, memoryBytes: 0, cpuCores: hidden },
+      ]
+    : measured;
+}
+
 export interface ProcessState {
   readonly process: ResourceTelemetryProcess;
   readonly sampledAtMs: number;

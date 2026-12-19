@@ -319,7 +319,9 @@ function HostPressureAgentRow(props: {
     threadCanMoveNow(thread);
   const name =
     thread?.title ??
-    (threadId === null ? gt`${{ agent: props.agent.agent }} (shared)` : props.agent.agent);
+    (threadId === null && !props.agent.isProgram
+      ? gt`${{ agent: props.agent.agent }} (shared)`
+      : props.agent.agent);
   const usage = hostPressureAgentUsage(gt, props.agent, props.rankedBy);
   const forceStop = async (target: NonNullable<typeof threadId>, runId: RunId | null) => {
     setStopping(true);
