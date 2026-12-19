@@ -411,6 +411,7 @@ class GlobalVoiceSession {
         hasError: false,
         error: null,
         url: this.recorder.uri,
+        interrupted: false,
       });
       return;
     }

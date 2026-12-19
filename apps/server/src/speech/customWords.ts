@@ -1,4 +1,4 @@
-import type { SpeechCustomWords } from "@t3tools/contracts";
+import { DEFAULT_SPEECH_CUSTOM_WORDS, type SpeechCustomWords } from "@t3tools/contracts";
 
 // These scripts are written without spaces, so a neighbor in one of them still ends a word.
 const UNSPACED_SCRIPTS = "\\p{scx=Han}\\p{scx=Hiragana}\\p{scx=Katakana}";
@@ -271,6 +271,12 @@ export function makeSpeechTextCorrector(
   };
 }
 
+const defaultTerms = new Set(DEFAULT_SPEECH_CUSTOM_WORDS.map(({ term }) => term));
+
+/** Terms safe to match by sound. "Claude" would otherwise replace every "cloud" and "could". */
+export const soundMatchedWords = (words: SpeechCustomWords): string[] =>
+  words.flatMap(({ term }) => (defaultTerms.has(term) ? [] : [term]));
+
 const ALIAS_CACHE_MAX = 64;
 const aliasCorrectorCache = new Map<string, (text: string) => string>();
 
@@ -285,16 +291,6 @@ export function applySpeechAliases(text: string, words: SpeechCustomWords): stri
   }
   return corrector(text);
 }
-
-/** Hints first, so they survive the 100-term cap that cloud providers such as xAI enforce. */
-export const speechRecognitionWords = (
-  hints: readonly string[] | undefined,
-  terms: readonly string[],
-  accepts?: (term: string) => boolean,
-): string[] => {
-  const words = [...new Set([...(hints ?? []), ...terms])];
-  return (accepts ? words.filter(accepts) : words).slice(0, 100);
-};
 
 const normalizeWord = (word: string) => word.replace(/\s+/g, " ").trim();
 
