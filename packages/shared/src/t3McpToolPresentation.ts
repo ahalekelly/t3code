@@ -80,6 +80,8 @@ export type T3McpToolSummaryAction =
   | "set-issue-state"
   | "link-issue"
   | "unlink-issue"
+  | "watch-issue"
+  | "unwatch-issue"
   | "list-thread-issues"
   | "read-pr"
   | "list-repo-prs"
@@ -192,6 +194,11 @@ const T3_MCP_TOOL_DEFINITIONS = {
   set_issue_state: tool(["Change", "Changing", "Changed", "an issue's state"], "set-issue-state"),
   link_issue: tool(["Link", "Linking", "Linked", "an issue"], "link-issue"),
   unlink_issue: tool(["Unlink", "Unlinking", "Unlinked", "an issue"], "unlink-issue"),
+  watch_issue: tool(["Watch", "Watching", "Watching", "an issue"], "watch-issue"),
+  unwatch_issue: tool(
+    ["Stop watching", "Unwatching", "Stopped watching", "an issue"],
+    "unwatch-issue",
+  ),
   list_thread_issues: tool(["Check", "Checking", "Checked", "linked issues"], "list-thread-issues"),
   pull_request_read: tool(["Read", "Reading", "Read", "a pull request"], "read-pr", "pull-request"),
   pull_request_list: tool(

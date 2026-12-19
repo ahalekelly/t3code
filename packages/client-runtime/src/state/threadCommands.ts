@@ -65,6 +65,7 @@ import {
   unsnoozeThread,
   updateThreadMetadata,
   visitThread,
+  watchThreadIssue,
   withCommandDispatch,
   watchThreadPullRequest,
 } from "../operations/commands.ts";
@@ -274,6 +275,7 @@ export function createThreadEnvironmentAtoms<R, E>(
     ),
     linkIssue: threadCommand("link-issue", linkThreadIssue),
     unlinkIssue: threadCommand("unlink-issue", unlinkThreadIssue),
+    watchIssue: threadCommand("watch-issue", watchThreadIssue),
     setGroup: threadCommand("set-group", setThreadGroup),
     setRuntimeMode: threadCommand("set-runtime-mode", setThreadRuntimeMode),
     setInteractionMode: threadCommand("set-interaction-mode", setThreadInteractionMode),
