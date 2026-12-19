@@ -19,6 +19,7 @@ import {
   type HostPressure,
   type HostPressureAgent,
   type HostPressureKind,
+  type HostPressureRanking,
   type RunId,
   hostPressureRanking,
 } from "@t3tools/contracts";
@@ -291,7 +292,7 @@ function AgentRows(props: { readonly entry: Strained; readonly onOpenThread: Ope
 function HostPressureAgentRow(props: {
   readonly environmentId: EnvironmentId;
   readonly agent: HostPressureAgent;
-  readonly rankedBy: "memory" | "cpu";
+  readonly rankedBy: HostPressureRanking;
   readonly canForceStop: boolean;
   readonly canMove: boolean;
   readonly onOpenThread: OpenThread;

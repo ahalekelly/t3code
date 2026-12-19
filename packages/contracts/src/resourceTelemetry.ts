@@ -23,6 +23,8 @@ export const HostPressureAgent = Schema.Struct({
   memoryBytes: NonNegativeInt,
   /** CPU cores in use, coarsely rounded; null until two samples exist. */
   cpuCores: Schema.NullOr(Schema.Number),
+  /** Share of the last minute it stalled on storage; present when agents are ranked by it. */
+  ioWaitPercent: Schema.optionalKey(NonNegativeInt),
 });
 export type HostPressureAgent = typeof HostPressureAgent.Type;
 
@@ -53,7 +55,7 @@ export const HostPressure = Schema.Struct({
   disk: HostPressureLevel,
   /** Free bytes on the fullest of those volumes, coarsely rounded; null when unreadable. */
   diskFreeBytes: Schema.NullOr(NonNegativeInt),
-  /** The largest agents by the resource under pressure; empty while memory and CPU are calm. */
+  /** The largest agents by the resource under pressure; empty while memory, CPU and I/O are calm. */
   heaviestAgents: Schema.Array(HostPressureAgent),
   /** Null when macOS reports pressure but T3 is below the alert threshold or cannot be measured. */
   macOSMemory: Schema.optionalKey(
@@ -91,12 +93,16 @@ export function severeHostPressureKinds(pressure: HostPressure): ReadonlyArray<H
   return HOST_PRESSURE_KINDS.filter((kind) => pressure[kind] === "severe");
 }
 
-/** macOS only measures agent memory. Linux ranks by the higher pressure, memory on a tie. */
+export type HostPressureRanking = "memory" | "cpu" | "io";
+
+/** macOS only measures agent memory. Linux ranks by the highest pressure: memory, CPU, I/O on a tie. */
 export function hostPressureRanking(
-  pressure: Pick<HostPressure, "cpu" | "memory" | "macOSMemory">,
-): "memory" | "cpu" {
+  pressure: Pick<HostPressure, "cpu" | "io" | "memory" | "macOSMemory">,
+): HostPressureRanking {
   if (pressure.macOSMemory) return "memory";
-  return HOST_PRESSURE_RANK[pressure.cpu] > HOST_PRESSURE_RANK[pressure.memory] ? "cpu" : "memory";
+  return (["memory", "cpu", "io"] as const).reduce((worst, kind) =>
+    HOST_PRESSURE_RANK[pressure[kind]] > HOST_PRESSURE_RANK[pressure[worst]] ? kind : worst,
+  );
 }
 
 /** macOS warns before critical pressure can suspend the whole app. */
@@ -111,13 +117,13 @@ export function hostPressureCulprit(
   pressure: HostPressure | undefined,
   threadId: ThreadId,
 ): HostPressureAgent | null {
-  if (
-    pressure === undefined ||
-    (!pressure.macOSMemory && pressure.memory !== "severe" && pressure.cpu !== "severe")
-  ) {
-    return null;
-  }
-  return pressure.heaviestAgents.find((agent) => agent.threadId === threadId) ?? null;
+  const agent = pressure?.heaviestAgents.find((candidate) => candidate.threadId === threadId);
+  if (pressure === undefined || agent === undefined) return null;
+  const warned =
+    agent.ioWaitPercent === undefined
+      ? pressure.macOSMemory || pressure.memory === "severe" || pressure.cpu === "severe"
+      : pressure.io === "severe";
+  return warned ? agent : null;
 }
 
 export const HostDiskSnapshot = Schema.Struct({
