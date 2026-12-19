@@ -10,7 +10,6 @@ import { spokenWordAt, type SpeakMath } from "@t3tools/shared/read-aloud";
 import { getLocale, getMessages } from "gt-react-native";
 import { AsyncResult } from "effect/reactivity";
 import { createAudioPlayer } from "expo-audio";
-import { File, Paths } from "expo-file-system";
 import * as Speech from "expo-speech";
 import * as Option from "effect/Option";
 import { AppState, Platform } from "react-native";
@@ -19,8 +18,8 @@ import { appAtomRegistry } from "../../state/atom-registry";
 import { mobilePreferencesAtom } from "../../state/preferences";
 import { environmentSession } from "../../state/session";
 import { createAudioPlaybackSession, disposeAudioPlayer } from "../../lib/audioSession";
-import { uuidv4 } from "../../lib/uuid";
 import { runSpeech } from "../voice-input/voiceDestination";
+import { createSpeechStream, type SpeechPlayer } from "./speechStream";
 
 function pauseInBackground(settings: ReadAloudSettings) {
   const shouldPause = !settings.backgroundPlayback && AppState.currentState !== "active";
@@ -115,23 +114,6 @@ function systemPlayback(text: string, settings: ReadAloudSettings): SpeechPlayba
   };
 }
 
-/** The whole speech as a file, once the environment has finished making it. */
-async function downloadSpeech(url: string, signal: AbortSignal) {
-  const file = new File(Paths.cache, `read-aloud-${uuidv4()}.mp3`);
-  try {
-    return await File.downloadFileAsync(url, file, { signal, idempotent: true });
-  } catch (error) {
-    deleteSpeech(file);
-    throw error;
-  }
-}
-
-function deleteSpeech(file: File) {
-  try {
-    if (file.exists) file.delete();
-  } catch {}
-}
-
 const connection = (environmentId: EnvironmentId) =>
   Option.getOrNull(
     appAtomRegistry.get(environmentSession.preparedConnectionValueAtom(environmentId)),
@@ -175,15 +157,10 @@ export const readAloudController = createReadAloudController(
       });
     }
     const speech = await environmentReadAloud.start(text, settings, signal, from);
-    const rate = speech.rate(settings.speed);
-    // AVPlayer plays a stream of unknown length only at 1×, so iOS waits for the whole speech
-    // to play it faster or slower.
-    const file =
-      Platform.OS === "ios" && rate !== 1 ? await downloadSpeech(speech.url, signal) : null;
-    if (file && signal.aborted) deleteSpeech(file);
-    signal.throwIfAborted();
-    const player = createAudioPlayer(file?.uri ?? speech.url, { updateInterval: 500 });
-    if (rate !== 1) player.setPlaybackRate(rate);
+    const android =
+      Platform.OS === "android" ? createAudioPlayer(speech.url, { updateInterval: 500 }) : null;
+    const player: SpeechPlayer = android ?? createSpeechStream(speech.url);
+    if (speech.rate(settings.speed) !== 1) player.setPlaybackRate(speech.rate(settings.speed));
     // Where in the speech the player's audio starts: Android opens it again to seek.
     let opensAt = 0;
     const stopWatching = watchForeground(settings);
@@ -258,7 +235,6 @@ export const readAloudController = createReadAloudController(
         stopWatching();
         session.stop();
         disposeAudioPlayer(player);
-        if (file) deleteSpeech(file);
         done();
       },
       finished,
@@ -266,10 +242,10 @@ export const readAloudController = createReadAloudController(
       seek: (at) => {
         const seconds = timed?.secondsAt(at);
         if (seconds === undefined) return false;
-        if (Platform.OS === "android") {
+        if (android) {
           // ExoPlayer cannot seek a stream of unknown length; the environment opens it there.
           opensAt = seconds;
-          player.replace(speech.urlAt(seconds));
+          android.replace(speech.urlAt(seconds));
           timed?.refresh();
         } else
           void player.seekTo(seconds).then(
@@ -278,15 +254,10 @@ export const readAloudController = createReadAloudController(
           );
         return true;
       },
-      // A new rate is ignored on an iOS stream, so the controller reads on from the current word.
-      ...(Platform.OS === "ios" && !file
-        ? {}
-        : {
-            setSpeed: (speed: number) => {
-              player.setPlaybackRate(speech.rate(speed));
-              timed?.refresh();
-            },
-          }),
+      setSpeed: (speed) => {
+        player.setPlaybackRate(speech.rate(speed));
+        timed?.refresh();
+      },
       levels: (listener) => timedWords().followLevels(listener),
     };
   },
