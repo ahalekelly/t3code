@@ -1375,6 +1375,49 @@ describe("buildThreadFeed", () => {
     );
   });
 
+  it("keeps an unread steer below its run's work and the live activity row until it is read", () => {
+    const at = "2026-06-20T00:00:04.000Z";
+    const user = userMessage();
+    const steer = {
+      ...userMessage(at),
+      id: TurnItemId.make("item-steer"),
+      messageId: MessageId.make("message-steer"),
+      inputIntent: "steer" as const,
+      status: "pending" as const,
+    };
+    const running = {
+      runId: user.runId!,
+      status: "running" as const,
+      startedAt: at,
+      completedAt: null,
+    };
+    const cache = createThreadFeedCache();
+    const rows = (...items: ReadonlyArray<OrchestrationV2TurnItem>) =>
+      deriveThreadFeedPresentation(
+        buildThreadFeed(
+          items.map((item, position) => projected(item, position)),
+          { cache },
+        ),
+        running,
+        new Set(),
+        new Set(),
+        at,
+        false,
+        cache,
+      ).map((entry) => (entry.type === "message" ? entry.id : entry.type));
+
+    expect(rows(user, steer)).toEqual(["message-user", "run-fold", "thinking", "message-steer"]);
+    const withWork = rows(user, steer, command("2026-06-20T00:00:06.000Z"));
+    expect(withWork.length).toBeGreaterThan(3);
+    expect(withWork.at(-1)).toBe("message-steer");
+    expect(rows(user, { ...steer, status: "completed" })).toEqual([
+      "message-user",
+      "message-steer",
+      "run-fold",
+      "thinking",
+    ]);
+  });
+
   it("folds subagents while keeping created-thread and fork cards visible", () => {
     const { providerThreadId: _providerThreadId, ...forkBase } = base(
       "item-fork",

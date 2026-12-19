@@ -100,7 +100,13 @@ import {
 import * as DateTime from "effect/DateTime";
 import { mSource, msg, plural, part, type M, type Msg } from "gt-i18n";
 import { runStopReasonLabel } from "../contractLabels.ts";
-import { IDLE_COMPACTION_TITLES, IDLE_COMPACTING_LABELS } from "../userMessage.ts";
+import {
+  IDLE_COMPACTION_TITLES,
+  IDLE_COMPACTING_LABELS,
+  isSteerIntent,
+  isUnreadSteer,
+  placeUnreadSteersLast,
+} from "../userMessage.ts";
 
 export type PendingApproval = ThreadPendingApproval;
 export type PendingUserInput = ThreadPendingUserInput;
@@ -2129,10 +2135,7 @@ function splitTrailingActivityGroup(entry: ThreadFeedActivityGroup) {
 }
 
 function isSteerMessage(message: ThreadFeedMessage): boolean {
-  return (
-    message.role === "user" &&
-    (message.inputIntent === "steer" || message.inputIntent === "promoted_queued_to_steer")
-  );
+  return message.role === "user" && isSteerIntent(message.inputIntent);
 }
 
 function startsResponse(feed: ReadonlyArray<ThreadFeedEntry>, index: number): boolean {
@@ -2346,7 +2349,7 @@ function mobileAgentRows(
 }
 
 export function deriveThreadFeedPresentation(
-  feed: ReadonlyArray<ThreadFeedEntry>,
+  fullFeed: ReadonlyArray<ThreadFeedEntry>,
   latestRun: ThreadFeedLatestRun | null,
   expandedRunIds: ReadonlySet<RunId>,
   expandedWorkGroupIds: ReadonlySet<string> = new Set(),
@@ -2357,6 +2360,12 @@ export function deriveThreadFeedPresentation(
   resolve: M = mSource,
   locale?: string,
 ): ThreadFeedEntry[] {
+  // Unread steers follow the live activity row, so the rest presents as if they were not there.
+  const unreadStart =
+    fullFeed.findLastIndex((entry) => entry.type !== "message" || !isUnreadSteer(entry.message)) +
+    1;
+  const unreadSteers = fullFeed.slice(unreadStart);
+  const feed = unreadSteers.length === 0 ? fullFeed : fullFeed.slice(0, unreadStart);
   const previous = cache?.presentation ?? null;
   const restart = presentationRestart(
     previous,
@@ -2830,7 +2839,7 @@ export function deriveThreadFeedPresentation(
       failedRunIds,
     };
   }
-  return result;
+  return unreadSteers.length === 0 ? result : [...result, ...unreadSteers];
 }
 
 const continuedWorkLogRows = new WeakMap<ThreadFeedEntry, ThreadFeedEntry>();
@@ -3346,7 +3355,7 @@ function firstChangedIndex<T>(previous: ReadonlyArray<T>, next: ReadonlyArray<T>
 }
 
 export function buildThreadFeed(
-  visibleTurnItems: ReadonlyArray<OrchestrationV2ProjectedTurnItem>,
+  committedTurnItems: ReadonlyArray<OrchestrationV2ProjectedTurnItem>,
   options?: {
     readonly anchoredMessages?: ReadonlyArray<LocalThreadMessage>;
     readonly attempts?: ReadonlyArray<OrchestrationV2RunAttempt>;
@@ -3357,6 +3366,7 @@ export function buildThreadFeed(
     readonly locale?: string;
   },
 ): ReadonlyArray<ThreadFeedEntry> {
+  const visibleTurnItems = placeUnreadSteersLast(committedTurnItems);
   const anchoredMessages = options?.anchoredMessages ?? [];
   const resolve = options?.resolve ?? mSource;
   const locale = options?.locale;
