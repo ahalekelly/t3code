@@ -4,6 +4,7 @@ import { part, plural, useGT, useMessages } from "gt-react-native";
 import { Pressable } from "react-native";
 import { StackActions, useNavigation } from "@react-navigation/native";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { subagentTypeLabel } from "@t3tools/client-runtime/state/subagent-display";
 import { isActiveSubagentStatus } from "@t3tools/client-runtime/state/subagentRuntime";
 import type { EnvironmentId, OrchestrationV2TurnItem } from "@t3tools/contracts";
 import { AppText as Text } from "../../components/ui/AppText";
@@ -65,6 +66,7 @@ export function ThreadSubagentGroup(props: {
       completedAt: live?.completedAt ?? item.completedAt,
       result: live?.result ?? item.result,
       progress: live?.progress ?? item.progress,
+      agentType: live?.agentType,
     };
   });
   const reach = useLinkedThreadReach(props.environmentId, agents);
@@ -72,6 +74,7 @@ export function ThreadSubagentGroup(props: {
     <WorkLogBlock continues={props.entry.continuesWorkLog}>
       {agents.map((agent) => {
         const presentation = resolveSubagentRowPresentation(agent, false, messages);
+        const agentType = subagentTypeLabel(agent.agentType);
         // A task in a linked environment opens there, if this app is connected to it.
         const target = subagentThreadTarget(
           agent,
@@ -131,6 +134,11 @@ export function ThreadSubagentGroup(props: {
             >
               {presentation.title}
             </Text>
+            {agentType === null ? null : (
+              <Text numberOfLines={1} className="text-xs text-foreground-muted">
+                {agentType}
+              </Text>
+            )}
             <AgentElapsed agent={agent} />
             <Text className="text-xs text-foreground-muted">{presentation.statusLabel}</Text>
             <SubagentStatusDot tone={presentation.tone} placement="sheet" />
