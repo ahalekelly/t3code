@@ -20709,7 +20709,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             ),
           ));
         // The continuation takes over what a restart run's load kept running.
-        if (!continues) yield* endRestartLoad(threadId, run.id);
+        if (!continues && run.restartContinuationOfRunId !== undefined) {
+          yield* endRestartLoad(threadId, run.id);
+        }
         yield* threadDispatch
           .withLock(
             threadId,
