@@ -923,6 +923,10 @@ function startAnnotation(
         ),
       );
     voiceDiscard.hidden = !active;
+    for (const name of ["rounded-full", "bg-primary", "text-primary-foreground"])
+      voiceButton.classList.toggle(name, recording);
+    for (const name of ["rounded-md", "text-muted-foreground", "hover:bg-accent"])
+      voiceButton.classList.toggle(name, !recording);
     voiceSkip.hidden = state.phase !== "post-processing";
     voiceRow.hidden = state.phase !== "error";
     voiceStatusText.textContent = state.phase === "error" ? state.status : "";

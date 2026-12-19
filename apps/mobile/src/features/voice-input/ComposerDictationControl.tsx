@@ -165,12 +165,17 @@ function VoiceActionButton(props: {
   readonly disabled?: boolean;
   readonly icon: AppSymbolName;
   readonly loading?: boolean;
+  readonly variant?: "muted" | "primary";
   readonly onPress: () => void;
 }) {
   const { scale } = useAndroidControlSizing();
   const loading = props.loading === true;
   const touchIcon = useRef<AppSymbolName | null>(null);
-  const iconSize = Math.round((props.size === "large" ? 24 : 20) * scale);
+  const large = props.size === "large";
+  const primary = props.variant === "primary";
+  // The same circle as ComposerActionButton, so the checkmark matches Send beside it.
+  const circleSize = Math.round((large ? 44 : 30) * scale);
+  const iconSize = Math.round((primary ? (large ? 20 : 16) : large ? 24 : 20) * scale);
 
   return (
     <Pressable
@@ -196,12 +201,24 @@ function VoiceActionButton(props: {
       {props.loading ? (
         <AppActivityIndicator size="small" colorClassName="accent-icon-muted" />
       ) : (
-        <SymbolView
-          name={props.icon}
-          size={iconSize}
-          tintColorClassName="accent-icon"
-          type="monochrome"
-        />
+        <View
+          className={cn("items-center justify-center", primary && "rounded-full bg-primary")}
+          style={primary ? { width: circleSize, height: circleSize } : undefined}
+        >
+          <SymbolView
+            name={props.icon}
+            size={iconSize}
+            weight={primary ? "semibold" : "regular"}
+            tintColorClassName={
+              primary
+                ? "accent-primary-foreground"
+                : props.variant === "muted"
+                  ? "accent-icon-muted"
+                  : "accent-icon"
+            }
+            type="monochrome"
+          />
+        </View>
       )}
     </Pressable>
   );
@@ -325,6 +342,7 @@ export function ComposerDictationButton(props: {
           size={props.size}
           accessibilityLabel={gt`Cancel dictation`}
           icon="xmark"
+          variant="muted"
           onPress={props.onCancel}
         />
       ) : null}
@@ -343,6 +361,7 @@ export function ComposerDictationButton(props: {
         }
         disabled={busy || (!recording && props.disabled)}
         icon={recording ? "checkmark" : "mic"}
+        variant={recording ? "primary" : undefined}
         loading={busy}
         onPress={
           recording

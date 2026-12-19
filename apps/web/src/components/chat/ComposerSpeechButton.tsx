@@ -119,7 +119,8 @@ function ComposerSpeechButton(props: SpeechControlsProps) {
     else if (idle && !props.disabled) props.onStart();
   };
 
-  const buttonSize = props.size === "compact" ? "icon-xs" : "icon-sm";
+  const compact = props.size === "compact";
+  const buttonSize = compact ? "icon-xs" : "icon-sm";
 
   return (
     <>
@@ -145,8 +146,8 @@ function ComposerSpeechButton(props: SpeechControlsProps) {
         render={
           <Button
             type="button"
-            size={buttonSize}
-            variant="ghost"
+            size={recording ? (compact ? "icon-xs-pill" : "icon-sm-pill") : buttonSize}
+            variant={recording ? "default" : "ghost"}
             aria-label={label}
             aria-busy={!idle && !recording ? true : undefined}
             aria-disabled={!idle && !recording ? true : undefined}
