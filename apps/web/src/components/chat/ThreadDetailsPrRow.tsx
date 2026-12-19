@@ -5,19 +5,13 @@ import { T, useGT, useMessages, Var, select, plural, part as gtPart } from "gt-r
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { PullRequestChangeBreakdownRows } from "../pullRequest/PullRequestChangeBreakdownStat";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
+import { ThreadDetailsWatchControl } from "./ThreadDetailsWatchControl";
 import { preloadPullRequestDetailPanel } from "./rightPanelSurfacePreload";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import { selectEnvironmentQueryData } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { EnvironmentId, ProjectId, PullRequestRef } from "@t3tools/contracts";
-import {
-  ArrowUpRightIcon,
-  EyeIcon,
-  EyeOffIcon,
-  FileDiffIcon,
-  GitBranchIcon,
-  TriangleAlertIcon,
-} from "lucide-react";
+import { ArrowUpRightIcon, FileDiffIcon, GitBranchIcon, TriangleAlertIcon } from "lucide-react";
 import { AsyncResult } from "effect/reactivity";
 import { useState, type MouseEvent as ReactMouseEvent } from "react";
 
@@ -516,37 +510,18 @@ export function ThreadDetailsPrRow({
   const watching =
     onStopWatching !== undefined && (detail?.state ?? pr?.state ?? "open") === "open";
   const watchControl = (part: "secondary" | "icon") =>
-    watching ? (
-      <SharedTooltipTrigger
-        render={
-          <ThreadDetailsControl
-            type="button"
-            variant="ghost"
-            size="sm"
-            part={part}
-            className="group/watch"
-            aria-label={gt`Stop watching #${{ number }}`}
-            onClick={onStopWatching}
-          />
+    watching && onStopWatching !== undefined ? (
+      <ThreadDetailsWatchControl
+        part={part}
+        label={gt`Stop watching #${{ number }}`}
+        tooltip={
+          <T>
+            Watching: the agent wakes when checks finish, someone comments, or the branch conflicts.
+            Click to stop.
+          </T>
         }
-        label={
-          <>
-            <T>
-              Watching: the agent wakes when checks finish, someone comments, or the branch
-              conflicts. Click to stop.
-            </T>
-          </>
-        }
-      >
-        <EyeIcon
-          aria-hidden
-          className={cn(part === "icon" ? "size-3.5" : "size-4", "group-hover/watch:hidden")}
-        />
-        <EyeOffIcon
-          aria-hidden
-          className={cn(part === "icon" ? "size-3.5" : "size-4", "hidden group-hover/watch:block")}
-        />
-      </SharedTooltipTrigger>
+        onStop={onStopWatching}
+      />
     ) : null;
 
   const showChecks = detail !== null && checksRollup !== null && !conflicting && !detail.isDraft;

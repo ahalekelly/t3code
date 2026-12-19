@@ -25563,5 +25563,57 @@
   "7cbb077c92b90863": "Members",
   "c7496159c826cc11": "Signal may miss last-second membership changes, and someone who just joined could receive the message.",
   "30452016a248782a": "(no subject)",
-  "00a108bd2280eb49": ["Reply in thread: ", ["subject"]]
+  "00a108bd2280eb49": ["Reply in thread: ", ["subject"]],
+  "ff4c1da4cf227222": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Obserwowano ", ["count"], " zgłoszenia"],
+        "many": ["Obserwowano ", ["count"], " zgłoszeń"],
+        "one": ["Obserwowano ", ["count"], " zgłoszenie"],
+        "other": ["Obserwowano ", ["count"], " zgłoszeń"]
+      }
+    ]
+  ],
+  "00dd01c2ec860a42": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Próbowano obserwować ", ["count"], " zgłoszenia"],
+        "many": ["Próbowano obserwować ", ["count"], " zgłoszeń"],
+        "one": ["Próbowano obserwować ", ["count"], " zgłoszenie"],
+        "other": ["Próbowano obserwować ", ["count"], " zgłoszeń"]
+      }
+    ]
+  ],
+  "48abbcd13b8d050f": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Zakończono obserwację ", ["count"], " zgłoszeń"],
+        "many": ["Zakończono obserwację ", ["count"], " zgłoszeń"],
+        "one": ["Zakończono obserwację ", ["count"], " zgłoszenia"],
+        "other": ["Zakończono obserwację ", ["count"], " zgłoszeń"]
+      }
+    ]
+  ],
+  "a4e00b56524d5e44": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Próbowano zakończyć obserwację ", ["count"], " zgłoszeń"],
+        "many": ["Próbowano zakończyć obserwację ", ["count"], " zgłoszeń"],
+        "one": ["Próbowano zakończyć obserwację ", ["count"], " zgłoszenia"],
+        "other": ["Próbowano zakończyć obserwację ", ["count"], " zgłoszeń"]
+      }
+    ]
+  ],
+  "d59c97f2a236ec11": ["Zakończ obserwację ", ["key"]],
+  "0e523f2dbfc00b64": ["Akcje dla ", ["key"]],
+  "bc550634eccd415f": "Obserwowanie: agent budzi się, gdy ktoś inny skomentuje albo zgłoszenie zostanie zamknięte lub ponownie otwarte",
+  "7aaa92e74a236df9": "Obserwacja: agent budzi się, gdy ktoś inny skomentuje albo zgłoszenie zostanie zamknięte lub ponownie otwarte. Kliknij, aby zatrzymać."
 }

@@ -13772,5 +13772,41 @@
   "7cbb077c92b90863": "Members",
   "c7496159c826cc11": "Signal may miss last-second membership changes, and someone who just joined could receive the message.",
   "30452016a248782a": "(no subject)",
-  "00a108bd2280eb49": ["Reply in thread: ", ["subject"]]
+  "00a108bd2280eb49": ["Reply in thread: ", ["subject"]],
+  "ff4c1da4cf227222": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["이슈 ", ["count"], "개 지켜보는 중"]
+      }
+    ]
+  ],
+  "00dd01c2ec860a42": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["이슈 ", ["count"], "개 지켜보기 시도함"]
+      }
+    ]
+  ],
+  "48abbcd13b8d050f": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["이슈 ", ["count"], "개 지켜보기 중지함"]
+      }
+    ]
+  ],
+  "a4e00b56524d5e44": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["이슈 ", ["count"], "개 지켜보기 중지 시도함"]
+      }
+    ]
+  ]
 }
