@@ -63,9 +63,13 @@ export function TerminalOutputScreen() {
       );
       return;
     }
-    const draft = readComposerDraft(draftKey).text;
+    const { text: draft, dictated } = readComposerDraft(draftKey);
     const separator = draft === "" || /\s$/.test(draft) ? "" : " ";
-    queueComposerDraft(threadRef, `${draft}${separator}${formatComposerContextReference(record)} `);
+    queueComposerDraft(
+      threadRef,
+      `${draft}${separator}${formatComposerContextReference(record)} `,
+      dictated,
+    );
     // Back past the terminal to the thread, whose composer now holds the chip.
     navigation.pop(2);
   };
