@@ -9,6 +9,7 @@ import {
   type RunId,
   RuntimeMode,
   ThreadId,
+  withMessageDictation,
 } from "@t3tools/contracts";
 import {
   collectComposerContextReferences,
@@ -56,9 +57,11 @@ export interface ComposerDraft {
   readonly newChatPicks?: typeof NewChatPicks.Type;
   readonly text: string;
   readonly records: ReadonlyArray<ComposerContextRecord>;
+  /** Dictation wrote into this draft, so its message tells the agent the text may hold errors. */
+  readonly dictated: boolean;
 }
 
-const EMPTY_DRAFT: ComposerDraft = { text: "", records: [] };
+const EMPTY_DRAFT: ComposerDraft = { text: "", records: [], dictated: false };
 
 const QUEUED_EDIT_MARKER = "~queued-edit~";
 
@@ -105,9 +108,11 @@ function load() {
       const saved: Record<string, ComposerDraft> = {};
       if (document?._tag === "Some") {
         for (const [key, draft] of Object.entries(document.value.drafts)) {
+          const { records = [], dictated } = draft.context ?? {};
           saved[key] = {
             text: draft.text,
-            records: draft.context?.records ?? [],
+            records,
+            dictated: dictated === true,
             ...(draft.newChat ? { newChat: draft.newChat, newChatFromCache: true } : {}),
             ...(draft.newChatPicks ? { newChatPicks: draft.newChatPicks } : {}),
           };
@@ -154,9 +159,7 @@ function save() {
                     text: draft.text,
                     ...(draft.newChat ? { newChat: draft.newChat } : {}),
                     ...(draft.newChatPicks ? { newChatPicks: draft.newChatPicks } : {}),
-                    ...(draft.records.length > 0
-                      ? { context: { version: 1 as const, records: draft.records } }
-                      : {}),
+                    context: composerDraftMessageContext(draft),
                   },
                 ] as const,
               ],
@@ -222,12 +225,29 @@ export function setNewChatTarget(
 export function forgetNewChatTarget(key: string): void {
   const { newChat, newChatPicks } = readComposerDraft(key);
   if (newChat === undefined && newChatPicks === undefined) return;
-  update(key, ({ text, records }) => ({ text, records }));
+  update(
+    key,
+    ({ newChat: _newChat, newChatFromCache: _fromCache, newChatPicks: _picks, ...draft }) => draft,
+  );
 }
 
 export function setComposerDraftText(key: string, text: string): void {
   if (readComposerDraft(key).text === text) return;
-  update(key, (draft) => ({ ...draft, text }));
+  update(key, (draft) => ({ ...draft, text, dictated: text !== "" && draft.dictated }));
+}
+
+export function setComposerDraftDictated(key: string, dictated: boolean): void {
+  update(key, (draft) => ({ ...draft, dictated }));
+}
+
+/** The context a message sent from `draft` carries. */
+export function composerDraftMessageContext(
+  draft: Pick<ComposerDraft, "records" | "dictated">,
+): OrchestrationMessageContext | undefined {
+  return withMessageDictation(
+    draft.records.length > 0 ? { version: 1, records: draft.records } : undefined,
+    draft.dictated,
+  );
 }
 
 /**
@@ -261,7 +281,10 @@ export function composerDraftContext(
 export function clearComposerDraft(key: string): void {
   const draft = readComposerDraft(key);
   if (draft.text === "" && draft.records.length === 0) return;
-  update(key, ({ text: _text, records: _records, ...newChat }) => ({ ...EMPTY_DRAFT, ...newChat }));
+  update(key, ({ text: _text, records: _records, dictated: _dictated, ...newChat }) => ({
+    ...EMPTY_DRAFT,
+    ...newChat,
+  }));
 }
 
 /** Moves `from`'s text and records over `to`'s, e.g. an edit whose queued message started. */
@@ -286,11 +309,12 @@ clearWhenEnvironmentRemoved(async (environmentId) => {
   scheduleSave();
 });
 
-/** Puts a failed send's text and records back ahead of any text and records added since. */
+/** Puts a failed send's text, records and dictated mark back ahead of any text and records added since. */
 export function restoreComposerDraft(
   key: string,
   text: string,
   records: ReadonlyArray<ComposerContextRecord>,
+  dictated: boolean,
 ): void {
   update(key, (draft) => ({
     ...draft,
@@ -300,6 +324,7 @@ export function restoreComposerDraft(
         : draft.text === ""
           ? text
           : `${text}\n\n${draft.text}`,
+    dictated: dictated || draft.dictated,
     records: [
       ...records,
       ...draft.records.filter(
