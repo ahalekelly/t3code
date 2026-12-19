@@ -489,7 +489,7 @@ export async function pickComposerMedia(input: {
   readonly source?: ComposerMediaSource;
   readonly existingCount: number;
   readonly maxVideoBytes?: number;
-  /** Receives how many picked items are on their way: one while the picker is open, then the real count. */
+  /** Receives how many picked items are on their way: one once the picker closes, then the real count. */
   readonly onPending?: (count: number) => void;
   readonly acceptSelection?: () => boolean;
   readonly resizeImages?: boolean;
@@ -511,22 +511,29 @@ export async function pickComposerMedia(input: {
   // Android pickers report background state; guard against deferred restarts mid-pick.
   const endHandoff = beginForegroundHandoff();
   let result: ImagePickerResult | null;
-  // The picker copies files before it resolves, so the progress tile must already be up when it closes.
-  input.onPending?.(1);
   try {
     if (source !== "library") {
       result = await source.takePhoto();
     } else {
-      const imagePicker = await loadImagePicker();
-      result = await imagePicker.launchImageLibraryAsync({
-        mediaTypes: input.maxVideoBytes === undefined ? ["images"] : ["images", "videos"],
-        allowsMultipleSelection: true,
-        selectionLimit: remainingSlots,
-        // Base64 makes iOS decode all full-size photos and stalls JS with large strings; read bytes only as needed.
-        base64: false,
-        quality: 1,
-        shouldDownloadFromNetwork: true,
+      const [imagePicker, { AppState }] = await Promise.all([
+        loadImagePicker(),
+        import("react-native"),
+      ]);
+      // Android copies the picked files before the picker resolves; show progress from the moment it closes.
+      const closed = AppState.addEventListener("change", (state) => {
+        if (state === "active") input.onPending?.(1);
       });
+      result = await imagePicker
+        .launchImageLibraryAsync({
+          mediaTypes: input.maxVideoBytes === undefined ? ["images"] : ["images", "videos"],
+          allowsMultipleSelection: true,
+          selectionLimit: remainingSlots,
+          // Base64 makes iOS decode all full-size photos and stalls JS with large strings; read bytes only as needed.
+          base64: false,
+          quality: 1,
+          shouldDownloadFromNetwork: true,
+        })
+        .finally(() => closed.remove());
     }
   } catch (error) {
     return {
