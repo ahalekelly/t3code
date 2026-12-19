@@ -18,6 +18,7 @@ import {
   type HostPressure,
   type HostPressureAgent,
   type HostPressureKind,
+  type HostPressureRanking,
   hostPressureRanking,
 } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
@@ -217,13 +218,16 @@ function AgentList(props: {
   );
 }
 
-/** Memory or cores, whichever the server ranked agents by. */
+/** Memory, cores or disk wait, whichever the server ranked agents by. */
 export function hostPressureAgentUsage(
   gt: GT,
   agent: HostPressureAgent,
-  rankedBy: "memory" | "cpu",
+  rankedBy: HostPressureRanking,
 ): string {
-  return rankedBy === "memory" || agent.cpuCores === null
+  if (agent.ioWaitPercent !== undefined) {
+    return gt`${{ percent: agent.ioWaitPercent }}% disk wait`;
+  }
+  return rankedBy !== "cpu" || agent.cpuCores === null
     ? formatBytes(agent.memoryBytes)
     : gt`${plural(
         { count: agent.cpuCores },
@@ -237,7 +241,7 @@ export function hostPressureAgentUsage(
 function HostPressureAgentRow(props: {
   readonly environmentId: EnvironmentId;
   readonly agent: HostPressureAgent;
-  readonly rankedBy: "memory" | "cpu";
+  readonly rankedBy: HostPressureRanking;
 }) {
   const gt = useGT();
   const navigate = useNavigate();
