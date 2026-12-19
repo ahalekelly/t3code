@@ -9,6 +9,7 @@ import type {
   HostPressureRanking,
   HostPressureSevereSince,
   HostResourcesSnapshot,
+  ResourceMonitorProcessTableEntry,
 } from "@t3tools/contracts";
 import {
   CALM_HOST_PRESSURE,
@@ -36,7 +37,7 @@ import * as Stream from "effect/Stream";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import * as Config from "../config.ts";
-import { macAgentUsage } from "./Model.ts";
+import { macAgentUsage, macCpuUsage } from "./Model.ts";
 import * as NativeTelemetryClient from "./NativeTelemetryClient.ts";
 import { readWindowsFixedDrivesNative, type WindowsFixedDrive } from "./windowsFixedDrives.ts";
 
@@ -705,6 +706,10 @@ const make = Effect.fn("makeHostResources")(function* () {
   const lastHostCpu = yield* Ref.make<CpuReading | null>(null);
   // macOS reports only the current `kern.memorystatus_vm_pressure_level` (1 normal, 2 warning, 4 critical).
   const darwinMemoryLevels = yield* Ref.make<ReadonlyArray<{ at: number; level: number }>>([]);
+  const lastMacCpu = yield* Ref.make<{
+    readonly at: number;
+    readonly processes: ReadonlyArray<ResourceMonitorProcessTableEntry>;
+  } | null>(null);
   const lastAgentCpu = yield* Ref.make<{
     readonly at: number;
     readonly usage: ReadonlyMap<string, number>;
@@ -1255,9 +1260,33 @@ const make = Effect.fn("makeHostResources")(function* () {
       severeSince: since,
     };
     const rankedBy = hostPressureRanking(pressure);
+    const macProcesses =
+      platform === "darwin" && next.cpu !== "none" && nativeTelemetry.processCpuTimes
+        ? yield* nativeTelemetry.processCpuTimes.pipe(Effect.orElseSucceed(() => null))
+        : null;
+    const macCpuAt = yield* Clock.currentTimeMillis;
+    const previousMacCpu =
+      macProcesses === null
+        ? null
+        : yield* Ref.getAndSet(lastMacCpu, { at: macCpuAt, processes: macProcesses });
+    const macCpu =
+      macProcesses === null ||
+      previousMacCpu === null ||
+      macCpuAt <= previousMacCpu.at ||
+      macCpuAt - previousMacCpu.at > CPU_SAMPLE_MAX_AGE_MS
+        ? []
+        : macCpuUsage({
+            roots: roots ?? new Map(),
+            before: previousMacCpu.processes,
+            after: macProcesses,
+            elapsedMicros: (macCpuAt - previousMacCpu.at) * 1000,
+            busyCores: cpuIdle === null ? null : (1 - cpuIdle) * probes.cpus().length,
+          });
     const agentUsage =
       agents === undefined || (next.memory === "none" && next.cpu === "none" && next.io === "none")
-        ? macAgents
+        ? rankedBy === "cpu"
+          ? macCpu
+          : macAgents
         : yield* Effect.forEach(agents.scopes, (scope) =>
             Effect.all([
               readFile(`${root}${scope.path}/memory.current`),
