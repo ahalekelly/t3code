@@ -523,14 +523,12 @@ export async function pickComposerMedia(input: {
     if (source !== "library") {
       result = await source.captureMedia(clampFileAttachmentUploadBytes(input.maxVideoBytes ?? 0));
     } else {
-      const [imagePicker, { AppState }] = await Promise.all([
+      const [imagePicker, { subscribeAppActive }] = await Promise.all([
         loadImagePicker(),
-        import("react-native"),
+        import("./appState"),
       ]);
       // Android copies the picked files before the picker resolves; show progress from the moment it closes.
-      const closed = AppState.addEventListener("change", (state) => {
-        if (state === "active") input.onPending?.(1);
-      });
+      const unsubscribe = subscribeAppActive(() => input.onPending?.(1));
       result = await imagePicker
         .launchImageLibraryAsync({
           mediaTypes: input.maxVideoBytes === undefined ? ["images"] : ["images", "videos"],
@@ -541,7 +539,7 @@ export async function pickComposerMedia(input: {
           quality: 1,
           shouldDownloadFromNetwork: true,
         })
-        .finally(() => closed.remove());
+        .finally(unsubscribe);
     }
   } catch (error) {
     return {
