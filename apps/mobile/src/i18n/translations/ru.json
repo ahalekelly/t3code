@@ -15499,5 +15499,53 @@
   "7cbb077c92b90863": "Members",
   "c7496159c826cc11": "Signal may miss last-second membership changes, and someone who just joined could receive the message.",
   "30452016a248782a": "(no subject)",
-  "00a108bd2280eb49": ["Reply in thread: ", ["subject"]]
+  "00a108bd2280eb49": ["Reply in thread: ", ["subject"]],
+  "ff4c1da4cf227222": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Отслеживается ", ["count"], " issue"],
+        "many": ["Отслеживается ", ["count"], " issue"],
+        "one": ["Отслеживается ", ["count"], " issue"],
+        "other": ["Отслеживается ", ["count"], " issue"]
+      }
+    ]
+  ],
+  "00dd01c2ec860a42": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Попытка отслеживать ", ["count"], " issue"],
+        "many": ["Попытка отслеживать ", ["count"], " issue"],
+        "one": ["Попытка отслеживать ", ["count"], " issue"],
+        "other": ["Попытка отслеживать ", ["count"], " issue"]
+      }
+    ]
+  ],
+  "48abbcd13b8d050f": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Прекращено отслеживание ", ["count"], " issue"],
+        "many": ["Прекращено отслеживание ", ["count"], " issue"],
+        "one": ["Прекращено отслеживание ", ["count"], " issue"],
+        "other": ["Прекращено отслеживание ", ["count"], " issue"]
+      }
+    ]
+  ],
+  "a4e00b56524d5e44": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Попытка прекратить отслеживание ", ["count"], " issue"],
+        "many": ["Попытка прекратить отслеживание ", ["count"], " issue"],
+        "one": ["Попытка прекратить отслеживание ", ["count"], " issue"],
+        "other": ["Попытка прекратить отслеживание ", ["count"], " issue"]
+      }
+    ]
+  ]
 }
