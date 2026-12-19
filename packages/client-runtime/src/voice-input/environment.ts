@@ -18,6 +18,7 @@ import {
 import type {
   CloudSpeechModelId,
   CloudSpeechProvider,
+  SpeechKeyProvider,
   EnvironmentSpeechModelDownload,
   SettingsSecretValue,
   SpeechAcceleration,
@@ -128,7 +129,7 @@ export const requireCloudSpeechKey = (
 
 export const setCloudSpeechKey = (
   prepared: PreparedConnection,
-  provider: CloudSpeechProvider,
+  provider: SpeechKeyProvider,
   key: SettingsSecretValue | null,
 ) =>
   request({
