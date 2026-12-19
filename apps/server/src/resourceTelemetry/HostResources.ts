@@ -730,6 +730,8 @@ const make = Effect.fn("makeHostResources")(function* () {
   const lastMacCpu = yield* Ref.make<{
     readonly at: number;
     readonly processes: ReadonlyArray<ResourceMonitorProcessTableEntry>;
+    readonly hostCpu: CpuReading | null;
+    readonly usage: ReadonlyArray<HostPressureAgent>;
   } | null>(null);
   const lastAgentCpu = yield* Ref.make<{
     readonly at: number;
@@ -1315,23 +1317,28 @@ const make = Effect.fn("makeHostResources")(function* () {
         ? yield* nativeTelemetry.processCpuTimes.pipe(Effect.orElseSucceed(() => null))
         : null;
     const macCpuAt = yield* Clock.currentTimeMillis;
-    const previousMacCpu =
-      macProcesses === null
-        ? null
-        : yield* Ref.getAndSet(lastMacCpu, { at: macCpuAt, processes: macProcesses });
+    const lastMac = yield* Ref.get(lastMacCpu);
+    const recentMac =
+      lastMac !== null && macCpuAt > lastMac.at && macCpuAt - lastMac.at <= CPU_SAMPLE_MAX_AGE_MS
+        ? lastMac
+        : null;
+    const macIdle = cpuIdleBetween(recentMac?.hostCpu ?? null, hostCpu);
+    // An overloaded Mac can miss a reading, which must not clear the names already found.
     const macCpu =
-      macProcesses === null ||
-      previousMacCpu === null ||
-      macCpuAt <= previousMacCpu.at ||
-      macCpuAt - previousMacCpu.at > CPU_SAMPLE_MAX_AGE_MS
+      recentMac === null
         ? []
-        : macCpuUsage({
-            roots: roots ?? new Map(),
-            before: previousMacCpu.processes,
-            after: macProcesses,
-            elapsedMicros: (macCpuAt - previousMacCpu.at) * 1000,
-            busyCores: cpuIdle === null ? null : (1 - cpuIdle) * probes.cpus().length,
-          });
+        : macProcesses === null
+          ? recentMac.usage
+          : macCpuUsage({
+              roots: roots ?? new Map(),
+              before: recentMac.processes,
+              after: macProcesses,
+              elapsedMicros: (macCpuAt - recentMac.at) * 1000,
+              busyCores: macIdle === null ? null : (1 - macIdle) * probes.cpus().length,
+            });
+    if (macProcesses !== null) {
+      yield* Ref.set(lastMacCpu, { at: macCpuAt, processes: macProcesses, hostCpu, usage: macCpu });
+    }
     const agentUsage =
       agents === undefined || (next.memory === "none" && next.cpu === "none" && next.io === "none")
         ? rankedBy === "cpu"

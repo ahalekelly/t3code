@@ -269,15 +269,21 @@ mod mac_process_identities {
         }
         match path.split('/').find_map(|part| part.strip_suffix(".app")) {
             Some(app) => app,
-            None => path.rsplit('/').next().unwrap_or(path),
+            // Claude Code's executable is `claude/versions/2.1.30`.
+            None => path
+                .rsplit('/')
+                .find(|part| {
+                    *part != "versions" && part.contains(|c: char| c != '.' && !c.is_ascii_digit())
+                })
+                .unwrap_or(path),
         }
     }
 
-    /// Every process this user may measure, named by program. macOS hides other users' CPU time.
+    /// Every process named by program. macOS hides the CPU time of other users' processes.
     pub fn read_cpu_times() -> Vec<Identity> {
         let mut rows = read(None);
         let mut buffer = [0_u8; 4096]; // PROC_PIDPATHINFO_MAXSIZE
-        rows.retain_mut(|row| {
+        for row in &mut rows {
             // SAFETY: the kernel validates the PID and the C helper owns the output buffer.
             row.cpu_time_micros = u64::try_from(unsafe { t3_process_cpu_micros(row.pid) }).ok();
             // SAFETY: the kernel writes at most the given size into the buffer.
@@ -287,8 +293,7 @@ mod mac_process_identities {
                 let path = String::from_utf8_lossy(&buffer[..length]);
                 row.name = program_name(&path).to_owned();
             }
-            row.cpu_time_micros.is_some()
-        });
+        }
         rows
     }
 
@@ -345,6 +350,7 @@ mod mac_process_identities {
                 "Simulator",
             ),
             ("/opt/homebrew/bin/node", "node"),
+            ("/Users/a/.local/share/claude/versions/2.1.30", "claude"),
         ] {
             assert_eq!(program_name(path), name);
         }

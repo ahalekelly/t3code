@@ -137,10 +137,9 @@ export function macCpuUsage(input: {
     });
   };
 
-  for (const row of input.after) {
-    charge(row, (row.cpuTimeMicros ?? 0) - (before.get(identity(row))?.cpuTimeMicros ?? 0));
-  }
   // Reaping moves a child's whole CPU time to its parent, including what was already counted.
+  // A hidden child's share is unknown, so its parent goes unmeasured for this interval.
+  const unmeasured = new Set<number>();
   for (const row of input.before) {
     if (survives(row)) continue;
     const seen = new Set<number>([row.pid]);
@@ -149,7 +148,13 @@ export function macCpuUsage(input: {
       seen.add(parent.pid);
       parent = beforeByPid.get(parent.ppid);
     }
-    if (parent !== undefined && survives(parent)) charge(parent, -(row.cpuTimeMicros ?? 0));
+    if (parent === undefined || !survives(parent)) continue;
+    if (row.cpuTimeMicros === undefined) unmeasured.add(parent.pid);
+    else charge(parent, -row.cpuTimeMicros);
+  }
+  for (const row of input.after) {
+    if (row.cpuTimeMicros === undefined || unmeasured.has(row.pid)) continue;
+    charge(row, row.cpuTimeMicros - (before.get(identity(row))?.cpuTimeMicros ?? 0));
   }
 
   const measured = [...usage.values()].map(({ micros, ...agent }) => ({

@@ -1299,7 +1299,7 @@ describe("HostResources pressure on macOS", () => {
   });
 
   it.effect("names the programs using the CPU while the Mac is overloaded", () => {
-    let seconds = 0;
+    let reads = 0;
     return Effect.gen(function* () {
       const hostResources = yield* HostResources.HostResources;
       const samples: Array<HostPressure> = [];
@@ -1320,15 +1320,22 @@ describe("HostResources pressure on macOS", () => {
         layerDarwin(
           {
             memoryPressureLevel: Effect.succeed(4),
-            processCpuTimes: Effect.sync(() => [
-              {
-                pid: 2,
-                ppid: 1,
-                name: "Xcode",
-                startTimeMicros: 1,
-                cpuTimeMicros: (seconds += 25) * 1_000_000,
-              },
-            ]),
+            // The final reading times out; the names already found stay.
+            processCpuTimes: Effect.suspend(() =>
+              ++reads > 11
+                ? Effect.fail(
+                    new NativeTelemetryClient.NativeTelemetryUnavailable({ reason: "busy" }),
+                  )
+                : Effect.succeed([
+                    {
+                      pid: 2,
+                      ppid: 1,
+                      name: "Xcode",
+                      startTimeMicros: 1,
+                      cpuTimeMicros: reads * 25_000_000,
+                    },
+                  ]),
+            ),
           },
           makeHostProbes({ busy: 0.98, load: 1000 }),
         ),

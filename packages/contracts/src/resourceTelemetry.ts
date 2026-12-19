@@ -125,10 +125,10 @@ export function hostPressureCulprit(
 ): HostPressureAgent | null {
   const agent = pressure?.heaviestAgents.find((candidate) => candidate.threadId === threadId);
   if (pressure === undefined || agent === undefined) return null;
-  const warned =
-    agent.ioWaitPercent === undefined
-      ? pressure.macOSMemory || pressure.memory === "severe" || pressure.cpu === "severe"
-      : pressure.io === "severe";
+  // Older servers rank by memory or CPU even when I/O is the worst pressure.
+  const warned = hostPressureWarningKinds(pressure).some((kind) =>
+    agent.ioWaitPercent === undefined ? kind === "memory" || kind === "cpu" : kind === "io",
+  );
   return warned ? agent : null;
 }
 
