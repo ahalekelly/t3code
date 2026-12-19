@@ -1,5 +1,5 @@
 import { EnvironmentId } from "@t3tools/contracts";
-import { EMPTY_SHELL_STATE } from "@t3tools/client-runtime/state/shell";
+import { EMPTY_SHELL_STATE, ShellSyncError } from "@t3tools/client-runtime/state/shell";
 import * as Option from "effect/Option";
 import { describe, expect, it } from "vite-plus/test";
 import type { WorkspaceEnvironment } from "../../state/workspaceModel";
@@ -71,7 +71,10 @@ describe("waiting for a linked project's environment", () => {
     expect(
       projectSnapshotPending(environment, {
         ...shell,
-        data: { ...EMPTY_SHELL_STATE, error: Option.some("Could not load projects") },
+        data: {
+          ...EMPTY_SHELL_STATE,
+          error: Option.some(new ShellSyncError({ cause: new Error("Could not load projects") })),
+        },
       }),
     ).toBe(false);
   });
