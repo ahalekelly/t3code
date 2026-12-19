@@ -163,6 +163,7 @@ export const COMPOSER_COLLAPSED_CHROME = 60;
 export const THREAD_COMPOSER_BOTTOM_GUTTER = COMPOSER_BOTTOM_GUTTER;
 
 const NO_MACHINES: ReadonlyArray<ComposerEnvironmentCandidate> = [];
+const draftsWithStartedDictation = new Set<string>();
 
 export interface ThreadComposerProps {
   readonly isDraft?: boolean;
@@ -202,6 +203,7 @@ export interface ThreadComposerProps {
   readonly projectCwd: string | null;
   readonly sendBlockedReason?: string | null;
   readonly interactionLocked?: boolean;
+  readonly startsDictation: boolean;
   readonly draftKey?: string;
   readonly queuedEdit?: {
     readonly edit: QueuedRunEdit;
@@ -541,6 +543,15 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       rememberComposerDraftSelection(composerDraftKey, text, selection);
     },
     onChangeSelection: composerMenu.onSelectionChange,
+  });
+  const { isAvailable: canStartDictation, start: startDictation } = voiceInput;
+  // A New Chat control link starts the microphone once per draft, when the composer can record.
+  useFocusEffect(() => {
+    if (!props.startsDictation || !composerDraftKey || !canStartDictation) return;
+    if (composerLocked || props.hidden) return;
+    if (draftsWithStartedDictation.has(composerDraftKey)) return;
+    draftsWithStartedDictation.add(composerDraftKey);
+    startDictation();
   });
   const startVoiceInput = () => {
     if (showingAudioHint.current) return;
@@ -1126,6 +1137,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   chipsInert={!isExpanded}
                   onInertChipPress={() => inputRef.current?.focus()}
                   ref={inputRef}
+                  autoFocus={props.isDraft}
                   multiline
                   value={draftMessage}
                   // The save uses a draft snapshot; further typing would be discarded on success.
