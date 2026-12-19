@@ -70,10 +70,11 @@ export function displaySize(width: number, source: ImageDimensions | undefined) 
   return { width: Math.round(source.width * scale), height: Math.round(source.height * scale) };
 }
 
-export function ViewedImage(props: {
+function ViewedImage(props: {
   readonly environmentId: EnvironmentId;
   readonly asset: NonNullable<ReturnType<typeof resolveViewedImageAsset>>;
   readonly width: number;
+  readonly onPress: () => void;
 }) {
   const theme = useTheme();
   const m = useMessages();
@@ -82,14 +83,16 @@ export function ViewedImage(props: {
   if (state._tag === "Success" && state.imageDimensions !== undefined) {
     rememberImageDimensions(cacheKey, state.imageDimensions);
   }
+  if (state._tag === "Failure" && state.reason === undefined) return null;
   const size = displaySize(
     props.width,
     (state._tag === "Success" ? state.imageDimensions : undefined) ??
       cachedImageDimensions(cacheKey),
   );
   const frame = { layout: size, style: { background: theme.codeBackground, cornerRadius: 10 } };
+  let content;
   if (state._tag !== "Success") {
-    return (
+    content = (
       <View {...frame} layout={{ ...size, alignItems: "center", justifyContent: "center" }}>
         {state._tag === "Failure" ? (
           <Text fontSize={12} color={theme.muted} textAlign="center" layout={{ padding: 12 }}>
@@ -100,19 +103,25 @@ export function ViewedImage(props: {
         )}
       </View>
     );
+  } else {
+    const url = state.url + props.asset.srcFragment;
+    content = (
+      <Image
+        image={
+          /\.svg$/i.test(props.asset.resource.path)
+            ? svgImageLoaderFor(url, SVG_THUMBNAIL_PIXEL_SIZE)
+            : imageLoaderFor(url)
+        }
+        resizeMode="contain"
+        layout={size}
+        style={frame.style}
+      />
+    );
   }
-  const url = state.url + props.asset.srcFragment;
   return (
-    <Image
-      image={
-        /\.svg$/i.test(props.asset.resource.path)
-          ? svgImageLoaderFor(url, SVG_THUMBNAIL_PIXEL_SIZE)
-          : imageLoaderFor(url)
-      }
-      resizeMode="contain"
-      layout={size}
-      style={frame.style}
-    />
+    <View layout={{ width: props.width }}>
+      <Pressable onPress={props.onPress}>{content}</Pressable>
+    </View>
   );
 }
 
@@ -162,45 +171,48 @@ export function ViewedImages(props: {
                   "path" in item.resource &&
                   item.resource.path === asset.resource.path,
               );
-        return (
+        if (asset !== null) {
+          return (
+            <ViewedImage
+              key={path}
+              environmentId={environmentId}
+              asset={asset}
+              width={width}
+              onPress={() => {
+                if (/\.svg$/i.test(path)) {
+                  navigation.push("ThreadFile", { environmentId, threadId, path });
+                } else if (galleryItems.length > 1 && galleryIndex >= 0) {
+                  openImagePreview(navigation, {
+                    environmentId,
+                    title: fileBasename(path),
+                    items: galleryItems,
+                    initialIndex: galleryIndex,
+                  });
+                } else {
+                  openImagePreview(navigation, {
+                    environmentId,
+                    title: fileBasename(path),
+                    resource: asset.resource,
+                  });
+                }
+              }}
+            />
+          );
+        }
+        return pending ? (
           <View key={path} layout={{ width }}>
-            {asset !== null ? (
-              <Pressable
-                onPress={() => {
-                  if (/\.svg$/i.test(path)) {
-                    navigation.push("ThreadFile", { environmentId, threadId, path });
-                  } else if (galleryItems.length > 1 && galleryIndex >= 0) {
-                    openImagePreview(navigation, {
-                      environmentId,
-                      title: fileBasename(path),
-                      items: galleryItems,
-                      initialIndex: galleryIndex,
-                    });
-                  } else {
-                    openImagePreview(navigation, {
-                      environmentId,
-                      title: fileBasename(path),
-                      resource: asset.resource,
-                    });
-                  }
-                }}
-              >
-                <ViewedImage environmentId={environmentId} asset={asset} width={width} />
-              </Pressable>
-            ) : pending ? (
-              <View
-                layout={{
-                  ...displaySize(width, undefined),
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-                style={{ background: theme.codeBackground, cornerRadius: 10 }}
-              >
-                <ActivityIndicator />
-              </View>
-            ) : null}
+            <View
+              layout={{
+                ...displaySize(width, undefined),
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+              style={{ background: theme.codeBackground, cornerRadius: 10 }}
+            >
+              <ActivityIndicator />
+            </View>
           </View>
-        );
+        ) : null;
       })}
     </View>
   );
