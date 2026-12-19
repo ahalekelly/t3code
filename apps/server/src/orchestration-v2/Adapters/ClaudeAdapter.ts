@@ -4458,6 +4458,32 @@ function jsonStringifyForTool(value: unknown): string {
   return JSON.stringify(value) ?? String(value);
 }
 
+function claudeGmailApprovalInput(input: Record<string, unknown>) {
+  const raw = JSON.stringify(input, null, 2);
+  if (raw.length <= 100_000) return { prompt: raw, attachmentBytesOmitted: false };
+  if (Array.isArray(input.attachments)) {
+    const attachments = input.attachments.map((attachment: unknown) => {
+      if (!isClaudeNativeToolInputRecord(attachment)) return attachment;
+      const { content } = attachment;
+      if (
+        typeof content !== "string" ||
+        content.length < 1024 ||
+        !/^[a-zA-Z0-9+/]+={0,2}$/.test(content)
+      )
+        return attachment;
+      const hash = NodeCrypto.createHash("sha256").update(content, "base64").digest("hex");
+      return { ...attachment, content: "sha256:" + hash + ":attachment-bytes-omitted" };
+    });
+    const preview = JSON.stringify({ ...input, attachments }, null, 2);
+    if (preview.length <= 100_000) return { prompt: preview, attachmentBytesOmitted: true };
+  }
+  return {
+    prompt:
+      "Gmail input is too large to display here. Inspect the tool call to review the full input.",
+    attachmentBytesOmitted: false,
+  };
+}
+
 function commandInputFromClaudeTool(toolName: string, input: ClaudeNativeToolInput): string {
   return (
     firstStringInputField(input, ["command", "cmd", "script"]) ??
@@ -10689,6 +10715,9 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           readonly parentNodeId?: OrchestrationV2ExecutionNode["id"];
           readonly requestKind: OrchestrationV2RuntimeRequest["kind"];
           readonly prompt?: string;
+          readonly toolName?: string;
+          readonly bashOutsideSandbox?: boolean;
+          readonly attachmentBytesOmitted?: boolean;
           readonly appName?: string;
           readonly pushHooks?: ProviderApprovalPushHooks | undefined;
           readonly options?: ReadonlyArray<ProviderApprovalOption>;
@@ -10783,6 +10812,11 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                   requestId,
                   requestKind: input.requestKind as ProviderRequestKind,
                   ...(input.prompt === undefined ? {} : { prompt: input.prompt }),
+                  ...(input.toolName === undefined ? {} : { approvalToolName: input.toolName }),
+                  ...(input.bashOutsideSandbox === true ? { bashOutsideSandbox: true } : {}),
+                  ...(input.attachmentBytesOmitted === true
+                    ? { attachmentBytesOmitted: true }
+                    : {}),
                   ...(input.appName === undefined ? {} : { appName: input.appName }),
                   ...(input.pushHooks === undefined ? {} : { pushHooks: input.pushHooks }),
                   ...(input.options === undefined ? {} : { options: input.options }),
@@ -14792,8 +14826,26 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           const requestKind = providerRequestKindFromClaudeTool(toolName);
           // The user approves the command itself; Claude's title and description only summarize it.
           const command = inputRecordValue(nativeToolInput, "command");
+          const rawCommand =
+            typeof command === "string" && command.trim() !== "" ? command : undefined;
+          const gmailInput =
+            /^mcp__claude_ai_Gmail__(?:send_message|reply|forward|create_draft)$/.test(toolName)
+              ? claudeGmailApprovalInput(toolInput)
+              : undefined;
+          const messageBash =
+            toolName === "Bash" &&
+            rawCommand?.startsWith("/home/akelly/.agents/bin/coach-send-later.py queue ") &&
+            Object.keys(toolInput).every((key) =>
+              ["command", "description", "dangerouslyDisableSandbox", "run_in_background"].includes(
+                key,
+              ),
+            ) &&
+            (toolInput.run_in_background === undefined || toolInput.run_in_background === false) &&
+            (toolInput.dangerouslyDisableSandbox === undefined ||
+              typeof toolInput.dangerouslyDisableSandbox === "boolean");
           const prompt =
-            (typeof command === "string" && command.trim() !== "" ? command : undefined) ??
+            gmailInput?.prompt ??
+            rawCommand ??
             callbackOptions.title ??
             callbackOptions.description ??
             callbackOptions.decisionReason ??
@@ -14804,6 +14856,11 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             nativeRequestId,
             requestKind,
             prompt,
+            ...(gmailInput !== undefined || messageBash ? { toolName } : {}),
+            ...(messageBash && toolInput.dangerouslyDisableSandbox === true
+              ? { bashOutsideSandbox: true }
+              : {}),
+            ...(gmailInput?.attachmentBytesOmitted ? { attachmentBytesOmitted: true } : {}),
             presentation: claudeApprovalPresentation({
               permissionMode: context.queryPolicy.permissionMode,
               prompt,
