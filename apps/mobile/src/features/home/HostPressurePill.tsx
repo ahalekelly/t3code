@@ -20,6 +20,7 @@ import {
   type HostPressure,
   type HostPressureAgent,
   type HostPressureKind,
+  type HostPressureRanking,
 } from "@t3tools/contracts/resourceTelemetry";
 import { formatBytes } from "@t3tools/shared/formatBytes";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -292,7 +293,7 @@ function AgentRows(props: { readonly entry: Strained; readonly onOpenThread: Ope
 function HostPressureAgentRow(props: {
   readonly environmentId: EnvironmentId;
   readonly agent: HostPressureAgent;
-  readonly rankedBy: "memory" | "cpu";
+  readonly rankedBy: HostPressureRanking;
   readonly canForceStop: boolean;
   readonly canMove: boolean;
   readonly onOpenThread: OpenThread;

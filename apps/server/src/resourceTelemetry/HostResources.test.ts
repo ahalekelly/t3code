@@ -862,6 +862,30 @@ describe("HostResources pressure on Linux", () => {
     ),
   );
 
+  it.effect("names the agents waiting on the disk when storage is the bottleneck", () =>
+    Effect.gen(function* () {
+      const pressure = yield* readPressure;
+      expect(pressure).toMatchObject({ cpu: "none", memory: "none", io: "severe" });
+      expect(pressure.heaviestAgents).toEqual([
+        {
+          threadId: "thread-1",
+          agent: "claude",
+          memoryBytes: 960 * MiB,
+          cpuCores: null,
+          ioWaitPercent: 40,
+        },
+      ]);
+    }).pipe(
+      Effect.provide(
+        pressured({
+          "/proc/pressure/cpu": ["some avg10=0.00 avg60=0.00\nfull avg10=0.00 avg60=0.00\n"],
+          "/sys/fs/cgroup/agents/io.pressure": ["full avg10=50.00 avg60=45.00\n"],
+          [`/sys/fs/cgroup${scope}/io.pressure`]: ["full avg10=50.00 avg60=41.00\n"],
+        }),
+      ),
+    ),
+  );
+
   // Host I/O PSI counts threads parked on io_uring as stalled while the disk is idle.
   it.effect("grades the agents' I/O pressure, not the host's", () =>
     Effect.gen(function* () {

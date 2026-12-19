@@ -7,6 +7,7 @@ import {
   type HostPressure,
   type HostPressureAgent,
   type HostPressureLevel,
+  type HostPressureRanking,
   type HostPressureSevereSince,
   type HostResourcesSnapshot,
   CALM_HOST_PRESSURE,
@@ -328,6 +329,7 @@ const DARWIN_MEMORY_WINDOW_SAMPLES = 12;
 const CPU_SAMPLE_MAX_AGE_MS = 30_000;
 // Below a quarter core is idle noise (keepalives, epoll wakeups), not CPU overload.
 const MIN_REPORTED_CPU_CORES = 0.25;
+const MIN_REPORTED_IO_WAIT_PERCENT = 5;
 
 /** Up to about an eighth coarser, so ordinary growth does not push an update every sample. */
 function roundCoarsely(bytes: number): number {
@@ -345,11 +347,15 @@ function roundCores(cores: number): number {
 /** Agents using at least half as much as the largest, compared before rounding. */
 function heaviestAgents(
   agents: ReadonlyArray<HostPressureAgent>,
-  by: "memory" | "cpu",
+  by: HostPressureRanking,
 ): ReadonlyArray<HostPressureAgent> {
   const size = (agent: HostPressureAgent) =>
-    by === "memory" ? agent.memoryBytes : (agent.cpuCores ?? 0);
-  const smallest = by === "memory" ? 1 : MIN_REPORTED_CPU_CORES;
+    ({ memory: agent.memoryBytes, cpu: agent.cpuCores ?? 0, io: agent.ioWaitPercent ?? 0 })[by];
+  const smallest = {
+    memory: 1,
+    cpu: MIN_REPORTED_CPU_CORES,
+    io: MIN_REPORTED_IO_WAIT_PERCENT,
+  }[by];
   const largest = Math.max(0, ...agents.map(size));
   return agents
     .filter((agent) => size(agent) >= smallest && size(agent) >= largest / 2)
@@ -358,6 +364,9 @@ function heaviestAgents(
       ...agent,
       memoryBytes: roundCoarsely(agent.memoryBytes),
       cpuCores: agent.cpuCores === null ? null : roundCores(agent.cpuCores),
+      ...(agent.ioWaitPercent === undefined
+        ? {}
+        : { ioWaitPercent: Math.round(agent.ioWaitPercent / 5) * 5 }),
     }));
 }
 
@@ -1277,33 +1286,6 @@ const make = Effect.fn("makeHostResources")(function* () {
           critical,
         }))
       : null;
-    const agentUsage =
-      agents === undefined || (next.memory === "none" && next.cpu === "none")
-        ? macAgents
-        : yield* Effect.forEach(agents.scopes, (scope) =>
-            Effect.all([
-              readFile(`${root}${scope.path}/memory.current`),
-              readFile(`${root}${scope.path}/memory.stat`),
-            ]).pipe(
-              Effect.map(([current, stat]): HostPressureAgent => {
-                const usage = cpuUsage.get(scope.path);
-                const before = previousCpu?.usage.get(scope.path);
-                return {
-                  threadId: scope.threadId === undefined ? null : ThreadId.make(scope.threadId),
-                  agent: scope.agent,
-                  memoryBytes: cgroupHeldMemory(current, stat),
-                  cpuCores:
-                    elapsedMicros === null ||
-                    elapsedMicros <= 0 ||
-                    usage === null ||
-                    usage === undefined ||
-                    before === undefined
-                      ? null
-                      : Math.max(0, usage - before) / elapsedMicros,
-                };
-              }),
-            ),
-          );
     const pressure = {
       ...next,
       ...(macMemory
@@ -1322,9 +1304,41 @@ const make = Effect.fn("makeHostResources")(function* () {
       diskFreeBytes: next.disk === "none" || disk === null ? null : roundCoarsely(disk.free),
       severeSince: since,
     };
+    const rankedBy = hostPressureRanking(pressure);
+    const agentUsage =
+      agents === undefined || (next.memory === "none" && next.cpu === "none" && next.io === "none")
+        ? macAgents
+        : yield* Effect.forEach(agents.scopes, (scope) =>
+            Effect.all([
+              readFile(`${root}${scope.path}/memory.current`),
+              readFile(`${root}${scope.path}/memory.stat`),
+              rankedBy === "io"
+                ? readFile(`${root}${scope.path}/io.pressure`)
+                : Effect.succeed(null),
+            ]).pipe(
+              Effect.map(([current, stat, ioPsi]): HostPressureAgent => {
+                const usage = cpuUsage.get(scope.path);
+                const before = previousCpu?.usage.get(scope.path);
+                return {
+                  threadId: scope.threadId === undefined ? null : ThreadId.make(scope.threadId),
+                  agent: scope.agent,
+                  memoryBytes: cgroupHeldMemory(current, stat),
+                  cpuCores:
+                    elapsedMicros === null ||
+                    elapsedMicros <= 0 ||
+                    usage === null ||
+                    usage === undefined ||
+                    before === undefined
+                      ? null
+                      : Math.max(0, usage - before) / elapsedMicros,
+                  ...(ioPsi === null ? {} : { ioWaitPercent: psiAverage(ioPsi, "full") ?? 0 }),
+                };
+              }),
+            ),
+          );
     return {
       ...pressure,
-      heaviestAgents: heaviestAgents(agentUsage, hostPressureRanking(pressure)),
+      heaviestAgents: heaviestAgents(agentUsage, rankedBy),
     } satisfies HostPressure;
   });
 

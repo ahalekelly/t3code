@@ -387,6 +387,7 @@
   "1c4e9b198e796a3b": "Lista",
   "ec7b0cdfbad3781b": "Pesquisas recentes",
   "864ca44018ff0359": "Limpar histórico de pesquisa",
+  "2925255807b652e1": [["percent"], "% de espera de disco"],
   "9b5fb6b0463a9e37": "Ambiente",
   "51bac5d7ec223674": "Todos os ambientes",
   "e5680bbaf9f83c44": "Projeto",
@@ -419,6 +420,11 @@
   "73c1c19ec2b2398d": "Quase sem espaço em disco",
   "ac73cf5a2fe2e009": [["name"], " está quase sem espaço em disco"],
   "761dcc4ab9495a43": "Espera por E/S de disco",
+  "40f93c101651cce3": [
+    "Aguardou o disco por ",
+    ["percent"],
+    "% do último minuto. Interrompê-lo pode ajudar os demais."
+  ],
   "7a223883fd320bba": ["Espera por E/S de disco em ", ["name"]],
   "d931ea4a823c5243": "Máquina sobrecarregada",
   "20de429f218cecde": [["name"], " está sobrecarregado"],

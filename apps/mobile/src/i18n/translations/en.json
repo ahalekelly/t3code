@@ -387,6 +387,7 @@
   "1c4e9b198e796a3b": "List",
   "ec7b0cdfbad3781b": "Recent searches",
   "864ca44018ff0359": "Clear search history",
+  "2925255807b652e1": [["percent"], "% disk wait"],
   "9b5fb6b0463a9e37": "Environment",
   "51bac5d7ec223674": "All environments",
   "e5680bbaf9f83c44": "Project",
@@ -419,6 +420,11 @@
   "73c1c19ec2b2398d": "Almost out of disk space",
   "ac73cf5a2fe2e009": [["name"], " is almost out of disk space"],
   "761dcc4ab9495a43": "Disk I/O waits",
+  "40f93c101651cce3": [
+    "Waiting on the disk ",
+    ["percent"],
+    "% of the last minute. Stopping it may help the rest."
+  ],
   "7a223883fd320bba": ["Disk I/O waits on ", ["name"]],
   "d931ea4a823c5243": "Machine overloaded",
   "20de429f218cecde": [["name"], " is overloaded"],

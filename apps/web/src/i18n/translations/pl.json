@@ -12537,6 +12537,7 @@
   "b1334089f58d4000": "Upuść pliki na wątek, aby je załączyć.",
   "ba96aa0a018ba351": "Upuść foldery, aby dodać projekty",
   "8331636ba4228be0": [["agent"], " (współdzielony)"],
+  "2925255807b652e1": [["percent"], "% oczekiwania na dysk"],
   "c153f5c952ec25fd": [["count", "plural", { "few": [["count"], " maszyny wymagają uwagi"], "many": [["count"], " maszyn wymaga uwagi"], "one": [["count"], " maszyna wymaga uwagi"], "other": [["count"], " maszyny wymagają uwagi"] }]],
   "dbf65348c52b51c2": [["count", "plural", { "few": [["count"], " maszyny mają mało pamięci"], "many": [["count"], " maszyn ma mało pamięci"], "one": [["count"], " maszyna ma mało pamięci"], "other": [["count"], " maszyny mają mało pamięci"] }]],
   "a7bebb258ce00a08": [["count", "plural", { "one": ["Na ", ["count"], " maszynie prawie brak miejsca na dysku"], "other": ["Na ", ["count"], " maszynach prawie brak miejsca na dysku"] }]],
@@ -12582,6 +12583,11 @@
   "fb3e47fd490abb12": "Wyczyść wyszukiwanie wątków",
   "dc86c8aff6df73a3": ["Nowy wątek w bieżącym projekcie: Shift+klik (", ["shortcut"], ")"],
   "632c589328065f7f": "Nowy wątek w bieżącym projekcie: Shift+klik",
+  "40f93c101651cce3": [
+    "Oczekiwanie na dysk przez ",
+    ["percent"],
+    "% ostatniej minuty. Zatrzymanie może pomóc pozostałym."
+  ],
   "0470729a34dd357e": ["Zajmuje ", ["usage"], ", gdy tej maszynie brakuje pamięci. Zatrzymanie go pomoże pozostałym."],
   "1b5ae1eb8c0df5a5": ["Zajmuje ", ["usage"], ", gdy ta maszyna jest przeciążona. Zatrzymanie go pomoże pozostałym."],
   "1e873c0ae926ec7a": [["count", "plural", { "few": [["count"], " uruchomione procesy terminala"], "many": [["count"], " uruchomionych procesów terminala"], "one": [["count"], " uruchomiony proces terminala"], "other": [["count"], " uruchomionych procesów terminala"] }]],

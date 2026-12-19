@@ -387,6 +387,7 @@
   "1c4e9b198e796a3b": "List",
   "ec7b0cdfbad3781b": "Ostatnie wyszukiwania",
   "864ca44018ff0359": "Wyczyść historię wyszukiwania",
+  "2925255807b652e1": [["percent"], "% oczekiwania na dysk"],
   "9b5fb6b0463a9e37": "Środowisko",
   "51bac5d7ec223674": "Wszystkie środowiska",
   "e5680bbaf9f83c44": "Projekt",
@@ -419,6 +420,11 @@
   "73c1c19ec2b2398d": "Prawie brak miejsca na dysku",
   "ac73cf5a2fe2e009": ["Na ", ["name"], " prawie brak miejsca na dysku"],
   "761dcc4ab9495a43": "Oczekiwanie na operacje dyskowe",
+  "40f93c101651cce3": [
+    "Oczekiwanie na dysk przez ",
+    ["percent"],
+    "% ostatniej minuty. Zatrzymanie może pomóc pozostałym."
+  ],
   "7a223883fd320bba": ["Oczekiwanie na operacje dyskowe na ", ["name"]],
   "d931ea4a823c5243": "Maszyna przeciążona",
   "20de429f218cecde": [["name"], " jest przeciążona"],
