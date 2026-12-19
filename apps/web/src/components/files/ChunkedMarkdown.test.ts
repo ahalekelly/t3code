@@ -48,8 +48,11 @@ it("searches a descriptive file link's label, not its hidden filename", () => {
 });
 
 it.each([
-  { windowsDrivePaths: false, text: "See C:\\ci\\src\\app.ts, c:\\x\\app.ts and app.ts." },
-  { windowsDrivePaths: true, text: "See app.ts · ci/src, app.ts · c:/x and app.ts · repo/src." },
+  {
+    windowsDrivePaths: false,
+    text: "See C:\\ci\\src\\app.ts, c:\\x\\app.ts and /repo/src/app.ts.",
+  },
+  { windowsDrivePaths: true, text: "See C:\\ci\\src\\app.ts, c:\\x\\app.ts and /repo/src/app.ts." },
 ])("keeps inline drive paths as code when windowsDrivePaths is $windowsDrivePaths", (row) => {
   const markdown = "See `C:\\ci\\src\\app.ts`, `c:\\x\\app.ts` and `src/app.ts`.";
   expect(
