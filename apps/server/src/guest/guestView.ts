@@ -1,4 +1,5 @@
 import type {
+  GuestId,
   GuestShareView,
   GuestThreadModel,
   OrchestrationV2AppThread,
@@ -20,19 +21,20 @@ export function guestThreadModel(
   };
 }
 
-/** The share as its guest sees it, or null before the guest has joined. */
+/** The share as one guest sees it, with only their own messages, or null once it is gone. */
 export function guestShareView(
   thread: OrchestrationV2AppThread,
   model: GuestThreadModel,
+  guest: { readonly guestId: GuestId; readonly guestName: string },
 ): GuestShareView | null {
   const share = thread.guestShare;
-  if (!share || share.guestName === null) return null;
+  if (!share) return null;
   return {
     shareId: share.id,
     title: thread.title,
-    guestName: share.guestName,
+    guestName: guest.guestName,
     expiresAt: share.expiresAt,
-    messages: share.messages,
+    messages: share.messages.filter((message) => message.guestId === guest.guestId),
     model,
   };
 }
