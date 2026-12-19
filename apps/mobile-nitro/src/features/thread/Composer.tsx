@@ -236,7 +236,7 @@ function RoundButton(props: {
   readonly enabled?: boolean;
   /** A spinner in place of the icon; presses do nothing. */
   readonly busy?: boolean;
-  readonly tone?: "danger";
+  readonly tone?: "danger" | "muted";
   /** A native menu over the button, opened by a long press. */
   readonly menu?: React.ReactNode;
 }) {
@@ -293,7 +293,9 @@ function RoundButton(props: {
         <Icon
           name={props.icon}
           size={iconSize}
-          color={enabled ? theme.foreground : theme.tertiary}
+          color={
+            !enabled ? theme.tertiary : props.tone === "muted" ? theme.iconMuted : theme.foreground
+          }
         />
       )}
       {props.menu}
@@ -1538,6 +1540,7 @@ export const Composer = memo(function Composer(props: {
           icon="xmark"
           onPress={dictation.cancel}
           filled={false}
+          tone="muted"
           large={usesLargeControls}
         />
       ) : null}
@@ -1545,7 +1548,7 @@ export const Composer = memo(function Composer(props: {
         <RoundButton
           icon={phase === "recording" ? "checkmark" : "mic"}
           onPress={phase === "recording" ? dictation.stop : () => void startVoiceInput()}
-          filled={false}
+          filled={phase === "recording"}
           large={usesLargeControls}
           enabled={!dictation.sendQueued && (recording || editable)}
           busy={dictationBusy}
