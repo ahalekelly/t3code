@@ -396,6 +396,7 @@ export function ViewedImagesTimelineRow({
             environmentId={threadRef.environmentId}
             resource={image.resource}
             pending={pending}
+            hideWhenMissing
             alt={image.alt}
             srcFragment={image.srcFragment}
             workspaceRoot={workspaceRoot}

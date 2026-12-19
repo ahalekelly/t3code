@@ -161,6 +161,7 @@ import {
   useState,
   useSyncExternalStore,
   useId,
+  Fragment,
   type ComponentPropsWithRef,
   type Dispatch,
   type ReactNode,
@@ -437,6 +438,10 @@ const TURN_FOLD_HEIGHT = 42;
 const REFLOW_ANCHOR_TTL_MS = 1_000;
 const FEED_PADDING_TOP = 12;
 const VIEWED_IMAGE_GAP = 8;
+type ViewedImageRenderer = (
+  image: Parameters<MarkdownImageRenderer>[0],
+  thumbnailWidth?: number,
+) => ReactNode;
 const USER_BUBBLE_HORIZONTAL_PADDING = 3.5 * 3.5;
 const ASSISTANT_ROW_HORIZONTAL_PADDING = 3.5;
 // Virtualization remounts old rows; only newly created content should replay an entrance.
@@ -2292,7 +2297,7 @@ function renderFeedEntry(
     readonly onPlaybackStart: () => void;
     readonly markdownLinkHandlers: MarkdownLinkHandlers;
     readonly renderMarkdownImage: MarkdownImageRenderer;
-    readonly renderViewedImage: MarkdownImageRenderer;
+    readonly renderViewedImage: ViewedImageRenderer;
     readonly renderReasoning: RenderReasoning;
     readonly iconSubtleColor: string | import("react-native").ColorValue;
     readonly replyActionSize: { readonly button: number; readonly icon: number };
@@ -2480,7 +2485,7 @@ function renderFeedEntry(
     return (
       <View className="flex-row flex-wrap pb-2" style={{ gap: VIEWED_IMAGE_GAP }}>
         {entry.images.map(({ path, pending }) => (
-          <View key={path} style={{ width: thumbnailWidth }}>
+          <Fragment key={path}>
             {pending ? (
               // The running Read may not have written the file yet, so hold its frame unrequested.
               <ThreadMarkdownImageView
@@ -2488,12 +2493,13 @@ function renderFeedEntry(
                 sourceKey={path}
                 unavailable={false}
                 alt={null}
+                thumbnailWidth={thumbnailWidth}
                 onPressPreview={props.onPressPreview}
               />
             ) : (
-              props.renderViewedImage({ href: path, alt: null, title: null })
+              props.renderViewedImage({ href: path, alt: null, title: null }, thumbnailWidth)
             )}
-          </View>
+          </Fragment>
         ))}
       </View>
     );
@@ -4304,7 +4310,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       />
     );
   };
-  const renderViewedImage: MarkdownImageRenderer = (image) => {
+  const renderViewedImage: ViewedImageRenderer = (image, thumbnailWidth) => {
     const viewedImage = resolveViewedImageAsset(image.href, {
       threadId: props.threadId,
       workspaceRoot: props.workspaceRoot,
@@ -4324,6 +4330,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
         resource={viewedImage.resource}
         alt={viewedImage.alt}
         srcFragment={viewedImage.srcFragment}
+        thumbnailWidth={thumbnailWidth}
         actionsSource={
           actionsSource && "resource" in actionsSource
             ? { ...actionsSource, resource: viewedImage.resource }
