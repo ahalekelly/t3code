@@ -159,7 +159,7 @@ function EdgeDictationPill() {
                 className="size-[30px] items-center justify-center active:opacity-70"
                 onPress={voice.stop}
               >
-                <SymbolView name="stop.fill" size={14} tintColorClassName="accent-icon" />
+                <SymbolView name="checkmark" size={14} tintColorClassName="accent-icon" />
               </Pressable>
             ) : (
               <View

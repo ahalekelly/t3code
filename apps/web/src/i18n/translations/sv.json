@@ -1,6 +1,7 @@
 {
   "a412efdadf33bfca": "Den här modellen stöder ljud. Du kan aktivera originalljud i röstinställningarna.",
   "86e2b95d33827ca8": "Röstinställningar",
+  "e530f384a0d19632": "Avbryt diktering",
   "fb3692e31c480e22": "Spela in ljud",
   "e5b62c3f63ffccc9": "Bifoga inspelningen utan att transkribera den när modellen stöder ljud.",
   "50b334d6f70f8d11": "Originalljud",
@@ -9690,7 +9691,6 @@
   "21755d6e9eaa5f1c": "Starta röstinmatning",
   "6d1165b931746846": "Hoppa över",
   "af3f008d527296eb": "Stoppa röstinmatning",
-  "6756ae8537340415": "Esc kasserar inspelningen",
   "44efb3045fac788d": "Avbryt nedladdning",
   "f0b5887a12663c84": "Tryck på mikrofonen för att börja diktera.",
   "f2b995a78c426a3c": ["Undanlagda promptar: ", ["count"], ". Öppna listan."],

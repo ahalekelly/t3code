@@ -1533,9 +1533,17 @@ export const Composer = memo(function Composer(props: {
       {/* The expanded row spells out the model, as apps/mobile's expanded toolbar does. */}
       <ModelChip threadRef={props.threadRef} compact={!expanded} />
       {expanded ? <View layout={{ flex: 1 }} /> : null}
+      {dictating ? (
+        <RoundButton
+          icon="xmark"
+          onPress={dictation.cancel}
+          filled={false}
+          large={usesLargeControls}
+        />
+      ) : null}
       {dictation.isAvailable || dictating ? (
         <RoundButton
-          icon={phase === "recording" ? "stop.fill" : "mic"}
+          icon={phase === "recording" ? "checkmark" : "mic"}
           onPress={phase === "recording" ? dictation.stop : () => void startVoiceInput()}
           filled={false}
           large={usesLargeControls}

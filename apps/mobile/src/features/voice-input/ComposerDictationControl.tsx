@@ -166,10 +166,8 @@ function VoiceActionButton(props: {
   readonly icon: AppSymbolName;
   readonly loading?: boolean;
   readonly onPress: () => void;
-  readonly onCancel?: (() => void) | undefined;
 }) {
   const { scale } = useAndroidControlSizing();
-  const gt = useGT();
   const loading = props.loading === true;
   const touchIcon = useRef<AppSymbolName | null>(null);
   const iconSize = Math.round((props.size === "large" ? 24 : 20) * scale);
@@ -183,13 +181,6 @@ function VoiceActionButton(props: {
         "size-[44px] shrink-0 items-center justify-center",
         !props.disabled && "active:opacity-70",
       )}
-      accessibilityActions={
-        props.onCancel ? [{ name: "cancel", label: gt`Cancel dictation` }] : undefined
-      }
-      onAccessibilityAction={(event) => {
-        if (event.nativeEvent.actionName === "cancel") props.onCancel?.();
-      }}
-      onLongPress={props.onCancel}
       disabled={props.disabled && !loading}
       onTouchStart={() => {
         touchIcon.current = props.disabled ? null : props.icon;
@@ -292,8 +283,8 @@ export function ComposerDictationError(props: {
 }
 
 /**
- * Single-slot dictation button: mic when idle or errored, stop while recording,
- * and a non-tappable spinner while preparing or finishing.
+ * The mic when idle or errored, a checkmark while recording, and a non-tappable spinner while
+ * preparing or finishing. Cancel sits before it while dictation is active.
  */
 export function ComposerDictationButton(props: {
   readonly size?: "regular" | "large";
@@ -328,33 +319,42 @@ export function ComposerDictationButton(props: {
   const recording = phase === "recording";
 
   return (
-    <VoiceActionButton
-      size={props.size}
-      accessibilityLabel={
-        busy
-          ? (props.statusLabel ?? gt`Preparing voice input`)
-          : recording
-            ? gt`Stop voice input`
+    <>
+      {busy || recording ? (
+        <VoiceActionButton
+          size={props.size}
+          accessibilityLabel={gt`Cancel dictation`}
+          icon="xmark"
+          onPress={props.onCancel}
+        />
+      ) : null}
+      <VoiceActionButton
+        size={props.size}
+        accessibilityLabel={
+          busy
+            ? (props.statusLabel ?? gt`Preparing voice input`)
+            : recording
+              ? gt`Stop voice input`
+              : openSettings
+                ? gt`Open microphone settings`
+                : props.rawAudio
+                  ? gt`Raw audio`
+                  : gt`Start dictation`
+        }
+        disabled={busy || (!recording && props.disabled)}
+        icon={recording ? "checkmark" : "mic"}
+        loading={busy}
+        onPress={
+          recording
+            ? props.onStop
             : openSettings
-              ? gt`Open microphone settings`
-              : props.rawAudio
-                ? gt`Raw audio`
-                : gt`Start dictation`
-      }
-      disabled={busy || (!recording && props.disabled)}
-      icon={recording ? "stop.fill" : "mic"}
-      loading={busy}
-      onCancel={busy || recording ? props.onCancel : undefined}
-      onPress={
-        recording
-          ? props.onStop
-          : openSettings
-            ? () => {
-                props.onCancel();
-                void Linking.openSettings();
-              }
-            : props.onStart
-      }
-    />
+              ? () => {
+                  props.onCancel();
+                  void Linking.openSettings();
+                }
+              : props.onStart
+        }
+      />
+    </>
   );
 }

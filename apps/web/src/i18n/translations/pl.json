@@ -1,6 +1,7 @@
 {
   "a412efdadf33bfca": "Ten model obsługuje dźwięk. W ustawieniach głosu możesz włączyć oryginalne audio.",
   "86e2b95d33827ca8": "Ustawienia głosu",
+  "e530f384a0d19632": "Anuluj dyktowanie",
   "fb3692e31c480e22": "Nagraj dźwięk",
   "e5b62c3f63ffccc9": "Jeśli model obsługuje dźwięk, załącz nagranie zamiast je transkrybować.",
   "50b334d6f70f8d11": "Oryginalne audio",
@@ -10720,7 +10721,6 @@
   "21755d6e9eaa5f1c": "Rozpocznij wprowadzanie głosowe",
   "6d1165b931746846": "Pomiń",
   "af3f008d527296eb": "Zatrzymaj wprowadzanie głosowe",
-  "6756ae8537340415": "Esc odrzuca nagranie",
   "44efb3045fac788d": "Anuluj pobieranie",
   "f0b5887a12663c84": "Naciśnij mikrofon, aby zacząć dyktować.",
   "f2b995a78c426a3c": ["Odłożone prompty: ", ["count"], ". Otwórz schowek."],
