@@ -23931,5 +23931,49 @@
   "7cbb077c92b90863": "Members",
   "c7496159c826cc11": "Signal may miss last-second membership changes, and someone who just joined could receive the message.",
   "30452016a248782a": "(no subject)",
-  "00a108bd2280eb49": ["Reply in thread: ", ["subject"]]
+  "00a108bd2280eb49": ["Reply in thread: ", ["subject"]],
+  "ff4c1da4cf227222": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Beobachtet ", ["count"], " Issue"],
+        "other": ["Beobachtet ", ["count"], " Issues"]
+      }
+    ]
+  ],
+  "00dd01c2ec860a42": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Versucht, ", ["count"], " Issue zu beobachten"],
+        "other": ["Versucht, ", ["count"], " Issues zu beobachten"]
+      }
+    ]
+  ],
+  "48abbcd13b8d050f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Beobachtung von ", ["count"], " Issue beendet"],
+        "other": ["Beobachtung von ", ["count"], " Issues beendet"]
+      }
+    ]
+  ],
+  "a4e00b56524d5e44": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Versucht, das Beobachten von ", ["count"], " Issue zu beenden"],
+        "other": ["Versucht, das Beobachten von ", ["count"], " Issues zu beenden"]
+      }
+    ]
+  ],
+  "d59c97f2a236ec11": ["Beobachtung von ", ["key"], " beenden"],
+  "0e523f2dbfc00b64": ["Aktionen für ", ["key"]],
+  "bc550634eccd415f": "Beobachtet: Der Agent wird geweckt, wenn jemand anderes kommentiert oder das Issue geschlossen oder wieder geöffnet wird",
+  "7aaa92e74a236df9": "Beobachtet: Der Agent wird geweckt, wenn jemand anderes kommentiert oder das Issue geschlossen oder wieder geöffnet wird. Klicke zum Beenden."
 }
