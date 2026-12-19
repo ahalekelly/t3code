@@ -29,6 +29,7 @@ import {
 import { startComposerDraftOperation } from "./composerDraftOperations";
 import { loadResizeImageAttachments } from "./preferences";
 import type { AttachPreviewFile } from "../lib/mediaActionsSource";
+import { traceComposerPickLanded } from "../lib/composerPickTrace";
 
 export function useComposerAttachmentActions(props: {
   readonly draftKey: string | null;
@@ -94,13 +95,15 @@ export function useComposerAttachmentActions(props: {
           pending = count;
         },
       })
-        .then(async (result) =>
-          report(
-            m(msg("Could not attach photo or video")),
-            result.error,
-            await append(key, signal, result.attachments, insertion),
-          ),
-        )
+        .then(async (result) => {
+          const rejected = await append(key, signal, result.attachments, insertion);
+          const draftIds = getComposerDraftSnapshot(key).attachments.map(({ id }) => id);
+          traceComposerPickLanded(
+            result.attachments.map(({ id }) => id),
+            result.attachments.flatMap(({ id }) => (draftIds.includes(id) ? [id] : [])),
+          );
+          report(m(msg("Could not attach photo or video")), result.error, rejected);
+        })
         .finally(() => changeComposerPendingMedia(key, -pending));
     });
   };
