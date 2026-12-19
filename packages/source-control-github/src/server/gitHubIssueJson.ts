@@ -75,8 +75,8 @@ const NOT_PLANNED: IssueState = {
 const DUPLICATE: IssueState = { category: "closed", name: "Duplicate", closeReason: "duplicate" };
 
 /**
- * What an issue can be moved to in a repository without issue statuses: open, or closed for one
- * of the reasons GitHub records.
+ * What an issue can be moved to without setting an issue status: open, or closed for one of the
+ * reasons GitHub records.
  */
 export const ISSUE_STATES: ReadonlyArray<IssueState> = [OPEN, COMPLETED, NOT_PLANNED, DUPLICATE];
 
@@ -93,14 +93,15 @@ export function toPlanningState(status: Issues.PlanningStatusFields): IssueState
   };
 }
 
-/** The repository's issue statuses in display order, or none where it has none. */
-export function planningStatusesOf(
-  connection:
-    | { readonly nodes: ReadonlyArray<Issues.PlanningStatusFields | null> | null }
-    | null
-    | undefined,
+/**
+ * The issue statuses the viewer may set, in display order; none where the repository has none.
+ * Setting a status takes triage access, which an author closing their own issue may lack.
+ */
+export function settableStatusesOf(
+  read: IssueStatusRead | null,
 ): ReadonlyArray<Issues.PlanningStatusFields> {
-  return (connection?.nodes ?? []).flatMap((node) => (node === null ? [] : [node]));
+  if (read?.issue?.viewerCanSetStatus !== true) return [];
+  return (read.planningStatuses?.nodes ?? []).flatMap((node) => (node === null ? [] : [node]));
 }
 
 /** GitHub uses uppercase close reasons; an open issue has `""` or `REOPENED`. */
@@ -261,9 +262,8 @@ function toViewerPermissions(raw: {
     readonly viewerCanUpdate: boolean;
     readonly viewerCanClose: boolean;
     readonly viewerCanReopen: boolean;
-    readonly viewerCanSetStatus?: boolean | undefined;
   } | null;
-  readonly hasStatuses: boolean;
+  readonly canSetStatus: boolean;
 }): IssueViewerPermissions {
   const canUpdate = raw.issue?.viewerCanUpdate !== false;
   const canTriage = ["ADMIN", "MAINTAIN", "WRITE", "TRIAGE"].includes(
@@ -273,11 +273,8 @@ function toViewerPermissions(raw: {
     // Triage may close and reopen an issue it may not edit, so this is not `viewerCanUpdate`.
     setState:
       raw.issue === null ||
-      (raw.hasStatuses && raw.issue.viewerCanSetStatus !== undefined
-        ? raw.issue.viewerCanSetStatus
-        : raw.issue.state === "CLOSED"
-          ? raw.issue.viewerCanReopen
-          : raw.issue.viewerCanClose),
+      raw.canSetStatus ||
+      (raw.issue.state === "CLOSED" ? raw.issue.viewerCanReopen : raw.issue.viewerCanClose),
     comment: true,
     edit: canUpdate,
     labels: canTriage,
@@ -307,10 +304,9 @@ export function toIssueDetail(
   const issue = {
     ...raw,
     status: statusRead?.issue?.status ?? null,
-    viewerCanSetStatus: statusRead?.issue?.viewerCanSetStatus,
   };
   const viewer = trimmed(rawViewer?.login);
-  const statuses = planningStatusesOf(statusRead?.planningStatuses);
+  const statuses = settableStatusesOf(statusRead);
 
   // Closing references lead; a cross-reference seen twice is filed under the stronger relation.
   const links = new Map<string, IssueLinkedPullRequest>();
@@ -341,7 +337,7 @@ export function toIssueDetail(
     viewerPermissions: toViewerPermissions({
       viewerPermission: repository?.viewerPermission,
       issue,
-      hasStatuses: statuses.length > 0,
+      canSetStatus: statuses.length > 0,
     }),
     states: statuses.length > 0 ? statuses.map(toPlanningState) : ISSUE_STATES,
     reactions: toReactions(issue.reactionGroups, viewer),
