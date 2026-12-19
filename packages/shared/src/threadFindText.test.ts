@@ -255,13 +255,9 @@ it("labels home-relative chips against the host's home folder", () => {
   expect(
     searchableMessageSegments(
       { role: "assistant", text: "`~/docs/notes.md` `/tmp/docs/notes.md`", streaming: false },
-      "/home/acme/alice/repo",
-      [],
-      undefined,
-      undefined,
-      "/home/acme/alice",
+      { cwd: "/home/acme/alice/repo", homeDirectory: "/home/acme/alice" },
     ),
-  ).toEqual(["notes.md · alice/docs notes.md · tmp/docs"]);
+  ).toEqual(["~/docs/notes.md /tmp/docs/notes.md"]);
 });
 
 it("searches skill chip labels inside table cells as the chat renders them", () => {
@@ -412,9 +408,9 @@ it("keeps inline and prose drive paths as written on a host that cannot open the
     streaming: false,
   } as const;
   expect(searchableMessageSegments(message, { cwd: "/work", windowsDrivePaths: false })).toEqual([
-    "Open C:\\work\\app.ts:42, C:\\work\\.t3\\a.md and app.ts.",
+    "Open C:\\work\\app.ts:42, C:\\work\\.t3\\a.md and /work/src/app.ts.",
   ]);
   expect(searchableMessageSegments(message, { cwd: "/work", windowsDrivePaths: true })).toEqual([
-    "Open app.ts · C:/work · L42, a.md and app.ts · work/src.",
+    "Open C:\\work\\app.ts · L42, C:/work/.t3/a.md and /work/src/app.ts.",
   ]);
 });
