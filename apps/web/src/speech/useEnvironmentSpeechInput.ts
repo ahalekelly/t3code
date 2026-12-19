@@ -20,10 +20,11 @@ import type {
   EnvironmentSpeechModel,
   EnvironmentSpeechStatus,
   ProjectId,
+  ScopedThreadRef,
   SpeechBenchmarkTier,
 } from "@t3tools/contracts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
-import { chooseSetupSpeechModel, encodeSpeechWav } from "@t3tools/shared/speech";
+import { chooseSetupSpeechModel, encodeSpeechWav, speechThreadTerms } from "@t3tools/shared/speech";
 import { useNavigate } from "@tanstack/react-router";
 import * as Option from "effect/Option";
 import { Atom } from "effect/reactivity";
@@ -43,6 +44,8 @@ import { useIsClientHostEnvironment } from "../state/clientHostEnvironment";
 import { usePrimaryEnvironmentId } from "../state/environments";
 import { environmentPresentations } from "../state/presentation";
 import { useEnvironmentScope, usePreparedConnection } from "../state/session";
+import { environmentThreadDetails } from "../state/threads";
+import { appAtomRegistry } from "../rpc/atomRegistry";
 import { useAppleSpeechLocales } from "./appleSpeech";
 import { preferredSpeechLanguages } from "./preferredSpeechLanguages";
 import { runEnvironmentSpeech } from "./runEnvironmentSpeech";
@@ -115,6 +118,8 @@ type HookInput = {
   /** The draft's project: its vocabulary on that environment and its name become recognition hints. */
   readonly projectId?: ProjectId | null | undefined;
   readonly projectName?: string | null | undefined;
+  /** The thread being replied to; unusual words in its recent messages become recognition hints. */
+  readonly threadRef?: ScopedThreadRef | null | undefined;
   readonly ownerKey: string;
   readonly disabled?: boolean | undefined;
   /**
@@ -403,6 +408,12 @@ export function useEnvironmentSpeechInput(input: HookInput) {
 
   const createTarget = useStableCallback((): VoiceInputTarget => {
     const owner = latestRef.current.input.ownerKey;
+    const threadRef = latestRef.current.input.threadRef ?? null;
+    const threadTerms = threadRef
+      ? speechThreadTerms(
+          appAtomRegistry.get(environmentThreadDetails.visibleTurnItemsAtom(threadRef)),
+        )
+      : [];
     const readContext = () => {
       const current = latestRef.current;
       return {
@@ -412,6 +423,7 @@ export function useEnvironmentSpeechInput(input: HookInput) {
           readEnvironmentSettings(current.input.environmentId),
           current.input.projectId ?? null,
         ).settings.speechProjectCustomWords,
+        threadTerms,
         clientSettings: getClientSettings(),
         cleanup: current.input.cleanup !== false,
         cleanupPrepared: current.cleanupPrepared,
