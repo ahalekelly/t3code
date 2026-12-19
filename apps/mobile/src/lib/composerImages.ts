@@ -517,6 +517,8 @@ export async function pickComposerMedia(input: {
   readonly source?: ComposerMediaSource;
   readonly existingCount: number;
   readonly maxVideoBytes?: number;
+  /** Receives how many picked items are on their way: one while the picker is open, then the real count. */
+  readonly onPending?: (count: number) => void;
   readonly acceptSelection?: () => boolean;
   readonly resizeImages?: boolean;
 }): Promise<{
@@ -538,6 +540,8 @@ export async function pickComposerMedia(input: {
   // Android pickers report background state; guard against deferred restarts mid-pick.
   const endHandoff = beginForegroundHandoff();
   let result: ImagePickerResult | null;
+  // The picker copies files before it resolves, so the progress tile must already be up when it closes.
+  input.onPending?.(1);
   try {
     if (source !== "library") {
       result = await source.captureMedia(clampFileAttachmentUploadBytes(input.maxVideoBytes ?? 0));
@@ -568,6 +572,7 @@ export async function pickComposerMedia(input: {
   if (!result || result.canceled) return { attachments: [], error: null };
   try {
     if (input.acceptSelection?.() === false) return { attachments: [], error: null };
+    input.onPending?.(result.assets.length);
     return await prepareComposerMedia(
       result.assets,
       remainingSlots,
