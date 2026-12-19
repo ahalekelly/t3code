@@ -531,6 +531,43 @@ describe("deriveMessagesTimelineRows", () => {
     }
   });
 
+  it("keeps an unread steer below the live activity row until it is read", () => {
+    const runId = RunId.make("run");
+    const createdAt = "2026-01-01T00:00:00Z";
+    const message = (id: string, inputIntent: "turn_start" | "steer", status: string) => ({
+      id,
+      kind: "message" as const,
+      createdAt,
+      message: {
+        id: id as never,
+        role: "user" as const,
+        text: id,
+        runId,
+        inputIntent,
+        createdAt,
+        updatedAt: createdAt,
+        streaming: false,
+      },
+      projectedItem: { item: { type: "user_message", inputIntent, status, runId } } as never,
+    });
+    const rows = (steerStatus: string) =>
+      deriveMessagesTimelineRows({
+        timelineEntries: [
+          message("user", "turn_start", "completed"),
+          message("steer", "steer", steerStatus),
+        ],
+        latestRun: { runId, status: "running", startedAt: createdAt, completedAt: null },
+        runningRunId: runId,
+        isWorking: true,
+        activeTurnStartedAt: createdAt,
+        turnDiffSummaries: [],
+        supportsConversationRollback: false,
+      }).map((row) => (row.kind === "message" ? row.id : row.kind));
+
+    expect(rows("pending")).toEqual(["user", "working", "thinking", "steer"]);
+    expect(rows("completed")).toEqual(["user", "working", "steer", "thinking"]);
+  });
+
   it("splits a settled turn's work at each steer and keeps the total time on top", () => {
     const runId = RunId.make("steered-run");
     const time = (second: number) => new Date(Date.UTC(2026, 0, 1, 0, 0, second)).toISOString();
