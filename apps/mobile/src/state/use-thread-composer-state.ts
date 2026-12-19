@@ -42,6 +42,7 @@ import {
   type RuntimeMode,
   type ScopedThreadRef,
   type ThreadId,
+  withMessageDictation,
 } from "@t3tools/contracts";
 
 import {
@@ -596,7 +597,7 @@ export function useThreadComposerState(input: {
     }
     const payload = resolveQueuedEditPayload({
       edit,
-      draftContext: draft.context,
+      draftContext: withMessageDictation(draft.context, draft.dictated === true),
       draftAttachments: draft.attachments,
       uploaded: prepared.value.attachments,
     });
@@ -670,6 +671,7 @@ export function useThreadComposerState(input: {
     const threadKey = scopedThreadKey(selectedThreadShell.environmentId, selectedThreadShell.id);
     const draft = getComposerDraftSnapshot(threadKey);
     if (appAtomRegistry.get(composerContextImportsAtom)[threadKey]) return null;
+    const context = withMessageDictation(draft.context, draft.dictated === true);
     const thread = selectedThreadShell;
     const text = trimMessageText(draft.text);
     const attachments = draft.attachments;
@@ -764,7 +766,7 @@ export function useThreadComposerState(input: {
                   sideChatCommand.prompt,
                   prepared.attachments.length > 0,
                 ),
-                uploadedComposerContext(draft.context, attachments, prepared.attachments),
+                uploadedComposerContext(context, attachments, prepared.attachments),
               ),
               attachments: prepared.attachments,
               titleSeed: deriveThreadTitleSeed(
@@ -785,7 +787,7 @@ export function useThreadComposerState(input: {
           // A failed disk write still leaves the merged draft in memory, and the append saves again.
           await mergeComposerDraftContent(threadKey, {
             text: draft.text,
-            context: draft.context,
+            context,
             attachments: [],
           }).catch(() => undefined);
           appendComposerDraftAttachments(threadKey, attachments, { restore: true });
@@ -934,7 +936,7 @@ export function useThreadComposerState(input: {
       commandId: CommandId.make(metadata.commandId),
       text,
       attachments,
-      context: draft.context,
+      context,
       modelSelection,
       runtimeMode: draft.runtimeMode ?? thread.runtimeMode,
       interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
@@ -957,7 +959,7 @@ export function useThreadComposerState(input: {
         // Restore with uncapped append; capped merge could drop attachments added during the failed write.
         void mergeComposerDraftContent(threadKey, {
           text,
-          context: draft.context,
+          context,
           attachments: [],
         });
         appendComposerDraftAttachments(threadKey, attachments, { restore: true });
