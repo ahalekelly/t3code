@@ -9,6 +9,7 @@ import {
   pushHooksApprovalRows,
   type ThreadPendingApproval,
   type ThreadPendingUserInput,
+  messageApproval,
 } from "@t3tools/client-runtime/state/thread-requests";
 import { buildPendingUserInputAnswers } from "@t3tools/client-runtime/state/pending-user-input";
 import {
@@ -197,14 +198,24 @@ export function PendingApprovalCard(props: {
   const warning = options.find((option) => option.warning)?.warning;
   const canRespond = approval.responseCapability === "live";
   const { pushHooks } = approval;
-  const detail = !pushHooks && approval.detail ? approvalTextParts(approval.detail) : null;
+  const message = pushHooks ? null : messageApproval(approval, m);
+  const [rawOpen, setRawOpen] = useState(false);
+  const detail =
+    !pushHooks && (!message || rawOpen) && approval.detail
+      ? approvalTextParts(approval.detail)
+      : null;
   const detailText = (parts: ReadonlyArray<{ readonly text: string }>) =>
     parts.map((part) => part.text).join("");
   return (
     <Card>
       <Eyebrow>{m(msg("Approval needed"))}</Eyebrow>
       <Text fontSize={18} fontWeight="bold" color={theme.foreground}>
-        {pushHooks ? m(PUSH_HOOKS_APPROVAL_QUESTION) : (approval.appName ?? approval.requestKind)}
+        {pushHooks
+          ? m(PUSH_HOOKS_APPROVAL_QUESTION)
+          : (message?.title ??
+            approval.appName ??
+            (approval.toolName === "Bash" ? undefined : approval.toolName) ??
+            approval.requestKind)}
       </Text>
       {pushHooks ? (
         <View layout={{ gap: 6 }}>
@@ -219,7 +230,51 @@ export function PendingApprovalCard(props: {
             </View>
           ))}
         </View>
-      ) : detail ? (
+      ) : message ? (
+        <>
+          <ScrollView
+            contentInsetAdjustmentBehavior="never"
+            isNestedScrollingEnabled
+            layout={{ flex: undefined, maxHeight: 256 }}
+          >
+            <ScrollViewContent>
+              <View layout={{ gap: 8 }}>
+                {message.rows.map(({ label, value }) => (
+                  <View key={label} layout={{ gap: 2 }}>
+                    <Text fontSize={12} fontWeight="bold" color={theme.muted}>
+                      {label}
+                    </Text>
+                    <Text fontSize={14} lineHeight={20} color={theme.foreground}>
+                      {value}
+                    </Text>
+                  </View>
+                ))}
+                {message.bodies.map(({ label, text }) => (
+                  <View key={label ?? "body"} layout={{ gap: 4, paddingTop: 6 }}>
+                    {label ? (
+                      <Text fontSize={12} fontWeight="bold" color={theme.muted}>
+                        {label}
+                      </Text>
+                    ) : null}
+                    <Text fontSize={14} lineHeight={20} color={theme.foreground}>
+                      {text}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            </ScrollViewContent>
+          </ScrollView>
+          {message.notes.map((note) => (
+            <RequestNote key={note}>{note}</RequestNote>
+          ))}
+          <Pressable onPress={() => setRawOpen((open) => !open)}>
+            <Text fontSize={12} fontWeight="bold" color={theme.secondary}>
+              {rawOpen ? m(msg("Hide details")) : message.rawLabel}
+            </Text>
+          </Pressable>
+        </>
+      ) : null}
+      {detail ? (
         <>
           <ApprovalTextScroll text={detailText(detail.parts)} />
           {detail.hiddenLength > 0 ? (
