@@ -179,6 +179,7 @@ import {
   useState,
   useSyncExternalStore,
   useId,
+  Fragment,
   type ComponentPropsWithRef,
   type Dispatch,
   type ReactNode,
@@ -2572,7 +2573,7 @@ function renderFeedEntry(
     return (
       <View className="flex-row flex-wrap pb-2" style={{ gap: VIEWED_IMAGE_GAP }}>
         {entry.images.map(({ path, pending, dimensions }) => (
-          <View key={path} style={{ width: thumbnailWidth }}>
+          <Fragment key={path}>
             {pending ? (
               // The running Read may not have written the file yet, so hold its frame unrequested.
               <ThreadMarkdownImageView
@@ -2580,12 +2581,13 @@ function renderFeedEntry(
                 sourceKey={path}
                 unavailable={false}
                 alt={null}
+                thumbnailWidth={thumbnailWidth}
                 onPressPreview={props.onPressPreview}
               />
             ) : (
               props.renderViewedImage(path, dimensions, thumbnailWidth)
             )}
-          </View>
+          </Fragment>
         ))}
       </View>
     );
@@ -4503,11 +4505,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       />
     );
   };
-  const renderViewedImage: ViewedImageRenderer = (
-    path,
-    storedSize,
-    availableWidth = contentWidth,
-  ) => {
+  const renderViewedImage: ViewedImageRenderer = (path, storedSize, thumbnailWidth) => {
     const viewedImage = resolveViewedImageAsset(path, {
       threadId: props.threadId,
       workspaceRoot: props.workspaceRoot,
@@ -4522,13 +4520,14 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       : null;
     const actionsSource = media?.source.actionsSource;
     return viewedImage ? (
-      <MarkdownImageAvailableWidthContext value={availableWidth}>
+      <MarkdownImageAvailableWidthContext value={thumbnailWidth ?? contentWidth}>
         <ThreadMarkdownImage
           environmentId={props.environmentId}
           resource={viewedImage.resource}
           alt={viewedImage.alt}
           storedSize={storedSize}
           srcFragment={viewedImage.srcFragment}
+          thumbnailWidth={thumbnailWidth}
           actionsSource={
             actionsSource && "resource" in actionsSource
               ? { ...actionsSource, resource: viewedImage.resource }
