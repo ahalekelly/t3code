@@ -36,6 +36,7 @@ import {
 import {
   formatSubagentDisplayTitle,
   subagentCardDetail,
+  subagentTypeLabel,
 } from "@t3tools/client-runtime/state/subagent-display";
 import {
   ProviderDriverKind,
@@ -531,6 +532,7 @@ function SubagentTimelineLink(props: {
     (thread) => thread?.projection.subagents.find((agent) => agent.id === props.subagentId) ?? null,
   );
   const remote = props.remote ?? agent?.remoteChild;
+  const agentType = subagentTypeLabel(agent?.agentType);
   const gt = useGT();
   const m = useMessages();
   const threadId = props.threadId ?? agent?.childThreadId ?? null;
@@ -654,6 +656,9 @@ function SubagentTimelineLink(props: {
         >
           {props.title}
         </span>
+        {agentType !== null ? (
+          <span className="max-w-1/3 shrink-0 truncate text-muted-foreground">{agentType}</span>
+        ) : null}
         {remote !== undefined ? (
           <span className="max-w-1/3 truncate text-muted-foreground">
             {gt`on ${{ environment: remote.label }}`}
