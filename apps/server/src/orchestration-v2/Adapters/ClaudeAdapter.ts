@@ -1074,11 +1074,12 @@ export function claudeMcpSignInFailureDetail(
   }
   const code = /^(?:OAuth error: )?([a-z]+(?:_[a-z]+)+)(?: -|$)/.exec(message)?.[1];
   if (code === undefined) {
-    return `Claude couldn't finish the sign-in to ${server}. Start again, and if it keeps failing, check the app's client ID and secret.`;
+    return `Claude couldn't finish the sign-in to ${server}. Start again. If the app has a client secret, save it with "claude mcp add --client-secret" first.`;
   }
+  // Claude Code ignores a secret in its config files; it sends only one its own CLI saved.
   // Slack sends its own code instead of the standard `invalid_client`.
   return code === "invalid_client" || code === "bad_client_secret"
-    ? `${server} didn't accept the app's client ID or secret (${code}). Correct it, then start again.`
+    ? `${server} didn't accept the app's client ID or secret (${code}). Claude only sends a secret saved with "claude mcp add --client-secret". Save it there, then start again.`
     : `${server} didn't accept the sign-in (${code}). Start again.`;
 }
 
