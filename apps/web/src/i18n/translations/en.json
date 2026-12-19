@@ -21248,6 +21248,7 @@
   "b1334089f58d4000": "Drop files on a thread to attach them.",
   "ba96aa0a018ba351": "Drop folders to add projects",
   "8331636ba4228be0": [["agent"], " (shared)"],
+  "2925255807b652e1": [["percent"], "% disk wait"],
   "c153f5c952ec25fd": [["count"], " machines need attention"],
   "dbf65348c52b51c2": [["count"], " machines are low on memory"],
   "a7bebb258ce00a08": [["count"], " machines are almost out of disk space"],
@@ -21305,6 +21306,11 @@
   "fb3e47fd490abb12": "Clear thread search",
   "dc86c8aff6df73a3": ["New thread in current project: Shift+click (", ["shortcut"], ")"],
   "632c589328065f7f": "New thread in current project: Shift+click",
+  "40f93c101651cce3": [
+    "Waiting on the disk ",
+    ["percent"],
+    "% of the last minute. Stopping it may help the rest."
+  ],
   "0470729a34dd357e": [
     "Using ",
     ["usage"],
