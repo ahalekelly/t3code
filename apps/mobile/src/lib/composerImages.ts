@@ -33,6 +33,7 @@ import {
   renderPhotoFile,
 } from "./composerImageFit";
 import { beginForegroundHandoff } from "./foreground-handoff";
+import { startComposerPickTrace, traceNativePicker } from "./composerPickTrace";
 import { uuidv4 } from "./uuid";
 import { writeFileAtomically } from "./atomic-file";
 
@@ -539,23 +540,29 @@ export async function pickComposerMedia(input: {
   const source = input.source ?? "library";
   // Android pickers report background state; guard against deferred restarts mid-pick.
   const endHandoff = beginForegroundHandoff();
+  const trace = startComposerPickTrace(source === "library" ? "library" : "camera");
+  trace("launch", { existingCount: input.existingCount });
   let result: ImagePickerResult | null;
   // The picker copies files before it resolves, so the progress tile must already be up when it closes.
   input.onPending?.(1);
   try {
     if (source !== "library") {
-      result = await source.captureMedia(clampFileAttachmentUploadBytes(input.maxVideoBytes ?? 0));
+      result = await traceNativePicker(trace, () =>
+        source.captureMedia(clampFileAttachmentUploadBytes(input.maxVideoBytes ?? 0)),
+      );
     } else {
       const imagePicker = await loadImagePicker();
-      result = await imagePicker.launchImageLibraryAsync({
-        mediaTypes: input.maxVideoBytes === undefined ? ["images"] : ["images", "videos"],
-        allowsMultipleSelection: true,
-        selectionLimit: remainingSlots,
-        // Base64 makes iOS decode all full-size photos and stalls JS with large strings; read bytes only as needed.
-        base64: false,
-        quality: 1,
-        shouldDownloadFromNetwork: true,
-      });
+      result = await traceNativePicker(trace, () =>
+        imagePicker.launchImageLibraryAsync({
+          mediaTypes: input.maxVideoBytes === undefined ? ["images"] : ["images", "videos"],
+          allowsMultipleSelection: true,
+          selectionLimit: remainingSlots,
+          // Base64 makes iOS decode all full-size photos and stalls JS with large strings; read bytes only as needed.
+          base64: false,
+          quality: 1,
+          shouldDownloadFromNetwork: true,
+        }),
+      );
     }
   } catch (error) {
     return {
@@ -569,16 +576,31 @@ export async function pickComposerMedia(input: {
     endHandoff();
   }
 
-  if (!result || result.canceled) return { attachments: [], error: null };
+  if (!result || result.canceled) {
+    trace("canceled");
+    return { attachments: [], error: null };
+  }
   try {
-    if (input.acceptSelection?.() === false) return { attachments: [], error: null };
+    if (input.acceptSelection?.() === false) {
+      trace("canceled");
+      return { attachments: [], error: null };
+    }
+    trace("picked", {
+      assets: result.assets.length,
+      fileSizes: result.assets.map((asset) => asset.fileSize ?? -1).join(","),
+    });
     input.onPending?.(result.assets.length);
-    return await prepareComposerMedia(
+    const prepared = await prepareComposerMedia(
       result.assets,
       remainingSlots,
       input.maxVideoBytes,
       input.resizeImages,
     );
+    trace("processed", {
+      attachmentIds: prepared.attachments.map(({ id }) => id).join(","),
+      ...(prepared.error === null ? {} : { error: prepared.error }),
+    });
+    return prepared;
   } finally {
     if (source !== "library") {
       for (const asset of result.assets) await removeTemporaryCapture(asset.uri);
