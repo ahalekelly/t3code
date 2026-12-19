@@ -1,6 +1,6 @@
 /**
- * Issues linked to threads: the link and unlink commands the server's own surfaces (MCP) go
- * through. A link records how the tracker named the issue when it was made; nothing refreshes
+ * Issues linked to threads: the link, unlink, and watch commands the server's own surfaces (MCP)
+ * go through. A link records how the tracker named the issue when it was made; nothing refreshes
  * it, and opening the issue reads its live state.
  *
  * @module orchestration-v2/ThreadIssueService
@@ -48,6 +48,10 @@ export class ThreadIssueService extends Context.Service<
     readonly unlink: (
       input: UnlinkThreadIssueInput,
     ) => Effect.Effect<{ readonly wasLinked: boolean }, Orchestrator.OrchestratorV2Error>;
+    /** Starts or stops the watch on a linked issue. */
+    readonly watch: (
+      input: UnlinkThreadIssueInput & { readonly watching: boolean },
+    ) => Effect.Effect<void, Orchestrator.OrchestratorV2Error>;
     /** Every thread the issue is linked to, most recently active first. */
     readonly linkedThreads: (
       key: ThreadIssueKey,
@@ -112,10 +116,25 @@ const make = Effect.gen(function* () {
     },
   );
 
+  const watch: ThreadIssueService["Service"]["watch"] = Effect.fn("ThreadIssueService.watch")(
+    function* (input) {
+      yield* orchestrator.dispatch({
+        type: "thread.issue.watch",
+        commandId: yield* commandId("watch", input.threadId),
+        threadId: input.threadId,
+        tracker: input.key.tracker,
+        host: input.key.host,
+        scope: input.key.scope,
+        key: input.key.key,
+        watching: input.watching,
+      });
+    },
+  );
+
   const linkedThreads: ThreadIssueService["Service"]["linkedThreads"] = (key) =>
     listLinkedIssueThreads(key).pipe(Effect.provideService(SqlClient.SqlClient, sql));
 
-  return ThreadIssueService.of({ link, unlink, linkedThreads });
+  return ThreadIssueService.of({ link, unlink, watch, linkedThreads });
 });
 
 export const layer = Layer.effect(ThreadIssueService, make);
