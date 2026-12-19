@@ -22,6 +22,19 @@ export const CLOUD_SPEECH_PROVIDER_NAMES = {
   xai: "xAI",
   openrouter: "OpenRouter",
   elevenlabs: "ElevenLabs",
+  microsoft: "Microsoft",
+} as const;
+/** Keys an environment holds for hosted speech: each dictation provider's, and MAI-Voice's two Azure keys. */
+export const SpeechKeyProvider = Schema.Literals([
+  ...CloudSpeechProvider.literals,
+  "microsoftFree",
+  "microsoft",
+]);
+export type SpeechKeyProvider = typeof SpeechKeyProvider.Type;
+export const SPEECH_KEY_NAMES = {
+  ...CLOUD_SPEECH_PROVIDER_NAMES,
+  microsoftFree: "Azure Speech free (F0)",
+  microsoft: "Azure Speech paid (S0)",
 } as const;
 /** Servers that predate OpenRouter report only the first two providers. */
 export const CloudSpeechKeys = Schema.Struct({
@@ -29,6 +42,8 @@ export const CloudSpeechKeys = Schema.Struct({
   xai: Schema.Boolean,
   openrouter: Schema.optionalKey(Schema.Boolean),
   elevenlabs: Schema.optionalKey(Schema.Boolean),
+  microsoftFree: Schema.optionalKey(Schema.Boolean),
+  microsoft: Schema.optionalKey(Schema.Boolean),
 });
 export type CloudSpeechKeys = typeof CloudSpeechKeys.Type;
 
@@ -92,8 +107,11 @@ export const CloudSpeechModelId = Schema.String.check(
   Schema.isPattern(/^(?!openrouter\/)[a-z\d][a-z\d.-]*\/[a-z\d][a-z\d._-]*$/i),
 );
 export type CloudSpeechModelId = typeof CloudSpeechModelId.Type;
-/** The OpenRouter model dictation starts with; it is changed in voice settings afterwards. */
-export const DEFAULT_OPENROUTER_TRANSCRIPTION_MODEL = "openai/whisper-large-v3-turbo";
+/**
+ * The OpenRouter model dictation starts with; it is changed in voice settings afterwards. The
+ * server resolves it to the newest MAI-Transcribe on each request.
+ */
+export const DEFAULT_OPENROUTER_TRANSCRIPTION_MODEL = "microsoft/mai-transcribe-latest";
 export const CloudSpeechModel = Schema.Struct({ id: CloudSpeechModelId, name: Schema.String });
 export type CloudSpeechModel = typeof CloudSpeechModel.Type;
 export const CloudSpeechModels = Schema.Struct({ models: Schema.Array(CloudSpeechModel) });
@@ -157,6 +175,11 @@ export const SpeechCustomWords = Schema.Array(
   }),
 );
 export type SpeechCustomWords = typeof SpeechCustomWords.Type;
+/** The words a shared dictionary starts with; people can remove them. */
+export const DEFAULT_SPEECH_CUSTOM_WORDS: SpeechCustomWords = [
+  { term: "Claude", aliases: [] },
+  { term: "GPT", aliases: [] },
+];
 
 export const SpeechAcceleration = Schema.Union([
   Schema.Literal("auto"),
@@ -363,6 +386,10 @@ export const SpeechTranscriptionOptions = Schema.Struct({
   speechCustomWords: SpeechCustomWords,
   /** Recognition-only terms, such as the project name; never rewrite the transcript. */
   speechHints: Schema.optionalKey(Schema.Array(SpeechCustomWord).check(Schema.isMaxLength(8))),
+  /** Unusual words from the thread's recent messages; like hints, they never rewrite the transcript. */
+  speechThreadTerms: Schema.optionalKey(
+    Schema.Array(SpeechCustomWord).check(Schema.isMaxLength(50)),
+  ),
   speechRemoveFillerWords: Schema.Boolean,
   /** Preserve this cue for separately consented transcript cleanup. */
   speechCorrectionWord: Schema.optionalKey(SpeechCorrectionCue),
