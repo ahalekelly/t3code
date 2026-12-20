@@ -1,6 +1,6 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, expect, it } from "@effect/vitest";
-import { hostPressureWarningKinds } from "@t3tools/contracts";
+import { type HostPressure, hostPressureWarningKinds } from "@t3tools/contracts";
 import * as AgentScope from "@t3tools/shared/AgentScope";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Deferred from "effect/Deferred";
@@ -26,6 +26,7 @@ interface DiskFixture {
 }
 
 interface HostProbeOptions {
+  readonly load?: number;
   readonly busy?: number;
   readonly disk?: DiskFixture;
   readonly worktreesDisk?: DiskFixture | null;
@@ -90,7 +91,7 @@ function makeHostProbes(options: HostProbeOptions = {}) {
     },
     totalmem: () => 4 * 1024 ** 3,
     freemem: () => 2 * 1024 ** 3,
-    loadavg: () => [0, 0, 0],
+    loadavg: () => [options.load ?? 0, 0, 0],
     availableParallelism: () => 8,
     cpus: () => {
       const elapsed = 100 * reads++;
@@ -612,7 +613,7 @@ const quiet: HostResources.PressureSample = {
   memoryFull: 0,
   agentsMemoryFull: 0,
   memoryAvailableShare: 0.6,
-  darwinMemoryLevel: null,
+  darwinMemory: null,
   cpuSome: 0,
   ioFull: 0,
   loadPerCpu: null,
@@ -625,7 +626,7 @@ const unread: HostResources.PressureSample = {
   memoryFull: null,
   agentsMemoryFull: null,
   memoryAvailableShare: null,
-  darwinMemoryLevel: null,
+  darwinMemory: null,
   cpuSome: null,
   ioFull: null,
   loadPerCpu: null,
@@ -654,10 +655,16 @@ describe("pressure levels", () => {
       expected: { memory: "elevated" },
     },
     {
-      name: "macOS critical memory pressure",
+      name: "macOS critical memory pressure for most of the last minute",
       previous: {},
-      sample: { ...unread, darwinMemoryLevel: 4 },
+      sample: { ...unread, darwinMemory: { warning: 75, critical: 60 } },
       expected: { memory: "severe" },
+    },
+    {
+      name: "a brief macOS memory warning",
+      previous: {},
+      sample: { ...unread, darwinMemory: { warning: 25, critical: 0 } },
+      expected: {},
     },
     {
       name: "work waiting for a CPU most of the last minute",
@@ -724,7 +731,9 @@ describe("HostResources pressure on Linux", () => {
         "/proc/pressure/memory": ["some avg10=0.00 avg60=0.00\nfull avg10=0.00 avg60=0.00\n"],
         "/proc/pressure/cpu": ["some avg10=90.00 avg60=75.00\nfull avg10=0.00 avg60=0.00\n"],
         "/proc/pressure/io": ["some avg10=0.00 avg60=0.00\nfull avg10=0.00 avg60=0.00\n"],
-        "/sys/fs/cgroup/agents/memory.pressure": ["some avg10=0.00\nfull avg10=0.00\n"],
+        "/sys/fs/cgroup/agents/memory.pressure": [
+          "some avg10=0.00 avg60=0.00\nfull avg10=0.00 avg60=0.00\n",
+        ],
         [`/sys/fs/cgroup${scope}/memory.current`]: [`${900 * MiB}\n`],
         [`/sys/fs/cgroup${scope}/cpu.stat`]: ["usage_usec 0\n", "usage_usec 15000000\n"],
         ...overrides,
@@ -800,7 +809,7 @@ describe("HostResources pressure on Linux", () => {
       Effect.provide(
         pressured({
           "/proc/meminfo": ["MemTotal: 120000000 kB\nMemAvailable: 88000000 kB\n"],
-          "/sys/fs/cgroup/agents/memory.pressure": ["full avg10=6.20\n"],
+          "/sys/fs/cgroup/agents/memory.pressure": ["full avg10=6.20 avg60=6.20\n"],
           "/sys/fs/cgroup/agents/memory.high": [`${100 * GiB}\n`],
           "/sys/fs/cgroup/agents/memory.max": [`${110 * GiB}\n`],
           "/sys/fs/cgroup/agents/memory.current": [`${99 * GiB}\n`],
@@ -808,6 +817,30 @@ describe("HostResources pressure on Linux", () => {
             `inactive_file ${75 * GiB}\n`,
             `inactive_file ${GiB}\n`,
           ],
+        }),
+      ),
+    ),
+  );
+
+  it.effect("names the agents waiting on the disk when storage is the bottleneck", () =>
+    Effect.gen(function* () {
+      const pressure = yield* readPressure;
+      expect(pressure).toMatchObject({ cpu: "none", memory: "none", io: "severe" });
+      expect(pressure.heaviestAgents).toEqual([
+        {
+          threadId: "thread-1",
+          agent: "claude",
+          memoryBytes: 960 * MiB,
+          cpuCores: null,
+          ioWaitPercent: 40,
+        },
+      ]);
+    }).pipe(
+      Effect.provide(
+        pressured({
+          "/proc/pressure/cpu": ["some avg10=0.00 avg60=0.00\nfull avg10=0.00 avg60=0.00\n"],
+          "/sys/fs/cgroup/agents/io.pressure": ["full avg10=50.00 avg60=45.00\n"],
+          [`/sys/fs/cgroup${scope}/io.pressure`]: ["full avg10=50.00 avg60=41.00\n"],
         }),
       ),
     ),
@@ -822,7 +855,9 @@ describe("HostResources pressure on Linux", () => {
         pressured({
           "/proc/pressure/cpu": ["some avg10=0.00 avg60=0.00\nfull avg10=0.00 avg60=0.00\n"],
           "/proc/pressure/io": ["some avg10=66.00 avg60=67.00\nfull avg10=63.00 avg60=61.00\n"],
-          "/sys/fs/cgroup/agents/io.pressure": ["some avg10=0.00\nfull avg10=0.00\n"],
+          "/sys/fs/cgroup/agents/io.pressure": [
+            "some avg10=0.00 avg60=0.00\nfull avg10=0.00 avg60=0.00\n",
+          ],
         }),
       ),
     ),
@@ -869,7 +904,9 @@ describe("HostResources pressure on Linux", () => {
           "/proc/meminfo": ["MemTotal: 130000000 kB\nMemAvailable: 88000000 kB\n"],
           "/proc/pressure/memory": ["some avg10=42.13 avg60=30.03\nfull avg10=5.69 avg60=5.97\n"],
           "/proc/pressure/cpu": ["some avg10=0.00 avg60=0.00\nfull avg10=0.00 avg60=0.00\n"],
-          "/sys/fs/cgroup/unified/agents/memory.pressure": ["some avg10=0.00\nfull avg10=0.00\n"],
+          "/sys/fs/cgroup/unified/agents/memory.pressure": [
+            "some avg10=0.00 avg60=0.00\nfull avg10=0.00 avg60=0.00\n",
+          ],
         }).pipe(
           Layer.provide(
             Layer.succeed(AgentScope.AgentScope, {
@@ -918,22 +955,21 @@ describe("HostResources pressure on Linux", () => {
   );
 });
 
-const answersOnce = (level: number) => {
-  let answered = false;
-  return Effect.sync(() => {
-    if (answered) return null;
-    answered = true;
-    return level;
-  });
+const answersFor = (level: number, times: number) => {
+  let answers = 0;
+  return Effect.sync(() => (answers++ < times ? level : null));
 };
 
-const layerDarwin = (monitor: Partial<NativeTelemetryClient.NativeTelemetryClient["Service"]>) =>
+const layerDarwin = (
+  monitor: Partial<NativeTelemetryClient.NativeTelemetryClient["Service"]>,
+  probes = makeHostProbes(),
+) =>
   HostResources.layer.pipe(
     Layer.provide(
       Layer.mergeAll(
         NativeTelemetryClient.layerTest(monitor),
         Layer.succeed(HostProcess.Platform, "darwin"),
-        makeHostProbes().layer,
+        probes.layer,
         FileSystem.layerNoop({}),
         layerConfig,
         // Under pressure a new process may never start, so sampling must not spawn one.
@@ -950,14 +986,14 @@ describe("HostResources pressure on macOS", () => {
     let bytes = 2 * GiB;
     return Effect.gen(function* () {
       const hostResources = yield* HostResources.HostResources;
-      const samples = yield* Stream.take(hostResources.pressure, 2).pipe(
+      const samples = yield* Stream.take(hostResources.pressure, 3).pipe(
         Stream.runCollect,
         Effect.forkScoped,
       );
-      yield* TestClock.adjust("5 seconds");
+      yield* TestClock.adjust("30 seconds");
       const pressures = yield* Fiber.join(samples);
-      expect(pressures.map((p) => p.memory)).toEqual(["severe", "severe"]);
-      expect(pressures.map(hostPressureWarningKinds)).toEqual([[], ["memory"]]);
+      expect(pressures.map((p) => p.memory)).toEqual(["none", "severe", "severe"]);
+      expect(pressures.map(hostPressureWarningKinds)).toEqual([[], [], ["memory"]]);
     }).pipe(
       Effect.provide(
         layerDarwin({
@@ -971,21 +1007,65 @@ describe("HostResources pressure on macOS", () => {
     );
   });
 
-  it.effect("reads the level from the running sidecar instead of spawning sysctl", () =>
+  it.effect("names the programs using the CPU while the Mac is overloaded", () => {
+    let reads = 0;
+    return Effect.gen(function* () {
+      const hostResources = yield* HostResources.HostResources;
+      const samples: Array<HostPressure> = [];
+      yield* hostResources.pressure.pipe(
+        Stream.runForEach((pressure) => Effect.sync(() => samples.push(pressure))),
+        Effect.forkScoped,
+      );
+      yield* TestClock.adjust("60 seconds");
+      const last = samples.at(-1);
+      // Memory pressure T3 does not warn about must not hide who uses the CPU.
+      expect(last).toMatchObject({ cpu: "severe", memory: "severe", macOSMemory: null });
+      expect(last?.heaviestAgents).toMatchObject([
+        { agent: "Xcode", isProgram: true, cpuCores: 5 },
+        { agent: "macOS", isProgram: true, cpuCores: 3 },
+      ]);
+    }).pipe(
+      Effect.provide(
+        layerDarwin(
+          {
+            memoryPressureLevel: Effect.succeed(4),
+            // The final reading times out; the names already found stay.
+            processCpuTimes: Effect.suspend(() =>
+              ++reads > 11
+                ? Effect.fail(
+                    new NativeTelemetryClient.NativeTelemetryUnavailable({ reason: "busy" }),
+                  )
+                : Effect.succeed([
+                    {
+                      pid: 2,
+                      ppid: 1,
+                      name: "Xcode",
+                      startTimeMicros: 1,
+                      cpuTimeMicros: reads * 25_000_000,
+                    },
+                  ]),
+            ),
+          },
+          makeHostProbes({ busy: 0.98, load: 1000 }),
+        ),
+      ),
+    );
+  });
+
+  it.effect("warns once the sidecar's level holds for half a minute", () =>
     Effect.gen(function* () {
       const hostResources = yield* HostResources.HostResources;
-      const [first] = yield* Stream.take(hostResources.pressure, 1).pipe(Stream.runCollect);
-      expect(first?.memory).toBe("severe");
-      const later = yield* Stream.take(hostResources.pressure, 2).pipe(
+      const changes = yield* Stream.take(hostResources.pressure, 3).pipe(
         Stream.runCollect,
         Effect.forkScoped,
       );
-      // The sidecar stops answering: the warning must not outlive the pressure.
-      yield* TestClock.adjust("30 seconds");
-      expect((yield* Fiber.join(later)).map((pressure) => pressure.memory)).toEqual([
+      // Critical for 40 s, then the sidecar stops answering: the warning must not outlive it.
+      yield* TestClock.adjust("90 seconds");
+      expect((yield* Fiber.join(changes)).map((pressure) => pressure.memory)).toEqual([
+        "none",
         "severe",
         "none",
       ]);
-    }).pipe(Effect.provide(layerDarwin({ memoryPressureLevel: answersOnce(4) }))),
+    }).pipe(Effect.provide(layerDarwin({ memoryPressureLevel: answersFor(4, 8) }))),
   );
 });
