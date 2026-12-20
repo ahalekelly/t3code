@@ -25,7 +25,7 @@ import { AddReaction, RemoveReaction } from "./pullRequestMutations.graphql.ts";
 import { gitHubReactionContent } from "./gitHubPullRequestJson.ts";
 import {
   ISSUE_STATES,
-  planningStatusesOf,
+  settableStatusesOf,
   toPlanningState,
   decodeCreatedIssueJson,
   decodeIssueMetadataJson,
@@ -126,12 +126,11 @@ function reasonFor(
   }
 }
 
-const FAILURE_DETAIL: Record<IssueTrackerError["reason"], string> = {
+const FAILURE_DETAIL: Record<Exclude<IssueTrackerError["reason"], "failed">, string> = {
   "missing-tool": "GitHub CLI is not installed.",
   unauthenticated: "GitHub authentication is unavailable. Sign in and retry.",
   "rate-limited": "GitHub API rate limit exceeded.",
   "not-found": "GitHub could not find the requested issue.",
-  failed: "The GitHub issue request failed.",
 };
 
 const group = GraphQLGroup.merge(
@@ -145,17 +144,21 @@ export const make = Effect.gen(function* () {
 
   const fail =
     (operation: string) =>
-    (error: GitHubRequestPolicy.GitHubApiError | GraphQLClientError.GraphQLClientError) =>
-      new IssueTrackerError({
+    (error: GitHubRequestPolicy.GitHubApiError | GraphQLClientError.GraphQLClientError) => {
+      const reason = reasonFor(error);
+      return new IssueTrackerError({
         tracker: KIND,
         operation,
-        reason: reasonFor(error),
+        reason,
         detail: GraphQLClientError.isGraphQLClientError(error)
           ? `GitHub returned an unreadable ${operation} response.`
-          : FAILURE_DETAIL[reasonFor(error)],
+          : reason === "failed"
+            ? error.message
+            : FAILURE_DETAIL[reason],
         ...("retryAt" in error && error.retryAt !== undefined ? { retryAt: error.retryAt } : {}),
         cause: error,
       });
+    };
 
   const invalid = (operation: string, detail: string, reason: "failed" | "not-found" = "failed") =>
     new IssueTrackerError({ tracker: KIND, operation, reason, detail });
@@ -499,8 +502,8 @@ export const make = Effect.gen(function* () {
         input,
         "setState",
       );
-      const statuses = planningStatusesOf(
-        (yield* issueStatuses(input, owner, name, number, "setState"))?.planningStatuses,
+      const statuses = settableStatusesOf(
+        yield* issueStatuses(input, owner, name, number, "setState"),
       );
       const status = statuses.find((candidate) => candidate.name === input.state);
       // Closing as a duplicate through a status needs the original issue, which nothing here
