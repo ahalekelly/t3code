@@ -11098,7 +11098,11 @@
   "82c26c1590469b7f": ["Ta bort ", ["term"]],
   "49db3568f5951da3": "Projektordlista",
   "4cc78a4b83d91915": "Gemensam ordlista",
-  "52ef3fd63ce86c7e": ["Används av alla som dikterar i ", ["label"], "."],
+  "b81b816041263097": [
+    "Läggs till i den gemensamma ordlistan för alla som dikterar i ",
+    ["label"],
+    "."
+  ],
   "7fe127faedc0decb": "Används av alla som dikterar i den här miljön.",
   "f7f02a74c7e47854": "projektordlistan",
   "d2ab60edcbe5bf62": "den gemensamma ordlistan",

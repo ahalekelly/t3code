@@ -11417,7 +11417,11 @@
   "82c26c1590469b7f": ["Supprimer ", ["term"]],
   "49db3568f5951da3": "Dictionnaire du projet",
   "4cc78a4b83d91915": "Dictionnaire partagé",
-  "52ef3fd63ce86c7e": ["Utilisé par tous ceux qui dictent dans ", ["label"], "."],
+  "b81b816041263097": [
+    "S'ajoute au dictionnaire partagé pour tous ceux qui dictent dans ",
+    ["label"],
+    "."
+  ],
   "7fe127faedc0decb": "Utilisé par tous ceux qui dictent dans cet environnement.",
   "f7f02a74c7e47854": "dictionnaire du projet",
   "d2ab60edcbe5bf62": "dictionnaire partagé",
