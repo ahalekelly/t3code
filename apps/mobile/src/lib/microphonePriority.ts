@@ -97,6 +97,10 @@ export function rememberMicrophones(
   return next ?? order;
 }
 
+export function microphoneKind(input: MicrophoneInput): MicrophoneKind | null {
+  return KIND_BY_PORT_TYPE[input.type] ?? null;
+}
+
 /** The connected input of the first entry that has one, or null for the system default. */
 export function preferredMicrophoneInput<Input extends MicrophoneInput>(
   inputs: ReadonlyArray<Input>,

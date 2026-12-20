@@ -74,11 +74,17 @@ describe("global voice input", () => {
       const playback = acquireAudioSession("playback", pause);
       await activateAudioSession(playback);
       let recording!: ReturnType<typeof acquireAudioSession>;
+      let sessionWhenListing: unknown;
       const { session, recorder } = createSession({
         configureRecording: async () => {
           recording = acquireAudioSession("recording");
           try {
-            await activateAudioSession(recording, { allowBluetoothRecording: false });
+            await activateAudioSession(recording, {
+              allowBluetoothRecording: () => {
+                sessionWhenListing = [audio.setActive.mock.lastCall, audio.setMode.mock.lastCall];
+                return false;
+              },
+            });
           } catch (error) {
             await releaseAudioSession(recording);
             throw error;
@@ -90,9 +96,15 @@ describe("global voice input", () => {
         audio.setActive.mockRejectedValueOnce(new Error("Audio activation failed"));
       }
       await session.start(createVoiceInputTarget("first", () => "", vi.fn(), { start: 0, end: 0 }));
-      expect(audio.setMode).toHaveBeenCalledWith(
+      // Allowing Bluetooth recording on an active session puts a headset in call mode.
+      expect(sessionWhenListing).toEqual([
+        [false],
+        [expect.not.objectContaining({ allowBluetoothRecording: false })],
+      ]);
+      expect(audio.setMode).toHaveBeenLastCalledWith(
         expect.objectContaining({ allowsRecording: true, allowBluetoothRecording: false }),
       );
+      expect(audio.setActive).toHaveBeenLastCalledWith(true);
       expect(pause).toHaveBeenCalledOnce();
       expect(isAudioSessionOwner(playback)).toBe(false);
       if (outcome === "complete") {

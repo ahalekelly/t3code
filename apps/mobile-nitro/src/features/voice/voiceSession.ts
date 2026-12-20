@@ -28,6 +28,7 @@ import { appAtomRegistry } from "../../state/registry.ts";
 import { dictationEnabledAtom, getNativeVoice, voiceRouteAtom } from "../../state/voice.ts";
 import {
   type MicrophoneEntry,
+  microphoneKind,
   microphoneOrder,
   preferredMicrophoneInput,
   rememberMicrophones,
@@ -324,14 +325,18 @@ class GlobalVoiceSession {
       configureRecording: async () => {
         const voice = getNativeVoice();
         const knownOrder = deviceMicrophoneOrder(readPreferences().microphones);
-        const builtInFirst = Platform.OS === "ios" && knownOrder[0]?.kind === "builtIn";
-        await voice.configureRecordingSession(!builtInFirst);
+        await voice.configureRecordingSession(true);
         const inputs = voice.availableInputs();
         const updatedOrder = rememberMicrophones(knownOrder, inputs);
         if (updatedOrder !== knownOrder) {
           void savePreferences({ microphones: updatedOrder });
         }
         const preferred = preferredMicrophoneInput(inputs, updatedOrder);
+        const recordsBluetooth = preferred !== null && microphoneKind(preferred) === "bluetooth";
+        if (Platform.OS === "ios" && !recordsBluetooth) {
+          await voice.configureRecordingSession(false);
+        }
+        await voice.activateRecordingSession();
         await voice.setPreferredInput(preferred?.uid ?? "");
       },
       releaseRecording: () => getNativeVoice().releaseRecording(),

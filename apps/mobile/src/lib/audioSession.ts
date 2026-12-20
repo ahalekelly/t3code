@@ -1,4 +1,4 @@
-import { AudioModule, setAudioModeAsync, setIsAudioActiveAsync } from "expo-audio";
+import { type AudioMode, AudioModule, setAudioModeAsync, setIsAudioActiveAsync } from "expo-audio";
 import { Platform } from "react-native";
 
 type AudioSessionToken = {
@@ -65,7 +65,8 @@ export function activateAudioSession(
   token: AudioSessionToken,
   options: {
     readonly nativePlayback?: boolean;
-    readonly allowBluetoothRecording?: boolean;
+    /** iOS only. Called once the session lists every connected microphone, before it activates. */
+    readonly allowBluetoothRecording?: () => boolean;
     readonly backgroundPlayback?: boolean;
     readonly mixWithOthers?: boolean;
   } = {},
@@ -74,18 +75,27 @@ export function activateAudioSession(
     if (!isAudioSessionOwner(token)) return false;
     // Video configures and activates its own native session, including moviePlayback on iOS.
     if (options.nativePlayback) return true;
-    await setAudioModeAsync({
+    const mode: Partial<AudioMode> = {
       allowsRecording: token.kind === "recording",
-      ...(token.kind === "recording" && options.allowBluetoothRecording === false
-        ? { allowBluetoothRecording: false }
-        : {}),
       interruptionMode: options.mixWithOthers ? "mixWithOthers" : "doNotMix",
       playsInSilentMode: true,
       shouldPlayInBackground: options.backgroundPlayback ?? false,
       ...(token.kind === "recording" && Platform.OS === "ios"
         ? { allowsBackgroundRecording: true }
         : {}),
-    });
+    };
+    if (options.allowBluetoothRecording) {
+      // iOS lists a headset's microphone only while Bluetooth recording is allowed. Allowing it on
+      // an active session puts the headset in call mode, so list microphones while inactive.
+      // Deactivation takes effect even when it throws because a player is still stopping.
+      await setIsAudioActiveAsync(false).catch(() => {});
+      await setAudioModeAsync(mode);
+      if (!options.allowBluetoothRecording()) {
+        await setAudioModeAsync({ ...mode, allowBluetoothRecording: false });
+      }
+    } else {
+      await setAudioModeAsync(mode);
+    }
     if (!isAudioSessionOwner(token)) return false;
     await setIsAudioActiveAsync(true);
     return isAudioSessionOwner(token);
