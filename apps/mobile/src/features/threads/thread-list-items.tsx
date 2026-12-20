@@ -2147,12 +2147,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
 
   const projectIconFallbacks = props.projectIconFallbacks ?? [];
   const muteTitle =
-    status === "ready" &&
-    recede &&
-    !multiSelected &&
-    !syncing &&
-    !pendingSync &&
-    !isRegeneratingTitle;
+    status === "ready" && recede && !multiSelected && !pendingSync && !isRegeneratingTitle;
   const titleColor = selected
     ? selectedThreadRowColors.foregroundClassName
     : muteTitle
