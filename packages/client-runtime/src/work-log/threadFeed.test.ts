@@ -353,11 +353,12 @@ it("folds settled subagent wakes into the response that launched them", () => {
     ...item,
     runId: RunId.make(run),
   });
-  const reply = (id: string, run: string, second: number, ordinal: number) =>
+  const reply = (id: string, run: string, second: number, ordinal: number, text = id) =>
     inRun(run, {
       ...assistantMessage(at(second)),
       ...base(id, at(second), ordinal),
       messageId: MessageId.make(id),
+      text,
     });
   const wake = (id: string, run: string, second: number, ordinal: number) =>
     inRun(run, {
@@ -395,7 +396,7 @@ it("folds settled subagent wakes into the response that launched them", () => {
         reply("ack-a", "wake-a", 11, 7),
         ...intervening,
         wake("wake-b", "wake-b", 20, 10),
-        reply("final", "wake-b", 21, 11),
+        reply("final", "wake-b", 21, 11, "A long final answer. ".repeat(40)),
       ].map((item, index) => projected(item, index)),
     );
   const feed = feedFor();
@@ -416,9 +417,11 @@ it("folds settled subagent wakes into the response that launched them", () => {
 
   const settled = rowIds("completed");
   expect(settled.filter((id) => id.startsWith("run-fold:"))).toEqual(["run-fold:run-1"]);
-  expect(settled.some((id) => id.includes("final"))).toBe(true);
-  expect(settled.some((id) => id.includes("command-notice"))).toBe(true);
-  for (const hidden of ["launched", "ack-a", "item-command", "wake-a", "wake-b"]) {
+  // Each run's last reply stays, even under a long final answer.
+  for (const shown of ["launched", "ack-a", "final", "command-notice"]) {
+    expect(settled.some((id) => id.includes(shown))).toBe(true);
+  }
+  for (const hidden of ["item-command", "wake-a", "wake-b"]) {
     expect(settled.some((id) => id.includes(hidden))).toBe(false);
   }
   expect(
@@ -434,7 +437,7 @@ it("folds settled subagent wakes into the response that launched them", () => {
   // The wake still answering keeps its own rows until it settles.
   const running = rowIds("running");
   expect(running.some((id) => id.includes("wake-b"))).toBe(true);
-  expect(running.some((id) => id.includes("launched"))).toBe(false);
+  expect(running.some((id) => id.includes("launched"))).toBe(true);
   expect(running.some((id) => id.includes("ack-a"))).toBe(true);
 
   const separated = feedFor([
