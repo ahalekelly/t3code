@@ -23089,6 +23089,7 @@
   "b1334089f58d4000": "Upuść pliki na wątek, aby je załączyć.",
   "ba96aa0a018ba351": "Upuść foldery, aby dodać projekty",
   "8331636ba4228be0": [["agent"], " (współdzielony)"],
+  "2925255807b652e1": [["percent"], "% oczekiwania na dysk"],
   "c153f5c952ec25fd": [
     [
       "count",
@@ -23191,6 +23192,11 @@
   "fb3e47fd490abb12": "Wyczyść wyszukiwanie wątków",
   "dc86c8aff6df73a3": ["Nowy wątek w bieżącym projekcie: Shift+klik (", ["shortcut"], ")"],
   "632c589328065f7f": "Nowy wątek w bieżącym projekcie: Shift+klik",
+  "40f93c101651cce3": [
+    "Oczekiwanie na dysk przez ",
+    ["percent"],
+    "% ostatniej minuty. Zatrzymanie może pomóc pozostałym."
+  ],
   "0470729a34dd357e": [
     "Zajmuje ",
     ["usage"],
