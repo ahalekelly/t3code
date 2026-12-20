@@ -9,6 +9,7 @@ import {
   ProviderTurnId,
   RunAttemptId,
   ThreadId,
+  withDictationNote,
   withMessageSenderNote,
 } from "@t3tools/contracts";
 import type * as DateTime from "effect/DateTime";
@@ -450,10 +451,13 @@ export const layer: Layer.Layer<
                 messageId: message.id,
                 text: withMessageSenderNote(
                   message,
-                  projectComposerContextForProvider({
-                    text: message.text,
-                    records: message.context?.records ?? [],
-                  }),
+                  withDictationNote(
+                    message,
+                    projectComposerContextForProvider({
+                      text: message.text,
+                      records: message.context?.records ?? [],
+                    }),
+                  ),
                 ),
                 attachments: message.attachments,
                 createdBy: message.createdBy,
