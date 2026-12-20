@@ -13,6 +13,7 @@ import { makeMutable } from "react-native-reanimated";
 
 import {
   type MicrophoneEntry,
+  microphoneKind,
   microphoneOrder,
   preferredMicrophoneInput,
   rememberMicrophones,
@@ -35,7 +36,7 @@ import {
   type VoiceTranscriber,
 } from "@t3tools/client-runtime/voice-input";
 import { createCloudVoiceTranscriber, type CloudTranscriptionIO } from "./cloudVoiceTranscriber";
-import { createLazyVoiceRecorder } from "./lazyVoiceRecorder";
+import { createLazyVoiceRecorder, type VoiceRecordingInput } from "./lazyVoiceRecorder";
 import { VOICE_WAVEFORM_SAMPLE_COUNT } from "./voiceInputMetering";
 import { VoiceInputSession } from "./voiceInputSession";
 import { createVoiceRecordingPermission } from "./voiceRecordingPermission";
@@ -186,6 +187,20 @@ export const voiceInputAtom = Atom.make((get) => {
   const permission = createVoiceRecordingPermission(() => {
     void session.controller.appMovedToBackground();
   });
+  const chooseMicrophone = (inputs: ReadonlyArray<VoiceRecordingInput>) => {
+    const known = recordingMicrophoneOrder;
+    if (!known) return null;
+    const order = rememberMicrophones(known, inputs);
+    if (order !== known) {
+      recordingMicrophoneOrder = order;
+      void runAtomCommand(registry, saveMobilePreferences, {
+        transform: (current) => ({
+          microphones: rememberMicrophones(deviceMicrophoneOrder(current.microphones), inputs),
+        }),
+      });
+    }
+    return preferredMicrophoneInput(inputs, order);
+  };
   const recorder = createLazyVoiceRecorder({
     // Raw audio and cloud sources upload a recorded file, as environments do.
     getDestination: () =>
@@ -208,19 +223,23 @@ export const voiceInputAtom = Atom.make((get) => {
       });
     },
     selectInput: (inputs) => {
-      const known = recordingMicrophoneOrder;
-      if (!known) return null;
-      const order = rememberMicrophones(known, inputs);
-      if (order !== known) {
-        void runAtomCommand(registry, saveMobilePreferences, {
-          transform: (current) => ({
-            microphones: rememberMicrophones(deviceMicrophoneOrder(current.microphones), inputs),
-          }),
-        });
-      }
-      return preferredMicrophoneInput(inputs, order);
+      const microphone = chooseMicrophone(inputs);
+      logVoiceInput("microphone-selected", { kind: microphone && microphoneKind(microphone) });
+      return microphone;
     },
   });
+  const allowBluetoothRecording = () => {
+    const inputs = recorder.getAvailableInputs();
+    const microphone = chooseMicrophone(inputs);
+    const kind = microphone && microphoneKind(microphone);
+    const allowed = kind === "bluetooth";
+    logVoiceInput("microphone-winner", {
+      kind,
+      bluetoothRecording: allowed,
+      connected: inputs.map((input) => microphoneKind(input) ?? input.type).join(","),
+    });
+    return allowed;
+  };
   const session: VoiceInputSession = new VoiceInputSession({
     recorder,
     canStart: (rawAudio) =>
@@ -258,13 +277,11 @@ export const voiceInputAtom = Atom.make((get) => {
         recordingMicrophoneOrder = preferences
           ? deviceMicrophoneOrder(preferences.microphones)
           : null;
-        const builtInMicFirst =
-          Platform.OS === "ios" && recordingMicrophoneOrder?.[0]?.kind === "builtIn";
         // iOS doNotMix adds ~800 ms to AVAudioSession.setActive(true) even when idle.
-        await activateAudioSession(token, {
-          allowBluetoothRecording: !builtInMicFirst,
-          mixWithOthers: Platform.OS === "ios",
-        });
+        await activateAudioSession(
+          token,
+          Platform.OS === "ios" ? { allowBluetoothRecording, mixWithOthers: true } : {},
+        );
       } catch (error) {
         await releaseAudioSession(token).catch(() => {});
         throw error;
