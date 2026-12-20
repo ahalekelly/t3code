@@ -53,6 +53,7 @@ function EdgeDictationPill() {
   const phase = voice.state.phase;
   const isError = phase === "error";
   const openSettings = isError && voice.state.errorAction === "settings";
+  const transcribeAgain = isError && voice.canTranscribeAgain;
   const label = voice.label ?? gt({ context: "noun, the draft being dictated into" })`Draft`;
 
   const bottom =
@@ -68,6 +69,7 @@ function EdgeDictationPill() {
           error={voice.state.error}
           code={voice.state.errorCode}
           onDismiss={voice.cancel}
+          onTranscribeAgain={null}
         />
       </View>
     );
@@ -119,7 +121,9 @@ function EdgeDictationPill() {
                     ? gt`Open microphone settings`
                     : voice.rawAudio
                       ? gt`Retry`
-                      : gt`Retry dictation`
+                      : transcribeAgain
+                        ? gt`Transcribe again`
+                        : gt`Retry dictation`
                 }
                 accessibilityRole="button"
                 className="size-[30px] items-center justify-center active:opacity-70"
@@ -155,7 +159,7 @@ function EdgeDictationPill() {
                 className="size-[30px] items-center justify-center active:opacity-70"
                 onPress={voice.stop}
               >
-                <SymbolView name="stop.fill" size={14} tintColorClassName="accent-icon" />
+                <SymbolView name="checkmark" size={14} tintColorClassName="accent-icon" />
               </Pressable>
             ) : (
               <View
