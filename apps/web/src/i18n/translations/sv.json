@@ -23697,5 +23697,49 @@
   "7cbb077c92b90863": "Members",
   "c7496159c826cc11": "Signal may miss last-second membership changes, and someone who just joined could receive the message.",
   "30452016a248782a": "(no subject)",
-  "00a108bd2280eb49": ["Reply in thread: ", ["subject"]]
+  "00a108bd2280eb49": ["Reply in thread: ", ["subject"]],
+  "ff4c1da4cf227222": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Bevakar ", ["count"], " ärende"],
+        "other": ["Bevakar ", ["count"], " ärenden"]
+      }
+    ]
+  ],
+  "00dd01c2ec860a42": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Försökte bevaka ", ["count"], " ärende"],
+        "other": ["Försökte bevaka ", ["count"], " ärenden"]
+      }
+    ]
+  ],
+  "48abbcd13b8d050f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Slutade bevaka ", ["count"], " ärende"],
+        "other": ["Slutade bevaka ", ["count"], " ärenden"]
+      }
+    ]
+  ],
+  "a4e00b56524d5e44": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Försökte sluta bevaka ", ["count"], " ärende"],
+        "other": ["Försökte sluta bevaka ", ["count"], " ärenden"]
+      }
+    ]
+  ],
+  "d59c97f2a236ec11": ["Sluta bevaka ", ["key"]],
+  "0e523f2dbfc00b64": ["Åtgärder för ", ["key"]],
+  "bc550634eccd415f": "Bevakar: agenten vaknar när någon annan kommenterar eller ärendet stängs eller öppnas igen",
+  "7aaa92e74a236df9": "Bevakar: agenten vaknar när någon annan kommenterar eller ärendet stängs eller öppnas igen. Klicka för att sluta."
 }
