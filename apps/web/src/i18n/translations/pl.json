@@ -22458,7 +22458,11 @@
   "82c26c1590469b7f": ["Usuń ", ["term"]],
   "49db3568f5951da3": "Słownik projektu",
   "4cc78a4b83d91915": "Słownik współdzielony",
-  "52ef3fd63ce86c7e": ["Używany przez wszystkich, którzy dyktują w ", ["label"], "."],
+  "b81b816041263097": [
+    "Uzupełnia słownik współdzielony dla wszystkich, którzy dyktują w ",
+    ["label"],
+    "."
+  ],
   "7fe127faedc0decb": "Używany przez wszystkich, którzy dyktują w tym środowisku.",
   "f7f02a74c7e47854": "słownik projektu",
   "d2ab60edcbe5bf62": "słownik współdzielony",

@@ -20908,7 +20908,11 @@
   "82c26c1590469b7f": ["Quitar ", ["term"]],
   "49db3568f5951da3": "Diccionario del proyecto",
   "4cc78a4b83d91915": "Diccionario compartido",
-  "52ef3fd63ce86c7e": ["Lo usan todos los que dictan en ", ["label"], "."],
+  "b81b816041263097": [
+    "Se añade al diccionario compartido para todos los que dictan en ",
+    ["label"],
+    "."
+  ],
   "7fe127faedc0decb": "Lo usan todos los que dictan en este entorno.",
   "f7f02a74c7e47854": "diccionario del proyecto",
   "d2ab60edcbe5bf62": "diccionario compartido",

@@ -20665,7 +20665,11 @@
   "82c26c1590469b7f": ["Remove ", ["term"]],
   "49db3568f5951da3": "Project dictionary",
   "4cc78a4b83d91915": "Shared dictionary",
-  "52ef3fd63ce86c7e": ["Used by everyone who dictates in ", ["label"], "."],
+  "b81b816041263097": [
+    "Added to the shared dictionary for everyone who dictates in ",
+    ["label"],
+    "."
+  ],
   "7fe127faedc0decb": "Used by everyone who dictates on this environment.",
   "f7f02a74c7e47854": "project dictionary",
   "d2ab60edcbe5bf62": "shared dictionary",

@@ -20997,7 +20997,11 @@
   "82c26c1590469b7f": [["term"], " entfernen"],
   "49db3568f5951da3": "Projektwörterbuch",
   "4cc78a4b83d91915": "Gemeinsames Wörterbuch",
-  "52ef3fd63ce86c7e": ["Wird von allen verwendet, die in ", ["label"], " diktieren."],
+  "b81b816041263097": [
+    "Ergänzt das gemeinsame Wörterbuch für alle, die in ",
+    ["label"],
+    " diktieren."
+  ],
   "7fe127faedc0decb": "Wird von allen verwendet, die in dieser Umgebung diktieren.",
   "f7f02a74c7e47854": "Projektwörterbuch",
   "d2ab60edcbe5bf62": "gemeinsames Wörterbuch",
