@@ -179,6 +179,13 @@ export type SpeechCustomWords = typeof SpeechCustomWords.Type;
 export const DEFAULT_SPEECH_CUSTOM_WORDS: SpeechCustomWords = [
   { term: "Claude", aliases: [] },
   { term: "GPT", aliases: [] },
+  { term: "Fable", aliases: [] },
+  { term: "Opus", aliases: [] },
+  { term: "Sonnet", aliases: [] },
+  { term: "Haiku", aliases: [] },
+  { term: "Astra", aliases: [] },
+  { term: "Sol", aliases: [] },
+  { term: "Luna", aliases: [] },
 ];
 
 export const SpeechAcceleration = Schema.Union([
