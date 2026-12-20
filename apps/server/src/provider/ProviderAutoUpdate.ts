@@ -20,8 +20,8 @@ const RELEASE_WAIT_MS = 20 * 60 * 60 * 1000;
 
 const Release = Schema.Struct({
   version: Schema.String,
-  installAt: Schema.NullOr(Schema.Int),
-  attempts: Schema.Literals([0, 1, 2]),
+  installAt: Schema.Int,
+  attempts: Schema.Int,
 });
 const decodeReleases = Schema.decodeUnknownEffect(
   Schema.fromJsonString(Schema.Array(Schema.Tuple([Schema.String, Release]))),
@@ -89,22 +89,8 @@ export const sweep = Effect.fn("ProviderAutoUpdate.sweep")(function* (
       seen.set(installation, release);
       yield* save();
     }
-    if (release.attempts === 2) continue;
-    // An interrupted attempt counts. With no finish time, start the retry delay on recovery.
-    if (release.installAt === null) {
-      seen.set(installation, { ...release, installAt: now + DAY_MS });
-      yield* save();
-      continue;
-    }
-    if (now < release.installAt) continue;
+    if (now < release.installAt || release.attempts >= 2) continue;
     if (!(yield* isEligible)) return;
-    const attempt: typeof Release.Type = {
-      ...release,
-      attempts: release.attempts === 0 ? 1 : 2,
-      installAt: null,
-    };
-    seen.set(installation, attempt);
-    yield* save();
     const finishedAt = next.updateState?.finishedAt;
     yield* runner
       .updateProvider({
@@ -120,11 +106,12 @@ export const sweep = Effect.fn("ProviderAutoUpdate.sweep")(function* (
       .pipe(Effect.ignore);
     // A dropped update puts back the state it replaced, so only a finished attempt counts.
     const after = (yield* registry.getProviders).find((p) => p.instanceId === instanceId);
-    if (after?.updateState?.finishedAt === finishedAt) {
-      seen.set(installation, release);
-      yield* save();
-    } else if (attempt.attempts === 1) {
-      seen.set(installation, { ...attempt, installAt: (yield* Clock.currentTimeMillis) + DAY_MS });
+    if (after?.updateState?.finishedAt !== finishedAt) {
+      seen.set(installation, {
+        ...release,
+        attempts: release.attempts + 1,
+        installAt: now + DAY_MS,
+      });
       yield* save();
     }
   }
