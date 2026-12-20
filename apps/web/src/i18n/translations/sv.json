@@ -23741,5 +23741,6 @@
   "d59c97f2a236ec11": ["Sluta bevaka ", ["key"]],
   "0e523f2dbfc00b64": ["Åtgärder för ", ["key"]],
   "bc550634eccd415f": "Bevakar: agenten vaknar när någon annan kommenterar eller ärendet stängs eller öppnas igen",
-  "7aaa92e74a236df9": "Bevakar: agenten vaknar när någon annan kommenterar eller ärendet stängs eller öppnas igen. Klicka för att sluta."
+  "7aaa92e74a236df9": "Bevakar: agenten vaknar när någon annan kommenterar eller ärendet stängs eller öppnas igen. Klicka för att sluta.",
+  "b85675e2a7539063": "Stoppa allt"
 }
