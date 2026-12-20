@@ -191,7 +191,10 @@ vi.mock("../state/projects", () => ({
 vi.mock("../state/server", async () => {
   const { Atom } = await import("effect/reactivity");
   const noConfig = Atom.make(null);
-  return { serverEnvironment: { configValueAtom: () => noConfig } };
+  const noHome = Atom.make(undefined);
+  return {
+    serverEnvironment: { configValueAtom: () => noConfig, homeDirectoryAtom: () => noHome },
+  };
 });
 vi.mock("../state/session", () => ({
   readEnvironmentScope: () => true,
