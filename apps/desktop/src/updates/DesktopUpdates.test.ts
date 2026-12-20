@@ -1,5 +1,8 @@
 import { assert, describe, it } from "@effect/vitest";
-import { DESKTOP_UPDATE_RESTART_MARKER_FILE } from "@t3tools/contracts/desktopBootstrap";
+import {
+  DESKTOP_PROVIDER_WORK_PATH,
+  DESKTOP_UPDATE_RESTART_MARKER_FILE,
+} from "@t3tools/contracts/desktopBootstrap";
 import { DesktopUpdateStateSchema } from "@t3tools/contracts/ipc";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -12,8 +15,11 @@ import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 import * as ElectronUpdater from "../electron/ElectronUpdater.ts";
+import type { DesktopBackendStartConfig } from "../backend/DesktopBackendManager.ts";
 import * as DesktopBackendPool from "../backend/DesktopBackendPool.ts";
 import * as DesktopAppSettings from "../settings/DesktopAppSettings.ts";
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
@@ -36,6 +42,104 @@ const nextPublishedState = (emit: () => void) =>
   });
 
 describe("DesktopUpdates", () => {
+  it.effect.each([
+    [true, "downloaded"],
+    [false, "available"],
+  ] as const)("installs a mature release once all is idle (always on: %s)", ([alwaysOn, early]) => {
+    const primary = "http://127.0.0.1:6901";
+    const wsl = "http://127.0.0.1:6902";
+    const backend = (id: string, origin: string): DesktopBackendPool.DesktopBackendInstance => {
+      const config: DesktopBackendStartConfig = {
+        executablePath: "/electron",
+        entryPath: "/server/bin.mjs",
+        cwd: "/server",
+        args: [],
+        env: {},
+        extendEnv: false,
+        bootstrap: {
+          mode: "desktop",
+          noBrowser: true,
+          port: Number(new URL(origin).port),
+          host: "127.0.0.1",
+          desktopBootstrapToken: "launch-token",
+          desktopBootstrapSecret: "launch-secret",
+          tailscaleServeEnabled: false,
+          tailscaleServePort: 443,
+        },
+        bootstrapDelivery: "fd3",
+        httpBaseUrl: new URL(origin),
+        captureOutput: false,
+        preflightFailure: Option.none(),
+      };
+      return {
+        id: DesktopBackendPool.BackendInstanceId(id),
+        label: Effect.succeed(id),
+        start: Effect.void,
+        stop: () => Effect.void,
+        currentConfig: Effect.succeedSome(config),
+        snapshot: Effect.succeed({
+          desiredRunning: true,
+          ready: true,
+          activePid: Option.some(123),
+          restartAttempt: 0,
+          restartScheduled: false,
+        }),
+        waitForReady: () => Effect.succeed(true),
+      };
+    };
+    const info = { version: "1.2.4", releaseDate: "2026-01-01T00:00:00Z" };
+    let busy = false;
+    let inputIdleSeconds = 300;
+    const harness = makeHarness({
+      alwaysOn,
+      backendInstances: [
+        backend(DesktopBackendPool.PRIMARY_INSTANCE_ID, primary),
+        backend("wsl", wsl),
+      ],
+      httpClient: HttpClient.make((request) =>
+        Effect.sync(() => {
+          const url = new URL(request.url);
+          assert.equal(url.pathname, DESKTOP_PROVIDER_WORK_PATH);
+          return HttpClientResponse.fromWeb(request, Response.json(url.origin === wsl && busy));
+        }),
+      ),
+      systemIdleTime: Effect.sync(() => inputIdleSeconds),
+      checkForUpdates: Effect.sync(() => {
+        harness.emit("update-available", info);
+        if (harness.checkCount() === 2) busy = true;
+        if (harness.checkCount() === 3) inputIdleSeconds = 0;
+      }),
+      downloadUpdate: Effect.sync(() => harness.emit("update-downloaded", info)),
+    });
+
+    return Effect.scoped(
+      Effect.gen(function* () {
+        const updates = yield* DesktopUpdates.DesktopUpdates;
+        yield* TestClock.setTime(Date.parse("2026-01-01T23:59:00Z"));
+        yield* updates.configure;
+        yield* TestClock.adjust("30 seconds");
+        assert.equal((yield* updates.getState).status, early);
+        assert.equal(harness.checkCount(), 1);
+        assert.equal(harness.quitAndInstalls(), 0);
+
+        yield* TestClock.adjust("30 seconds");
+        assert.equal((yield* updates.getState).status, "downloaded");
+        assert.equal(harness.checkCount(), 2);
+        assert.equal(harness.quitAndInstalls(), 0);
+        busy = false;
+
+        yield* TestClock.adjust("30 seconds");
+        assert.equal(harness.checkCount(), 3);
+        assert.equal(harness.quitAndInstalls(), 0);
+        inputIdleSeconds = 300;
+
+        yield* TestClock.adjust("30 seconds");
+        assert.equal(harness.checkCount(), 4);
+        assert.equal(harness.quitAndInstalls(), 1);
+      }),
+    ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
+  });
+
   it.effect("updates Linux .deb installs and leaves other non-AppImage installs off", () =>
     Effect.gen(function* () {
       const linuxState = (packageType: string | undefined) =>
