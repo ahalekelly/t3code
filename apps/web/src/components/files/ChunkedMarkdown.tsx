@@ -26,7 +26,7 @@ import { FileMarkdownPreview, fileMarkdownBaseDir } from "./FileMarkdownPreview"
 import { RenderedMarkdownFind } from "./RenderedMarkdownFind";
 import { selectRenderedContentOnSelectAll } from "./fileSurfaceChrome";
 import { createPositionMemory, previewPositionKey } from "./previewPosition";
-import { buildFileLinkParentSuffixByPath, fileLinkLabel } from "@t3tools/shared/fileLinks";
+import { fileLinkLabel } from "@t3tools/shared/fileLinks";
 import { maskMarkdownFrontmatter } from "@t3tools/shared/markdownFrontmatter";
 import { chatMarkdownImageSource } from "@t3tools/shared/markdownHast";
 import {
@@ -66,6 +66,7 @@ function chunkExtensions(footnotesMode: "omit" | "omit-seeded" | undefined) {
 interface LinkBase {
   readonly cwd: string;
   readonly dir: string;
+  /** The server user's home directory, which file chips write as `~`. */
   readonly homeDirectory?: string | undefined;
   readonly windowsDrivePaths?: boolean | undefined;
 }
@@ -131,9 +132,6 @@ export function renderedMarkdownText(
     if (node.type === "element" || node.type === "root") node.children.forEach(collect);
   };
   collect(root);
-  const parentSuffixByPath = buildFileLinkParentSuffixByPath(
-    [...chips.values()].map((meta) => meta.filePath),
-  );
   const chipLabel = (meta: MarkdownFileLinkMeta) =>
     fileLinkLabel(
       {
@@ -142,7 +140,7 @@ export function renderedMarkdownText(
         ...(meta.column !== undefined ? { column: meta.column } : {}),
         ...(meta.endLine !== undefined ? { endLine: meta.endLine } : {}),
       },
-      parentSuffixByPath,
+      base.homeDirectory,
     );
 
   const blocks: string[] = [];
@@ -474,10 +472,11 @@ export function ChunkedMarkdown(props: {
   const selectedRows = useSelectedRowIndices(container);
   const listRef = useRef<LegendListRef | null>(null);
   const math = useClientSettings((settings) => settings.mathRenderingEnabled);
-  const configAtom = serverEnvironment.configValueAtom(props.threadRef.environmentId);
-  const homeDirectory = useAtomValue(configAtom, (config) => config?.homeDirectory);
+  const homeDirectory = useAtomValue(
+    serverEnvironment.homeDirectoryAtom(props.threadRef.environmentId),
+  );
   const windowsDrivePaths = useAtomValue(
-    configAtom,
+    serverEnvironment.configValueAtom(props.threadRef.environmentId),
     (config) => config?.environment.capabilities.windowsDrivePaths,
   );
   const positionKey = previewPositionKey(
