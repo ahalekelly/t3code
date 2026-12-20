@@ -115,25 +115,25 @@ describe("DesktopUpdates", () => {
     return Effect.scoped(
       Effect.gen(function* () {
         const updates = yield* DesktopUpdates.DesktopUpdates;
-        yield* TestClock.setTime(Date.parse("2026-01-01T23:59:00Z"));
+        yield* TestClock.setTime(Date.parse("2026-01-01T23:54:00Z"));
         yield* updates.configure;
-        yield* TestClock.adjust("30 seconds");
+        yield* TestClock.adjust("5 minutes");
         assert.equal((yield* updates.getState).status, early);
         assert.equal(harness.checkCount(), 1);
         assert.equal(harness.quitAndInstalls(), 0);
 
-        yield* TestClock.adjust("30 seconds");
+        yield* TestClock.adjust("5 minutes");
         assert.equal((yield* updates.getState).status, "downloaded");
         assert.equal(harness.checkCount(), 2);
         assert.equal(harness.quitAndInstalls(), 0);
         busy = false;
 
-        yield* TestClock.adjust("30 seconds");
+        yield* TestClock.adjust("5 minutes");
         assert.equal(harness.checkCount(), 3);
         assert.equal(harness.quitAndInstalls(), 0);
         inputIdleSeconds = 300;
 
-        yield* TestClock.adjust("30 seconds");
+        yield* TestClock.adjust("5 minutes");
         assert.equal(harness.checkCount(), 4);
         assert.equal(harness.quitAndInstalls(), 1);
       }),

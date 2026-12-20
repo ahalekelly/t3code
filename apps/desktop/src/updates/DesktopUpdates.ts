@@ -81,7 +81,7 @@ const CHANNEL_CHANGE_RETRIES = 30;
 const AUTO_UPDATE_STARTUP_DELAY = "15 seconds";
 const AUTO_UPDATE_POLL_INTERVAL = "1 hour";
 const AUTO_UPDATE_RETRY_DELAY = "2 minutes";
-const AUTO_INSTALL_POLL_INTERVAL = "30 seconds";
+const AUTO_INSTALL_POLL_INTERVAL = "5 minutes";
 const AUTO_INSTALL_INPUT_IDLE_SECONDS = 5 * 60;
 const AUTO_INSTALL_RELEASE_AGE_MS = 24 * 60 * 60_000;
 const DOWNLOAD_RETRY_DELAY_MS = 24 * 60 * 60_000;
@@ -1840,6 +1840,9 @@ export const make = Effect.gen(function* () {
       yield* startUpdatePollers;
       yield* Effect.sleep(AUTO_INSTALL_POLL_INTERVAL).pipe(
         Effect.andThen(installIfIdle),
+        Effect.catchCause((cause) =>
+          logUpdaterWarning("Unattended update install failed.", { cause: Cause.pretty(cause) }),
+        ),
         Effect.forever,
         Effect.forkScoped,
       );
