@@ -18,6 +18,7 @@ describe("capitalizeSentences", () => {
   it.each([
     "It works. And it is fast.",
     "Bring tape, glue, etc. and a U.S. or E.U. plug, e.g. this one vs. that one.",
+    "Fruit (apples, etc.) and snacks (e.g. chips) are fine.",
     "Let's add... logging of the clips.",
     "I use both. iPhone first. claude.ai second. me@example.com third.",
     "It is 10 ft. long and takes 5 min. or less.",
