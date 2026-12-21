@@ -837,7 +837,8 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
         ? runStopNow
         : (backgroundWorkNow?.userAction ?? childInputNow),
     subagentsNow,
-    workNow: runStop?.state === "stopping" ? runStopNow : (backgroundWorkNow?.background ?? null),
+    stoppingNow: runStop?.state === "stopping" ? runStopNow : null,
+    workNow: runStop?.state === "stopping" ? null : (backgroundWorkNow?.background ?? null),
     childInputNow,
     goalNow,
     handleSwitchCheckoutToThread,
