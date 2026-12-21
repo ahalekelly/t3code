@@ -74,7 +74,7 @@ it("keeps the follow-up typed while a failed send was pending", () => {
   clearComposerDraft("pending");
   setComposerDraftText("pending", "Also check the logs");
 
-  restoreComposerDraft("pending", "Check the build", []);
+  restoreComposerDraft("pending", "Check the build", [], false);
 
   expect(readComposerDraft("pending").text).toBe("Check the build\n\nAlso check the logs");
 });
@@ -124,6 +124,6 @@ it("drops a removed environment's unsent new chat, picks and files included", as
   await flushComposerDrafts();
   expect(removeCacheFiles).toHaveBeenCalledWith(photo.path);
   expect(removeCacheFiles).toHaveBeenCalledWith(photo.thumbnailPath);
-  expect(readComposerDraft("removed:unsent")).toEqual({ text: "", records: [] });
+  expect(readComposerDraft("removed:unsent")).toEqual({ text: "", records: [], dictated: false });
   expect(writeCacheFile.mock.lastCall?.[1]).not.toContain("removed:unsent");
 });
