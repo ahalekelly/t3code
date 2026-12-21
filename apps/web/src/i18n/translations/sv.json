@@ -21407,6 +21407,7 @@
   "b1334089f58d4000": "Släpp filer på en tråd för att bifoga dem.",
   "ba96aa0a018ba351": "Släpp mappar för att lägga till projekt",
   "8331636ba4228be0": [["agent"], " (delad)"],
+  "2925255807b652e1": [["percent"], " % diskväntan"],
   "c153f5c952ec25fd": [["count"], " datorer behöver uppmärksamhet"],
   "dbf65348c52b51c2": [["count"], " datorer har ont om minne"],
   "a7bebb258ce00a08": [["count"], " datorer har nästan slut på diskutrymme"],
@@ -21464,6 +21465,11 @@
   "fb3e47fd490abb12": "Rensa trådsökningen",
   "dc86c8aff6df73a3": ["Ny tråd i aktuellt projekt: Shift+klick (", ["shortcut"], ")"],
   "632c589328065f7f": "Ny tråd i aktuellt projekt: Shift+klick",
+  "40f93c101651cce3": [
+    "Väntade på disken ",
+    ["percent"],
+    " % av den senaste minuten. Att stoppa den kan hjälpa resten."
+  ],
   "0470729a34dd357e": [
     "Använder ",
     ["usage"],
