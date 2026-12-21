@@ -21543,6 +21543,7 @@
   "b1334089f58d4000": "Solte arquivos em uma thread para anexá-los.",
   "ba96aa0a018ba351": "Solte pastas para adicionar projetos",
   "8331636ba4228be0": [["agent"], " (compartilhado)"],
+  "2925255807b652e1": [["percent"], "% de espera de disco"],
   "c153f5c952ec25fd": [["count"], " máquinas precisam de atenção"],
   "dbf65348c52b51c2": [["count"], " máquinas estão com pouca memória"],
   "a7bebb258ce00a08": [["count"], " máquinas estão quase sem espaço em disco"],
@@ -21601,6 +21602,11 @@
   "fb3e47fd490abb12": "Limpar pesquisa de threads",
   "dc86c8aff6df73a3": ["Nova thread no projeto atual: Shift+clique (", ["shortcut"], ")"],
   "632c589328065f7f": "Nova thread no projeto atual: Shift+clique",
+  "40f93c101651cce3": [
+    "Aguardou o disco por ",
+    ["percent"],
+    "% do último minuto. Interrompê-lo pode ajudar os demais."
+  ],
   "0470729a34dd357e": [
     "Usando ",
     ["usage"],
