@@ -26,7 +26,7 @@ export function backgroundWorkTree(
 ) {
   const nodes = new Map<NodeId, BackgroundAgentNode>();
   const others = tasks.filter((task) => {
-    const item = task.needsUserAction ? undefined : backgroundTaskItem(task, turnItems);
+    const item = backgroundTaskItem(task, turnItems);
     if (item?.type !== "subagent") return true;
     nodes.set(item.subagentId, { item, tasks: [], children: [] });
     return false;
@@ -46,11 +46,8 @@ export function backgroundWorkTree(
     subagents.map((agent) => [agent.nativeTaskRef?.nativeId, agent.id]),
   );
   const rest = others.filter((task) => {
-    const ownerId =
-      task.needsUserAction || !task.parentTaskId
-        ? undefined
-        : idsByNativeTask.get(task.parentTaskId);
-    const owner = ownerId && nodes.get(ownerId);
+    const ownerId = task.parentTaskId && idsByNativeTask.get(task.parentTaskId);
+    const owner = ownerId ? nodes.get(ownerId) : undefined;
     owner?.tasks.push(task);
     return !owner;
   });
