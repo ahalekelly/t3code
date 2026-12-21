@@ -1,0 +1,45 @@
+name: Fork TestFlight
+
+# Builds a published iPhone release for TestFlight and releases it to the external group Public.
+# t3-fork-main.py on akelly-desktop dispatches it, and reads the tag back from the run's name.
+# Dispatching a tag again gives it a new build before its last one expires.
+run-name: Fork TestFlight ${{ inputs.release_tag }}
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Published iPhone release tag, such as ios-0.1.7-akelly-0001
+        type: string
+        required: true
+
+concurrency:
+  group: fork-testflight
+  queue: max
+
+permissions:
+  contents: read
+
+jobs:
+  upload:
+    name: iPhone
+    uses: ./.github/workflows/fork-ios-ipa.yml
+    with:
+      testflight_tag: ${{ inputs.release_tag }}
+    permissions:
+      contents: read
+      actions: write
+    secrets: inherit
+
+  distribute:
+    name: Release to testers
+    needs: [upload]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: ahalekelly/fork-stack/.github/actions/testflight-distribute@f02a361040b8b3d69960266b1ba67482140cea42
+        with:
+          bundle-id: com.akelly.t3code
+          build: ${{ github.run_number }}
+          asc-key-id: ${{ secrets.APPLE_API_KEY_ID }}
+          asc-issuer-id: ${{ secrets.APPLE_API_ISSUER }}
+          asc-key-p8: ${{ secrets.APPLE_API_KEY }}
