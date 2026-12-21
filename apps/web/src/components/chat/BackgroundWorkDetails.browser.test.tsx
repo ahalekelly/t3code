@@ -37,6 +37,7 @@ vi.mock(import("../../state/orchestration"), async (importOriginal) => {
 });
 
 import { render } from "../../../test/render";
+import { backgroundWorkTree } from "./backgroundWorkTree";
 import { backgroundWorkNowItems } from "./ThreadActivityBanners";
 import { ThreadNow } from "./ThreadNow";
 
@@ -45,7 +46,9 @@ it("offers to open a subagent running in a linked environment", async () => {
   await using screen = await render(
     <ThreadNow
       attention={null}
+      stopping={null}
       goal={null}
+      subagents={null}
       work={
         backgroundWorkNowItems({
           environmentId: EnvironmentId.make("mac"),
@@ -89,9 +92,12 @@ it("offers to open a subagent running in a linked environment", async () => {
               result: null,
             },
           ],
-          stopDisabled: false,
-          stopping: false,
-          onStop: async () => undefined,
+          stop: {
+            disabled: false,
+            stopping: false,
+            all: false,
+            onStop: async () => undefined,
+          },
           onOpenThread: () => undefined,
         }).background
       }
@@ -111,7 +117,9 @@ it("offers Details for a task the line already shows only when the line is cut o
     <div style={{ width }}>
       <ThreadNow
         attention={null}
+        stopping={null}
         goal={null}
+        subagents={null}
         work={
           backgroundWorkNowItems({
             environmentId: EnvironmentId.make("test"),
@@ -147,9 +155,12 @@ it("offers Details for a task the line already shows only when the line is cut o
                 input: "sleep 600 && echo done",
               },
             ],
-            stopDisabled: false,
-            stopping: false,
-            onStop: async () => undefined,
+            stop: {
+              disabled: false,
+              stopping: false,
+              all: false,
+              onStop: async () => undefined,
+            },
             onOpenThread: () => undefined,
           }).background
         }
@@ -179,4 +190,29 @@ it("offers Details for a task the line already shows only when the line is cut o
   await screen.rerender(view(601));
   await screen.getByRole("button", { name: "Details", exact: true }).click();
   await expect.element(page.getByText("Command output stream")).toBeVisible();
+});
+
+it("groups background work under the subagents still listed", () => {
+  const agent = (id: string, parentNodeId: string) =>
+    ({ id, parentNodeId, nativeTaskRef: { nativeId: `native-${id}` } }) as never;
+  const item = (id: string) => ({ id: `item-${id}`, type: "subagent", subagentId: id }) as never;
+  const { agents, rest } = backgroundWorkTree(
+    [
+      { taskId: "outer", kind: "subagent", itemId: TurnItemId.make("item-outer") },
+      { taskId: "inner", kind: "subagent", itemId: TurnItemId.make("item-inner") },
+      { taskId: "inner-shell", kind: "command", parentTaskId: "native-inner" },
+      { taskId: "ended-shell", kind: "command", parentTaskId: "native-ended" },
+      { taskId: "own-shell", kind: "command" },
+    ],
+    [item("outer"), item("inner")],
+    [agent("outer", "root"), agent("ended", "outer"), agent("inner", "ended")],
+  );
+  expect(agents).toMatchObject([
+    {
+      item: { id: "item-outer" },
+      tasks: [],
+      children: [{ item: { id: "item-inner" }, tasks: [{ taskId: "inner-shell" }], children: [] }],
+    },
+  ]);
+  expect(rest).toMatchObject([{ taskId: "ended-shell" }, { taskId: "own-shell" }]);
 });

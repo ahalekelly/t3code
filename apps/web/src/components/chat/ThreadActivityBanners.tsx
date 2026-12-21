@@ -32,7 +32,7 @@ import {
   TerminalIcon,
   TriangleAlertIcon,
 } from "lucide-react";
-import { Fragment } from "react";
+import { Fragment, type ComponentProps } from "react";
 import type { MessageResolver } from "~/i18n/messages";
 import { tickLiveDuration } from "~/lib/tickTextContent";
 import { isMacPlatform } from "~/lib/utils";
@@ -224,8 +224,28 @@ export function runStopNowItem(input: {
   };
 }
 
+export function StopBackgroundWorkButton(props: {
+  readonly disabled: boolean;
+  readonly stopping: boolean;
+  /** Stop also ends work other rows show. */
+  readonly all: boolean;
+  readonly onStop: () => Promise<void>;
+}) {
+  return (
+    <InlineButton disabled={props.disabled} onClick={() => void props.onStop()}>
+      {props.stopping ? (
+        <T>Stopping...</T>
+      ) : props.all ? (
+        <T context="verb, stops all background work">Stop all</T>
+      ) : (
+        <T context="verb, stops background work">Stop</T>
+      )}
+    </InlineButton>
+  );
+}
+
 /**
- * Background commands and subagents, for the end of the timeline. Work only the user can finish
+ * Background work without a subagent card, for the end of the timeline. Work only the user can finish
  * gets its own line, so it never hides among dev servers and watchers.
  */
 export function backgroundWorkNowItems(
@@ -237,15 +257,11 @@ export function backgroundWorkNowItems(
   return {
     // One Stop interrupts the whole run, so it goes on one line only.
     userAction: backgroundWorkNowItem(
-      { ...input, tasks: forUser, showStop: background.length === 0 },
+      { ...input, tasks: forUser, stop: background.length === 0 ? input.stop : null },
       true,
       resolve,
     ),
-    background: backgroundWorkNowItem(
-      { ...input, tasks: background, showStop: true },
-      false,
-      resolve,
-    ),
+    background: backgroundWorkNowItem({ ...input, tasks: background }, false, resolve),
   };
 }
 
@@ -254,9 +270,7 @@ interface BackgroundWorkNowInput {
   readonly threadId: ThreadId;
   readonly tasks: ReadonlyArray<OrchestrationV2PendingBackgroundTask>;
   readonly turnItems: ThreadStructure["turnItems"];
-  readonly stopDisabled: boolean;
-  readonly stopping: boolean;
-  readonly onStop: () => Promise<void>;
+  readonly stop: ComponentProps<typeof StopBackgroundWorkButton> | null;
   readonly onOpenThread: (
     threadId: ThreadId,
     environmentId?: EnvironmentId,
@@ -264,8 +278,8 @@ interface BackgroundWorkNowInput {
   ) => void;
 }
 
-function backgroundWorkNowItem(
-  input: BackgroundWorkNowInput & { readonly showStop: boolean },
+export function backgroundWorkNowItem(
+  input: BackgroundWorkNowInput,
   forUser: boolean,
   resolve: MessageResolver,
 ): ThreadNowItem | null {
@@ -364,15 +378,7 @@ function backgroundWorkNowItem(
           turnItems={input.turnItems}
           lineLabel={forUser ? undefined : only?.task.label}
         />
-        {input.showStop ? (
-          <InlineButton disabled={input.stopDisabled} onClick={() => void input.onStop()}>
-            {input.stopping ? (
-              <T>Stopping...</T>
-            ) : (
-              <T context="verb, stops background work">Stop</T>
-            )}
-          </InlineButton>
-        ) : null}
+        {input.stop ? <StopBackgroundWorkButton {...input.stop} /> : null}
       </>
     ),
     details: (

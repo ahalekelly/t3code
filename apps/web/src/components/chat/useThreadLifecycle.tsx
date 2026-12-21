@@ -78,6 +78,8 @@ import {
   threadTriagePermitted,
   useOrchestrationCommand,
 } from "../../state/use-orchestration-command";
+import { BackgroundSubagentCards } from "./BackgroundSubagentCards";
+import { backgroundWorkTree } from "./backgroundWorkTree";
 import {
   backgroundWorkNowItems,
   childInputNowItem,
@@ -130,6 +132,7 @@ interface ThreadLifecycleInput {
   readonly runIsLive: boolean;
   readonly pendingBackgroundTasks: Parameters<typeof backgroundWorkNowItems>[0]["tasks"];
   readonly turnItems: Parameters<typeof backgroundWorkNowItems>[0]["turnItems"];
+  readonly subagents: Parameters<typeof backgroundWorkTree>[2];
   readonly activePendingApproval: PendingThreadRequests["activePendingApproval"];
   readonly activePendingUserInput: PendingThreadRequests["activePendingUserInput"];
   readonly localCheckoutBranchMismatch: {
@@ -183,6 +186,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
     runIsLive,
     pendingBackgroundTasks,
     turnItems,
+    subagents,
     activePendingApproval,
     activePendingUserInput,
     localCheckoutBranchMismatch,
@@ -655,17 +659,34 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
           onForceStop: () => void forceStop.forceStopThread(activeThread.id, runStop.runId),
         })
       : null;
+  const backgroundTree = backgroundWorkTree(activeBackgroundTasks, turnItems, subagents);
+  const backgroundStop = {
+    // Interrupt stops the active run first, not this work; the composer owns that Stop.
+    disabled: runIsLive || !canOperateThread || isStoppingBackgroundWork,
+    stopping: isStoppingBackgroundWork,
+    all: backgroundTree.agents.length > 0 && activeBackgroundTasks.length > 1,
+    onStop: handleStopBackgroundWorkStable,
+  };
+  const subagentsNow =
+    activeThread && backgroundTree.agents.length > 0 ? (
+      <BackgroundSubagentCards
+        environmentId={environmentId}
+        threadId={activeThread.id}
+        turnItems={turnItems}
+        agents={backgroundTree.agents}
+        canOperate={canOperateThread}
+        threadStop={backgroundStop}
+        onOpenThread={onOpenRelatedThreadStable}
+      />
+    ) : null;
   const backgroundWorkNow = activeThread
     ? backgroundWorkNowItems(
         {
           environmentId,
           threadId: activeThread.id,
-          tasks: activeBackgroundTasks,
+          tasks: backgroundTree.rest,
           turnItems,
-          // Interrupt stops the active run first, not this work; the composer owns that Stop.
-          stopDisabled: runIsLive || !canOperateThread || isStoppingBackgroundWork,
-          stopping: isStoppingBackgroundWork,
-          onStop: handleStopBackgroundWorkStable,
+          stop: backgroundStop,
           onOpenThread: onOpenRelatedThreadStable,
         },
         messages,
@@ -815,7 +836,9 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
       runStop?.state === "unresponsive"
         ? runStopNow
         : (backgroundWorkNow?.userAction ?? childInputNow),
-    workNow: runStop?.state === "stopping" ? runStopNow : (backgroundWorkNow?.background ?? null),
+    subagentsNow,
+    stoppingNow: runStop?.state === "stopping" ? runStopNow : null,
+    workNow: runStop?.state === "stopping" ? null : (backgroundWorkNow?.background ?? null),
     childInputNow,
     goalNow,
     handleSwitchCheckoutToThread,

@@ -2,6 +2,7 @@
   "a412efdadf33bfca": "Ce modèle accepte les fichiers audio. Vous pouvez activer l’audio brut dans les paramètres vocaux.",
   "86e2b95d33827ca8": "Paramètres vocaux",
   "e530f384a0d19632": "Annuler la dictée",
+  "e32f7a85c8c4d55c": "Running in background",
   "fb3692e31c480e22": "Enregistrer un son",
   "e5b62c3f63ffccc9": "Joignez un enregistrement sans le transcrire si le modèle accepte les fichiers audio.",
   "50b334d6f70f8d11": "Audio brut",
@@ -24016,5 +24017,6 @@
   "d59c97f2a236ec11": ["Arrêter de surveiller ", ["key"]],
   "0e523f2dbfc00b64": ["Actions pour ", ["key"]],
   "bc550634eccd415f": "Surveillance : l’agent se réveille quand quelqu’un d’autre commente ou que le ticket est fermé ou rouvert",
-  "7aaa92e74a236df9": "Surveillance : l’agent se réveille quand quelqu’un d’autre commente ou que le ticket est fermé ou rouvert. Cliquez pour arrêter."
+  "7aaa92e74a236df9": "Surveillance : l’agent se réveille quand quelqu’un d’autre commente ou que le ticket est fermé ou rouvert. Cliquez pour arrêter.",
+  "b85675e2a7539063": "Tout arrêter"
 }
