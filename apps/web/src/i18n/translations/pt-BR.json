@@ -9276,7 +9276,6 @@
   "5c38d73cf458df9c": "Mantém o branch padrão deste projeto atualizado quando o checkout não tem alterações ou commits locais.",
   "46184b754fe5b194": "Mantém o branch padrão atualizado quando o checkout não tem alterações ou commits locais. Os projetos podem substituir isso.",
   "f3615838d74a4416": "Redefinir o pull automático padrão para o padrão",
-  "0cea10482d460bc6": "Redefinir pull automático para desativado",
   "4151c479194b4590": "Pull automático padrão",
   "afcc7d5b90debb54": "Remove as linhas de crédito de agentes reconhecidas das mensagens de merge e squash nos hosts que oferecem suporte, mantendo os coautores humanos. Inclui o auto-merge. Exclui merge queues, merges de stack e commits existentes.",
   "ad503706e1739f5f": "Redefinir a remoção de créditos de agentes para o padrão",
