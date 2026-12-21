@@ -1,6 +1,7 @@
 {
   "a412efdadf33bfca": "Den här modellen stöder ljud. Du kan aktivera originalljud i röstinställningarna.",
   "86e2b95d33827ca8": "Röstinställningar",
+  "e530f384a0d19632": "Avbryt diktering",
   "fb3692e31c480e22": "Spela in ljud",
   "e5b62c3f63ffccc9": "Bifoga inspelningen utan att transkribera den när modellen stöder ljud.",
   "50b334d6f70f8d11": "Originalljud",
@@ -3891,6 +3892,7 @@
   "1772cf06f647b1bf": "Röstinspelningen avbröts.",
   "5b8c82da953a2290": "Röstinmatningen stoppades när appen flyttades till bakgrunden.",
   "1d14864a4e15c953": "Kunde inte slutföra röstinspelningen.",
+  "f45f9e76b6c3d133": "Inspelningen avbröts och kunde inte transkriberas.",
   "30ddc1e7b6b674a5": "Utkastet ändrades medan röstinmatningen pågick. Transkriptionen lades inte till.",
   "b41988d3bac56d0c": "Inget tal upptäcktes.",
   "7f312331e19e4fea": "Livetranskriberingen slutade svara.",
@@ -9689,7 +9691,6 @@
   "21755d6e9eaa5f1c": "Starta röstinmatning",
   "6d1165b931746846": "Hoppa över",
   "af3f008d527296eb": "Stoppa röstinmatning",
-  "6756ae8537340415": "Esc kasserar inspelningen",
   "44efb3045fac788d": "Avbryt nedladdning",
   "f0b5887a12663c84": "Tryck på mikrofonen för att börja diktera.",
   "f2b995a78c426a3c": ["Undanlagda promptar: ", ["count"], ". Öppna listan."],
@@ -10933,6 +10934,7 @@
   "a15d535be88d2ed9": "Ögonblicksbilden är för stor för att kopieras.",
   "dfcaa7a8efd41b6e": "Du",
   "62ded9fcbceb5b7b": [["name"], " (gäst)"],
+  "7128577d087935ba": "Dikterat",
   "2f61fd8d7d7dc60d": "Väntar på att agenten ska läsa det här. Den läser omstyrningar mellan stegen, efter att ett körande kommando är klart.",
   "90005ecaf617a07c": "Köades först och flyttades sedan upp för att styra om den aktiva omgången",
   "ad7ed8b0d622f0f2": "Styrde om den aktiva omgången",
@@ -20807,7 +20809,11 @@
   "82c26c1590469b7f": ["Ta bort ", ["term"]],
   "49db3568f5951da3": "Projektordlista",
   "4cc78a4b83d91915": "Gemensam ordlista",
-  "52ef3fd63ce86c7e": ["Används av alla som dikterar i ", ["label"], "."],
+  "b81b816041263097": [
+    "Läggs till i den gemensamma ordlistan för alla som dikterar i ",
+    ["label"],
+    "."
+  ],
   "7fe127faedc0decb": "Används av alla som dikterar i den här miljön.",
   "f7f02a74c7e47854": "projektordlistan",
   "d2ab60edcbe5bf62": "den gemensamma ordlistan",
@@ -20935,6 +20941,13 @@
   "23196cabaa71f1da": "I en miljö",
   "0380a55af2abd035": [
     "Moln via ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "299c9dc2b1cf077f": [
+    "Hantera nyckel för ",
     {
       "i": 1,
       "v": "v"
@@ -23084,6 +23097,40 @@
   "394673f8222519ae": "eller klistra in en API-nyckel",
   "06b1ecea7b15828d": ["Läsa upp svar med ", ["name"], "?"],
   "bee4ec4cd3cfddf7": "Uppläsningen förblir på när du uppdaterar nyckeln.",
+  "2c1ae478fe97e3fa": [
+    "Alla som använder ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " för uppläsning på ",
+    {
+      "c": {
+        "i": 3,
+        "v": "v"
+      },
+      "i": 2,
+      "t": "strong"
+    },
+    " förlorar åtkomsten."
+  ],
+  "66d2133afce0f47a": [
+    "Svar som du spelar upp skickas till ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " via ",
+    {
+      "c": {
+        "i": 3,
+        "v": "v"
+      },
+      "i": 2,
+      "t": "strong"
+    },
+    ", som debiterar sin API-nyckel."
+  ],
   "d714166664a03cf0": [
     "Alla som använder ",
     {
@@ -23155,7 +23202,6 @@
   "6245b7bc0bbe2c25": "Uppläsningsleverantör",
   "16686b85fec51704": "Systemröster",
   "dae732e30148d98c": "Av",
-  "d5d3f2346f187a20": "Hantera uppläsningsnyckel",
   "b4ce3aedbbaf7da7": "Modell",
   "22ad648f364e866c": [["company"], "-modellen som läser upp svar."],
   "46358e5ef2c56554": "Uppläsningsmodell",
@@ -23194,7 +23240,6 @@
     }
   ],
   "26aafec418058787": "På den här enheten",
-  "6793112a0a873441": "Hantera nyckel",
   "172bd168010e1783": "Ingen talmodell matchar.",
   "15cf1e5f6faf65ee": "Ingen röst matchar.",
   "466fedece1f482ae": "Modell",
