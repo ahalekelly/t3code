@@ -21,7 +21,7 @@ When a whole release run succeeds, `fork-mac-release.yml` builds that revision's
 
 The macOS app is signed and notarized with Adrian's Developer ID certificate, which expires 2027-02-01. It lacks passkeys, which need an Associated Domains provisioning profile for upstream's bundle ID. It updates from `latest-mac.yml` on the `mac-update-feed` branch, which the Mac workflow points at the newest `mac-` release, since the Latest release carries no Mac build.
 
-The iPhone IPA is built for Adrian's iPhone alone, as `com.akelly.t3code` under his team T3TBGN4UX7, with the run number as its build number. Xcode archives it with the `IOS_DEVELOPMENT_P12` identity and exports it with `IOS_DISTRIBUTION_P12`, fetching profiles with the App Store Connect API key. A launchd job on the Mac (`~/.agents/macos/phone-install.py`) installs each iPhone release on the phone, and `t3-fork-main.py` publishes it at https://akelly-desktop.troodon-bigeye.ts.net:8444 for over-the-air installs on the tailnet.
+The iPhone IPA is built for Adrian's iPhone alone, as `com.akelly.t3code` under his team T3TBGN4UX7, with the run number as its build number. Xcode 27.2 on an `xcode-27` runner archives it with the `IOS_DEVELOPMENT_P12` identity and exports it with `IOS_DISTRIBUTION_P12`, fetching profiles with the App Store Connect API key. A launchd job on the Mac (`~/.agents/macos/phone-install.py`) installs each iPhone release on the phone, and `t3-fork-main.py` publishes it at https://akelly-desktop.troodon-bigeye.ts.net:8444 for over-the-air installs on the tailnet.
 
 `fork-testflight.yml` builds an iPhone release again for TestFlight, uploads it to the internal group Me, releases it to the external group Public, and submits it for Beta App Review. The timer dispatches it for the newest iPhone release once that has been the newest for 24 hours, so each new release restarts the wait, and again after 60 days, since TestFlight builds expire after 90. `t3-fork-main.py promote <release tag>` sends a release at once, and `hold` keeps later ones back until the next `promote`. A TestFlight build's number is its workflow run's.
 
@@ -78,7 +78,7 @@ Metro's default port, 8081, is taken on akelly-desktop. Stop Metro with `kill --
 
 ### Apple-only behavior
 
-Widgets, Live Activities, the share extension, and push need iOS. `fork-ios-check.yml` builds any ref's development client for the iOS simulator on GitHub's `macos-26` runner, opens it on Metro, runs an optional flow, and uploads screenshots, UI trees, and Metro and device logs. A run takes about 11 minutes, or 40 when native code changed since the last cached client, so use it as a final check.
+Widgets, Live Activities, the share extension, and push need iOS. `fork-ios-check.yml` builds any ref's development client for the iOS simulator on GitHub's `xcode-27` runner, opens it on Metro, runs an optional flow, and uploads screenshots, UI trees, and Metro and device logs. A run takes about 11 minutes, or 40 when native code changed since the last cached client, so use it as a final check.
 
 ```sh
 gh workflow run fork-ios-check.yml -R ahalekelly/t3code -f ref=<branch> -f flow='
@@ -88,4 +88,4 @@ gh run watch -R ahalekelly/t3code <run id>
 gh run download -R ahalekelly/t3code <run id> -D /tmp/ios-check
 ```
 
-The flow is Bash that starts on the app's home screen, with `$UDID`, `$ARTIFACTS`, `xcrun simctl`, and [AXe](https://github.com/cameroncooke/AXe) available. `axe describe-ui --udid "$UDID"` prints the UI tree with each element's label. Expo builds with Xcode 27, which GitHub's runners lack; their Xcode 26.6 still compiles the app, but suspect that gap first when a native build fails there.
+The flow is Bash that starts on the app's home screen, with `$UDID`, `$ARTIFACTS`, `xcrun simctl`, and [AXe](https://github.com/cameroncooke/AXe) available. `axe describe-ui --udid "$UDID"` prints the UI tree with each element's label.
