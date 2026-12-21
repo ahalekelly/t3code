@@ -21,6 +21,8 @@ export type TurnFoldReplyEntry =
       readonly delivery?: AssistantMessageDelivery;
     }
   | { readonly kind: "steer" }
+  /** A subagent wake run, folded into the run that launched it, starts here. */
+  | { readonly kind: "wake" }
   | { readonly kind: "question-answer" }
   | { readonly kind: "interactive-pause" }
   | { readonly kind: "reasoning" }
@@ -180,13 +182,32 @@ function replyBefore(
 /**
  * Replies a collapsed turn keeps visible besides its last one: mid-turn async
  * notifications, the reply before an answered question, the reply a steer
- * responded to, and the answer a short sign-off followed.
+ * responded to, the answer a short sign-off followed, and the last reply of each
+ * run before a wake.
  */
 export function selectRetainedTurnFoldAssistantIds(
   entries: ReadonlyArray<TurnFoldReplyEntry>,
   onUnread?: TurnFoldUnreadHandler,
 ): ReadonlySet<string> {
   const retained = new Set<string>();
+  let runStart = 0;
+  for (const [index, entry] of entries.entries()) {
+    if (entry.kind !== "wake") continue;
+    const run = entries.slice(runStart, index);
+    retainRunReplies(run, retained, onUnread);
+    const answer = run[findTerminalTurnFoldAssistantIndex(run)];
+    if (answer?.kind === "assistant") retained.add(answer.id);
+    runStart = index + 1;
+  }
+  retainRunReplies(entries.slice(runStart), retained, onUnread);
+  return retained;
+}
+
+function retainRunReplies(
+  entries: ReadonlyArray<TurnFoldReplyEntry>,
+  retained: Set<string>,
+  onUnread: TurnFoldUnreadHandler | undefined,
+): void {
   for (const [index, entry] of entries.entries()) {
     if (isAsyncAssistantReply(entry)) {
       retained.add(entry.id);
@@ -222,9 +243,9 @@ export function selectRetainedTurnFoldAssistantIds(
 
   const terminalIndex = findTerminalTurnFoldAssistantIndex(entries);
   const terminal = entries[terminalIndex];
-  if (terminal?.kind !== "assistant") return retained;
+  if (terminal?.kind !== "assistant") return;
   const terminalText = terminal.text.trim();
-  if (!isThinReply(terminalText)) return retained;
+  if (!isThinReply(terminalText)) return;
   let housekeepingTools = 0;
   let workItems = 0;
   const reply = replyBefore(entries, terminalIndex, (skipped) => {
@@ -239,11 +260,10 @@ export function selectRetainedTurnFoldAssistantIds(
     workItems += 1;
     return workItems <= MAX_WORK_AFTER_LONG_ANSWER;
   });
-  if (reply === null || reply.phase !== undefined) return retained;
+  if (reply === null || reply.phase !== undefined) return;
   const text = reply.text.trim();
-  if (workItems > 0 && text.length < TURN_FOLD_CLASSIFICATION_TEXT_MAX_CHARS) return retained;
+  if (workItems > 0 && text.length < TURN_FOLD_CLASSIFICATION_TEXT_MAX_CHARS) return;
   if (text.length >= terminalText.length * 1.5 && !isShortInterimNarration(text)) {
     retained.add(reply.id);
   }
-  return retained;
 }
