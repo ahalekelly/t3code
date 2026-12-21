@@ -5,9 +5,21 @@ import {
   type CloudSpeechProvider,
   type ReadAloudSettings,
 } from "@t3tools/contracts";
+import type { ProviderIcon } from "@t3tools/provider-core/client";
 import { CpuIcon, Volume2Icon, VolumeXIcon } from "lucide-react";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { ProviderPackageIcon } from "../chat/ProviderPackageIcon";
+
+const microsoftIcon: ProviderIcon = {
+  viewBox: "0 0 21 21",
+  fill: { light: "#F25022", dark: "#F25022" },
+  paths: [
+    { d: "M0 0h10v10H0z" },
+    { d: "M11 0h10v10H11z", fill: { light: "#7FBA00", dark: "#7FBA00" } },
+    { d: "M0 11h10v10H0z", fill: { light: "#00A4EF", dark: "#00A4EF" } },
+    { d: "M11 11h10v10H11z", fill: { light: "#FFB900", dark: "#FFB900" } },
+  ],
+};
 
 export function SpeechProviderIcon({
   provider,
@@ -23,6 +35,8 @@ export function SpeechProviderIcon({
     return <ProviderPackageIcon icon={elevenLabsIcon} aria-hidden className="size-4 shrink-0" />;
   if (provider === "xai")
     return <ProviderPackageIcon icon={xaiIcon} aria-hidden className="size-4 shrink-0" />;
+  if (provider === "microsoft")
+    return <ProviderPackageIcon icon={microsoftIcon} aria-hidden className="size-4 shrink-0" />;
   return (
     <ProviderInstanceIcon
       driverKind={ProviderDriverKind.make("codex")}

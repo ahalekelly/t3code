@@ -156,7 +156,11 @@ it("reopens only the unsent draft and leaves its content on its environment when
   expect(restoreDraftAttachments).toHaveBeenCalledTimes(1);
   appAtomRegistry.set(queued, null);
   expect(appAtomRegistry.get(pendingTasksAtom("env:unsent"))).toMatchObject([{ draft: fresh }]);
-  expect(drafts.readComposerDraft("env:sent")).toEqual({ text: "Sent", records: [] });
+  expect(drafts.readComposerDraft("env:sent")).toEqual({
+    text: "Sent",
+    records: [],
+    dictated: false,
+  });
   drafts.forgetNewChatTarget("env:fresh");
   expect(saved.baseBranch).toBe("release");
   expect(pending()).toMatchObject([{ title: "Check the build", draft: saved }]);
@@ -166,7 +170,11 @@ it("reopens only the unsent draft and leaves its content on its environment when
   updateNewChat({ environmentId: other, projectId: null });
   expect(drafts.readComposerDraft("env:unsent").text).toBe("Check the build");
   selectNewChatProject(other, ProjectId.make("next"));
-  expect(drafts.readComposerDraft("other:unsent")).toEqual({ text: "", records: [] });
+  expect(drafts.readComposerDraft("other:unsent")).toEqual({
+    text: "",
+    records: [],
+    dictated: false,
+  });
   expect(pending()).toMatchObject([
     { title: "Check the build", draftKey: "env:unsent", draft: saved },
   ]);
