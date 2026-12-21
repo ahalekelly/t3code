@@ -19,11 +19,12 @@ import * as McpInvocationContext from "../../McpInvocationContext.ts";
 const Html = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(512_000));
 
 const HtmlPath = Schema.String.annotate({
-  description: "Absolute path to a full HTML document, not a fragment.",
+  description:
+    "Absolute path to a full HTML document, not a fragment. Full-access threads only; others pass `html`.",
 });
 
 const PAGE_RULES =
-  "Self-contained: inline <style> and <script>. Local images as absolute paths are inlined. Remote URLs load as-is.";
+  "Self-contained: inline <style> and <script>. Local images: absolute paths in full-access threads, which are inlined; `data:` URIs in others. Remote URLs load as-is.";
 
 export const HtmlPreviewTool = Tool.make("html_preview", {
   description: `Check HTML before html_render. Returns PNG, contentHeight, and console output. ${PAGE_RULES} Theme and layout rules are in html_render.`,
