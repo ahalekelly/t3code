@@ -32,6 +32,7 @@ vi.mock(import("../../state/orchestration"), async (importOriginal) => {
 });
 
 import { render } from "../../../test/render";
+import { backgroundWorkTree } from "./backgroundWorkTree";
 import { backgroundWorkNowItems } from "./ThreadActivityBanners";
 import { ThreadNow } from "./ThreadNow";
 
@@ -245,4 +246,29 @@ it("keeps the ticking timer out of the alert that says a task waits on you", asy
   await expect.element(timer).toBeVisible();
   // Every tick inside an alert is announced again.
   expect(timer.element().closest("[aria-live], [role]")?.getAttribute("role")).not.toBe("alert");
+});
+
+it("groups background work under the subagents still listed", () => {
+  const agent = (id: string, parentNodeId: string) =>
+    ({ id, parentNodeId, nativeTaskRef: { nativeId: `native-${id}` } }) as never;
+  const item = (id: string) => ({ id: `item-${id}`, type: "subagent", subagentId: id }) as never;
+  const { agents, rest } = backgroundWorkTree(
+    [
+      { taskId: "outer", kind: "subagent", itemId: TurnItemId.make("item-outer") },
+      { taskId: "inner", kind: "subagent", itemId: TurnItemId.make("item-inner") },
+      { taskId: "inner-shell", kind: "command", parentTaskId: "native-inner" },
+      { taskId: "ended-shell", kind: "command", parentTaskId: "native-ended" },
+      { taskId: "own-shell", kind: "command" },
+    ],
+    [item("outer"), item("inner")],
+    [agent("outer", "root"), agent("ended", "outer"), agent("inner", "ended")],
+  );
+  expect(agents).toMatchObject([
+    {
+      item: { id: "item-outer" },
+      tasks: [],
+      children: [{ item: { id: "item-inner" }, tasks: [{ taskId: "inner-shell" }], children: [] }],
+    },
+  ]);
+  expect(rest).toMatchObject([{ taskId: "ended-shell" }, { taskId: "own-shell" }]);
 });
