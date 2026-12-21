@@ -257,15 +257,11 @@ export function backgroundWorkNowItems(
   return {
     // One Stop interrupts the whole run, so it goes on one line only.
     userAction: backgroundWorkNowItem(
-      { ...input, tasks: forUser, showStop: background.length === 0 },
+      { ...input, tasks: forUser, stop: background.length === 0 ? input.stop : null },
       true,
       resolve,
     ),
-    background: backgroundWorkNowItem(
-      { ...input, tasks: background, showStop: true },
-      false,
-      resolve,
-    ),
+    background: backgroundWorkNowItem({ ...input, tasks: background }, false, resolve),
   };
 }
 
@@ -274,7 +270,7 @@ interface BackgroundWorkNowInput {
   readonly threadId: ThreadId;
   readonly tasks: ReadonlyArray<OrchestrationV2PendingBackgroundTask>;
   readonly turnItems: ThreadStructure["turnItems"];
-  readonly stop: ComponentProps<typeof StopBackgroundWorkButton>;
+  readonly stop: ComponentProps<typeof StopBackgroundWorkButton> | null;
   readonly onOpenThread: (
     threadId: ThreadId,
     environmentId?: EnvironmentId,
@@ -282,8 +278,8 @@ interface BackgroundWorkNowInput {
   ) => void;
 }
 
-function backgroundWorkNowItem(
-  input: BackgroundWorkNowInput & { readonly showStop: boolean },
+export function backgroundWorkNowItem(
+  input: BackgroundWorkNowInput,
   forUser: boolean,
   resolve: MessageResolver,
 ): ThreadNowItem | null {
@@ -382,7 +378,7 @@ function backgroundWorkNowItem(
           turnItems={input.turnItems}
           lineLabel={forUser ? undefined : only?.task.label}
         />
-        {input.showStop ? <StopBackgroundWorkButton {...input.stop} /> : null}
+        {input.stop ? <StopBackgroundWorkButton {...input.stop} /> : null}
       </>
     ),
     details: (

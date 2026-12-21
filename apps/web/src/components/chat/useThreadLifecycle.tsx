@@ -79,7 +79,7 @@ import {
   useOrchestrationCommand,
 } from "../../state/use-orchestration-command";
 import { BackgroundSubagentCards } from "./BackgroundSubagentCards";
-import { backgroundTaskItem } from "./BackgroundWorkDetails";
+import { backgroundWorkTree } from "./backgroundWorkTree";
 import {
   backgroundWorkNowItems,
   childInputNowItem,
@@ -132,6 +132,7 @@ interface ThreadLifecycleInput {
   readonly runIsLive: boolean;
   readonly pendingBackgroundTasks: Parameters<typeof backgroundWorkNowItems>[0]["tasks"];
   readonly turnItems: Parameters<typeof backgroundWorkNowItems>[0]["turnItems"];
+  readonly subagents: Parameters<typeof backgroundWorkTree>[2];
   readonly activePendingApproval: PendingThreadRequests["activePendingApproval"];
   readonly activePendingUserInput: PendingThreadRequests["activePendingUserInput"];
   readonly localCheckoutBranchMismatch: {
@@ -185,6 +186,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
     runIsLive,
     pendingBackgroundTasks,
     turnItems,
+    subagents,
     activePendingApproval,
     activePendingUserInput,
     localCheckoutBranchMismatch,
@@ -657,23 +659,21 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
           onForceStop: () => void forceStop.forceStopThread(activeThread.id, runStop.runId),
         })
       : null;
-  const subagentItems = activeBackgroundTasks.flatMap((task) => {
-    const item = task.needsUserAction ? undefined : backgroundTaskItem(task, turnItems);
-    return item?.type === "subagent" ? [{ task, item }] : [];
-  });
-  const cardTasks = new Set(subagentItems.map(({ task }) => task));
+  const backgroundTree = backgroundWorkTree(activeBackgroundTasks, turnItems, subagents);
   const backgroundStop = {
     // Interrupt stops the active run first, not this work; the composer owns that Stop.
     disabled: runIsLive || !canOperateThread || isStoppingBackgroundWork,
     stopping: isStoppingBackgroundWork,
-    all: cardTasks.size > 0 && activeBackgroundTasks.length > 1,
+    all: backgroundTree.agents.length > 0 && activeBackgroundTasks.length > 1,
     onStop: handleStopBackgroundWorkStable,
   };
   const subagentsNow =
-    subagentItems.length > 0 ? (
+    activeThread && backgroundTree.agents.length > 0 ? (
       <BackgroundSubagentCards
         environmentId={environmentId}
-        items={subagentItems.map(({ item }) => item)}
+        threadId={activeThread.id}
+        turnItems={turnItems}
+        agents={backgroundTree.agents}
         canOperate={canOperateThread}
         threadStop={backgroundStop}
         onOpenThread={onOpenRelatedThreadStable}
@@ -684,7 +684,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
         {
           environmentId,
           threadId: activeThread.id,
-          tasks: activeBackgroundTasks.filter((task) => !cardTasks.has(task)),
+          tasks: backgroundTree.rest,
           turnItems,
           stop: backgroundStop,
           onOpenThread: onOpenRelatedThreadStable,
