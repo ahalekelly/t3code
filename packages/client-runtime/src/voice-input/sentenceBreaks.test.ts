@@ -20,6 +20,7 @@ describe("repairSentenceBreaks", () => {
     "Bring tape, glue, etc. and a U.S. or E.U. plug, e.g. this one vs. that one.",
     "Let's add... logging of the clips.",
     "I use both. iPhone first. claude.ai second. me@example.com third.",
+    "It is 10 ft. long and takes 5 min. or less.",
     "Version 2.5 and hex.config.ts",
     "",
   ])("leaves %s", (transcript) => {

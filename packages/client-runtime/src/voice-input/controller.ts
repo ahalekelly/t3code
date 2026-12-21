@@ -763,8 +763,9 @@ export class VoiceInputController {
         return;
       }
       if (!this.isCurrent(operationToken)) return;
-      if (/^(?:en|auto)\b/i.test(transcription.locale))
+      if (/^en(?:[-_]|$)/i.test(transcription.locale)) {
         transcript = repairSentenceBreaks(transcript);
+      }
 
       const postProcessingAbortController = new AbortController();
       const cleanup =
