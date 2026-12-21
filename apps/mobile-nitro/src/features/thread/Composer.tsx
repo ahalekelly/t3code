@@ -269,7 +269,7 @@ function RoundButton(props: {
           }}
           style={{
             background:
-              !enabled && !busy
+              (!enabled && !busy) || props.tone === "muted"
                 ? theme.composerSendDisabled
                 : danger
                   ? theme.dangerBackground
@@ -283,7 +283,15 @@ function RoundButton(props: {
             <Icon
               name={props.icon}
               size={sendIconSize}
-              color={!enabled ? theme.tertiary : danger ? theme.danger : theme.primaryForeground}
+              color={
+                !enabled
+                  ? theme.tertiary
+                  : danger
+                    ? theme.danger
+                    : props.tone === "muted"
+                      ? theme.iconMuted
+                      : theme.primaryForeground
+              }
             />
           )}
         </View>
@@ -293,9 +301,7 @@ function RoundButton(props: {
         <Icon
           name={props.icon}
           size={iconSize}
-          color={
-            !enabled ? theme.tertiary : props.tone === "muted" ? theme.iconMuted : theme.foreground
-          }
+          color={enabled ? theme.foreground : theme.tertiary}
         />
       )}
       {props.menu}
@@ -1539,7 +1545,7 @@ export const Composer = memo(function Composer(props: {
         <RoundButton
           icon="xmark"
           onPress={dictation.cancel}
-          filled={false}
+          filled
           tone="muted"
           large={usesLargeControls}
         />

@@ -751,7 +751,9 @@ function startAnnotation(
   composerRow.insertBefore(voiceSkip, voiceButton);
   const voiceDiscard = createButton("", "Cancel dictation (Esc)");
   voiceDiscard.replaceChildren(createSvg(document, strokeIcon("m18 6-12 12M6 6l12 12")));
-  voiceDiscard.className += " h-8 w-8 shrink-0 p-0 text-muted-foreground";
+  voiceDiscard.className +=
+    " h-8 w-8 shrink-0 p-0 rounded-full bg-foreground/12 text-muted-foreground";
+  voiceDiscard.classList.remove("rounded-md", "hover:bg-accent");
   voiceDiscard.hidden = true;
   voiceDiscard.setAttribute("aria-label", "Cancel dictation");
   composerRow.insertBefore(voiceDiscard, voiceButton);

@@ -173,9 +173,11 @@ function VoiceActionButton(props: {
   const touchIcon = useRef<AppSymbolName | null>(null);
   const large = props.size === "large";
   const primary = props.variant === "primary";
-  // The same circle as ComposerActionButton, so the checkmark matches Send beside it.
+  const muted = props.variant === "muted";
+  const circled = primary || muted;
+  // The same circles as ComposerActionButton, so cancel and the checkmark match Send beside them.
   const circleSize = Math.round((large ? 44 : 30) * scale);
-  const iconSize = Math.round((primary ? (large ? 20 : 16) : large ? 24 : 20) * scale);
+  const iconSize = Math.round((circled ? (large ? 20 : 16) : large ? 24 : 20) * scale);
 
   return (
     <Pressable
@@ -196,25 +198,30 @@ function VoiceActionButton(props: {
           return;
         if (!props.disabled) props.onPress();
       }}
-      style={{ opacity: props.disabled && !props.loading ? 0.4 : 1 }}
+      style={{
+        opacity: props.disabled && !props.loading ? 0.4 : 1,
+        // Large circles fill the 44px target, so cancel needs its own gap before the checkmark.
+        marginRight: muted && large ? 9 : 0,
+      }}
     >
       {props.loading ? (
         <AppActivityIndicator size="small" colorClassName="accent-icon-muted" />
       ) : (
         <View
-          className={cn("items-center justify-center", primary && "rounded-full bg-primary")}
-          style={primary ? { width: circleSize, height: circleSize } : undefined}
+          className={cn(
+            "items-center justify-center",
+            circled && "rounded-full",
+            primary && "bg-primary",
+            muted && "bg-foreground/12",
+          )}
+          style={circled ? { width: circleSize, height: circleSize } : undefined}
         >
           <SymbolView
             name={props.icon}
             size={iconSize}
-            weight={primary ? "semibold" : "regular"}
+            weight={circled ? "semibold" : "regular"}
             tintColorClassName={
-              primary
-                ? "accent-primary-foreground"
-                : props.variant === "muted"
-                  ? "accent-icon-muted"
-                  : "accent-icon"
+              primary ? "accent-primary-foreground" : muted ? "accent-icon-muted" : "accent-icon"
             }
             type="monochrome"
           />
