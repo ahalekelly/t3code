@@ -284,7 +284,10 @@ const config: ExpoConfig = {
   },
   ios: {
     deploymentTarget: "18.0",
-    icon: variant.assets.iosIcon,
+    icon:
+      isIosPersonalBuild && APP_VARIANT === "production"
+        ? "./assets/personal-app-icon.icon"
+        : variant.assets.iosIcon,
     supportsTablet: true,
     requireFullScreen: process.env.T3_SHOWCASE_CAPTURE_BUILD === "1",
     bundleIdentifier: iosBundleIdentifier,
