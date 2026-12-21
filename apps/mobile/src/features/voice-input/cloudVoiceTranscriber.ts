@@ -91,6 +91,7 @@ const PROVIDERS = {
           // Drops fillers and false starts, as dictation wants.
           modelOptions: { transcribeStyle: "clean" },
         },
+        profanityFilterMode: "None",
         ...(phrases.length > 0 ? { phraseList: { phrases } } : {}),
       }),
     }),

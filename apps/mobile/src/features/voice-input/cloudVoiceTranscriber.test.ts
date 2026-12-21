@@ -124,6 +124,7 @@ describe("createCloudVoiceTranscriber", () => {
         model: "MAI-Transcribe-2.5",
         modelOptions: { transcribeStyle: "clean" },
       },
+      profanityFilterMode: "None",
       phraseList: { phrases: ["T3 Code", "Effect", "Keenable"] },
     });
   });
