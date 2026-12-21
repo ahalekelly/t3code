@@ -161,6 +161,7 @@ function LinkedThreadEntry(props: {
   if (entry.type === "activity-group") {
     return (
       <View className="gap-1.5">
+        {entry.startsWake ? <View className="h-px bg-separator" /> : null}
         {entry.activities.map((activity) => (
           <ActivityRow key={activity.id} activity={activity} target={props.target} />
         ))}
