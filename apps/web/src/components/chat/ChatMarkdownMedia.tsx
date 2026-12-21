@@ -232,6 +232,7 @@ export function ChatMarkdownImage(props: {
   readonly src: string | null;
   readonly sourceFailed?: boolean | undefined;
   readonly unavailableDetail?: string | undefined;
+  readonly hideWhenMissing?: boolean | undefined;
   readonly alt: string;
   readonly copyMarkdown: string | undefined;
   readonly standalone: boolean;
@@ -299,6 +300,7 @@ export function ChatMarkdownImage(props: {
       </MediaActions>
     );
   }
+  if (failed && props.hideWhenMissing && props.unavailableDetail === undefined) return null;
   if (!props.standalone) {
     return failed ? (
       <ChatMarkdownImageFallback
@@ -454,6 +456,8 @@ export const ChatMarkdownAssetImage = memo(function ChatMarkdownAssetImage(props
   readonly resource: ChatMarkdownAssetResource;
   /** Hold the loading frame without asking for the file, which may not exist yet. */
   readonly pending?: boolean | undefined;
+  /** Render nothing, instead of an unavailable frame, for an image whose file is gone. */
+  readonly hideWhenMissing?: boolean | undefined;
   readonly kind?: "image" | "video";
   readonly alt: string;
   readonly copyMarkdown?: string;
@@ -556,6 +560,7 @@ export const ChatMarkdownAssetImage = memo(function ChatMarkdownAssetImage(props
       src={src}
       sourceFailed={unavailable}
       unavailableDetail={unavailableDetail}
+      hideWhenMissing={props.hideWhenMissing}
       alt={props.alt}
       copyMarkdown={props.copyMarkdown}
       standalone={props.standalone ?? true}
