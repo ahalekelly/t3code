@@ -307,23 +307,7 @@ export function backgroundWorkNowItem(
     ) : (
       <CircleDashedIcon />
     ),
-    title: forUser ? (
-      <T>Waiting on you</T>
-    ) : only && typeof only.label !== "string" && only.task.label !== only.task.kind ? (
-      <>
-        {presentation.waiting ? (
-          <T>
-            Waiting · <Var>{only.label}</Var>
-          </T>
-        ) : (
-          <T>
-            Running · <Var>{only.label}</Var>
-          </T>
-        )}
-      </>
-    ) : (
-      presentation.title
-    ),
+    title: forUser ? <T>Waiting on you</T> : (only?.label ?? presentation.groups),
     description:
       only && !forUser
         ? undefined
@@ -348,7 +332,12 @@ export function backgroundWorkNowItem(
           turnItems={input.turnItems}
           lineLabel={forUser ? undefined : only?.task.label}
         />
-        {input.stop ? <StopBackgroundWorkButton {...input.stop} /> : null}
+        {input.stop ? (
+          // Sits above the overlay that makes the line open its details.
+          <span className="relative">
+            <StopBackgroundWorkButton {...input.stop} />
+          </span>
+        ) : null}
       </>
     ),
     details: (
