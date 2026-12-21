@@ -422,12 +422,6 @@ it("folds settled subagent wakes into the response that launched them", () => {
     expect(settled.some((id) => id.includes(shown))).toBe(true);
   }
   expect(settled.some((id) => id.includes("item-command"))).toBe(false);
-  // A divider separates each wake from the reply above it; a notice within a run gets none.
-  expect(
-    feed.flatMap((entry) =>
-      entry.type === "activity-group" && entry.startsWake ? [entry.runId] : [],
-    ),
-  ).toEqual(["wake-a", "wake-b"]);
   expect(
     deriveThreadFeedPresentation(feed, latestRun("completed"), new Set()).find(
       (entry) => entry.id === "run-fold:run-1",

@@ -3099,7 +3099,6 @@ function renderFeedEntry(
     <ThreadWorkLog
       activities={entry.activities}
       continuesWorkLog={entry.continuesWorkLog}
-      startsWake={entry.startsWake}
       detailRef={props.detailRef}
       environmentId={props.environmentId}
       workspaceRoot={props.workspaceRoot}
@@ -5125,7 +5124,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
           (activity) => activity.prominent || expandedWorkRows[activity.id],
         )
           ? undefined
-          : collapsedWorkLogHeight(entry.activities, entry.continuesWorkLog, entry.startsWake);
+          : collapsedWorkLogHeight(entry.activities, entry.continuesWorkLog);
       default:
         return undefined;
     }

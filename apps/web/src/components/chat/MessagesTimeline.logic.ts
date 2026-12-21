@@ -610,8 +610,6 @@ type MessagesTimelineRowContent =
       groupedEntries: WorkLogEntry[];
       isExpandedToolGroup: boolean;
       displayLabel?: string;
-      /** Finished background work that started the agent again, so a divider sits above it. */
-      startsWake?: true;
     }
   | {
       kind: "work-live";
@@ -1084,21 +1082,6 @@ function responseBoundaryRunId(entry: TimelineEntry): RunId | null {
   if (entry.kind === "message") return entry.message.runId ?? null;
   if (entry.kind === "work") return entry.entry.runId ?? null;
   return null;
-}
-
-/** A notification wakes the agent when it is its run's first input. */
-function timelineEntryStartsWake(
-  timelineEntries: ReadonlyArray<TimelineEntry>,
-  index: number,
-): boolean {
-  const entry = timelineEntries[index]!;
-  if (entry.kind !== "work" || entry.entry.itemType !== "notification") return false;
-  const { runId } = entry.entry;
-  // Subagent events don't count: a resumed subagent keeps its earlier place under the new run.
-  return (
-    runId != null &&
-    timelineEntries.findIndex((other) => responseBoundaryRunId(other) === runId) === index
-  );
 }
 
 // Group promptless restarts under the initiating prompt until settled.
@@ -2518,9 +2501,7 @@ export function deriveMessagesTimelineRows(
     }
 
     if (timelineEntry.kind === "work") {
-      const startsWake = timelineEntryStartsWake(timelineEntries, index);
       if (
-        startsWake ||
         isPendingApproval(timelineEntry.entry) ||
         (timelineEntry.entry.itemType === "error" &&
           timelineEntry.entry.toolLifecycleStatus === "failed") ||
@@ -2537,7 +2518,6 @@ export function deriveMessagesTimelineRows(
           createdAt: timelineEntry.createdAt,
           groupedEntries: [timelineEntry.entry],
           isExpandedToolGroup: false,
-          ...(startsWake ? { startsWake } : {}),
         });
         continue;
       }
@@ -3411,7 +3391,6 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
       return (
         a.isExpandedToolGroup === bw.isExpandedToolGroup &&
         a.displayLabel === bw.displayLabel &&
-        a.startsWake === bw.startsWake &&
         Equal.equals(a.groupedEntries, bw.groupedEntries)
       );
     }

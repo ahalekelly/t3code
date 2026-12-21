@@ -3055,11 +3055,9 @@ it.each([false, true])(
     for (const hidden of ["launch-tools", "read-a"]) {
       expect(ids).not.toContain(hidden);
     }
-    // A divider separates each wake from the reply above it; a notice within a run gets none.
-    expect(rows.flatMap((row) => (row.kind === "work" && row.startsWake ? [row.id] : []))).toEqual([
-      "wake-a",
-      "wake-b",
-    ]);
+    // Each wake's notice separates its replies from the ones above.
+    expect(ids).toContain("wake-a");
+    expect(ids).toContain("wake-b");
     if (!isWorking) {
       expect(ids).toContain("summary");
       expect(rows.find((row) => row.id === "turn-fold:initial")).toMatchObject({

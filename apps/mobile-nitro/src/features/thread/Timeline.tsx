@@ -387,7 +387,6 @@ const WORK_READ_OUTER = { flexDirection: "row", alignItems: "center" } as const;
 const WORK_READ_ROW = { ...WORK_TOGGLE_ROW, flex: 1 } as const;
 const ACTIVITY_GROUP_CONT = { paddingLeft: 20, paddingRight: 16, paddingBottom: 0 } as const;
 const ACTIVITY_GROUP_END = { paddingLeft: 20, paddingRight: 16, paddingBottom: 4 } as const;
-const WAKE_DIVIDER = { height: 1, marginBottom: 8 } as const;
 const SENT_MESSAGE_OUTER = {
   paddingLeft: 16,
   paddingRight: 16,
@@ -1920,7 +1919,6 @@ const ActivityGroup = memo(function ActivityGroup(props: {
   const { entry } = props;
   const m = useMessages();
   const { threadRef } = useActions();
-  const theme = useTheme();
   const first = entry.activities[0];
   if (first === undefined) return null;
   const expanded = new Set(props.row.expandedRowIds);
@@ -1965,9 +1963,6 @@ const ActivityGroup = memo(function ActivityGroup(props: {
   }
   return (
     <View layout={entry.continuesWorkLog ? ACTIVITY_GROUP_CONT : ACTIVITY_GROUP_END}>
-      {entry.startsWake ? (
-        <View layout={WAKE_DIVIDER} style={{ background: theme.separator }} />
-      ) : null}
       {entry.activities.map((activity) => (
         <WorkRow key={activity.id} row={activity} expanded={expanded.has(activity.id)} />
       ))}
