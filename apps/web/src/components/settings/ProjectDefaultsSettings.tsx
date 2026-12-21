@@ -473,11 +473,12 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
                 : gt`Keeps the default branch current when the checkout has no local changes or commits. Projects can override it.`
             }
             resetAction={
-              settings.defaultAutoPull ? (
+              settings.defaultAutoPull !== DEFAULT_SERVER_SETTINGS.defaultAutoPull ? (
                 <SettingResetButton
                   ariaLabel={gt`Reset default automatic pull to default`}
-                  tooltip={gt`Reset automatic pull to off`}
-                  onClick={() => updateSettings({ defaultAutoPull: false })}
+                  onClick={() =>
+                    updateSettings({ defaultAutoPull: DEFAULT_SERVER_SETTINGS.defaultAutoPull })
+                  }
                 />
               ) : null
             }
