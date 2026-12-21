@@ -41,7 +41,7 @@ import { TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR } from "./composerFocusRedirect";
 import { resolveThreadLastVisitedAt } from "../Sidebar.logic";
 import { canMarkLatestRunUnread } from "../threadActionMenu.logic";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { type SetStateAction, useRef, useState } from "react";
+import { type ComponentProps, type SetStateAction, useRef, useState } from "react";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import {
   isAtomCommandInterrupted,
@@ -78,8 +78,9 @@ import {
   threadTriagePermitted,
   useOrchestrationCommand,
 } from "../../state/use-orchestration-command";
+import { BackgroundWorkCard } from "./BackgroundWorkCard";
 import {
-  backgroundWorkNowItems,
+  backgroundWorkNowItem,
   childInputNowItem,
   goalNowItem,
   runStopNowItem,
@@ -128,8 +129,9 @@ interface ThreadLifecycleInput {
   readonly isWorking: boolean;
   /** Also true while the server prepares, starts, or queues a run this client did not send. */
   readonly runIsLive: boolean;
-  readonly pendingBackgroundTasks: Parameters<typeof backgroundWorkNowItems>[0]["tasks"];
-  readonly turnItems: Parameters<typeof backgroundWorkNowItems>[0]["turnItems"];
+  readonly pendingBackgroundTasks: Parameters<typeof backgroundWorkNowItem>[0]["tasks"];
+  readonly turnItems: Parameters<typeof backgroundWorkNowItem>[0]["turnItems"];
+  readonly subagents: ComponentProps<typeof BackgroundWorkCard>["subagents"];
   readonly activePendingApproval: PendingThreadRequests["activePendingApproval"];
   readonly activePendingUserInput: PendingThreadRequests["activePendingUserInput"];
   readonly localCheckoutBranchMismatch: {
@@ -183,6 +185,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
     runIsLive,
     pendingBackgroundTasks,
     turnItems,
+    subagents,
     activePendingApproval,
     activePendingUserInput,
     localCheckoutBranchMismatch,
@@ -655,19 +658,40 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
           onForceStop: () => void forceStop.forceStopThread(activeThread.id, runStop.runId),
         })
       : null;
-  const backgroundWorkNow = activeThread
-    ? backgroundWorkNowItems(
+  const backgroundTasks = activeBackgroundTasks.filter((task) => task.needsUserAction !== true);
+  const backgroundStop = {
+    // Interrupt stops the active run first, not this work; the composer owns that Stop.
+    disabled: runIsLive || !canOperateThread || isStoppingBackgroundWork,
+    stopping: isStoppingBackgroundWork,
+    all: backgroundTasks.length > 0 && activeBackgroundTasks.length > 1,
+    onStop: handleStopBackgroundWorkStable,
+  };
+  const backgroundNow =
+    activeThread && backgroundTasks.length > 0 ? (
+      <BackgroundWorkCard
+        environmentId={environmentId}
+        threadId={activeThread.id}
+        tasks={backgroundTasks}
+        turnItems={turnItems}
+        subagents={subagents}
+        canOperate={canOperateThread}
+        threadStop={backgroundStop}
+        onOpenThread={onOpenRelatedThreadStable}
+      />
+    ) : null;
+  // Work only the user can finish gets its own line, so it never hides among dev servers.
+  const userActionNow = activeThread
+    ? backgroundWorkNowItem(
         {
           environmentId,
           threadId: activeThread.id,
-          tasks: activeBackgroundTasks,
+          tasks: activeBackgroundTasks.filter((task) => task.needsUserAction === true),
           turnItems,
-          // Interrupt stops the active run first, not this work; the composer owns that Stop.
-          stopDisabled: runIsLive || !canOperateThread || isStoppingBackgroundWork,
-          stopping: isStoppingBackgroundWork,
-          onStop: handleStopBackgroundWorkStable,
+          // One Stop ends all of the work, so the card has it when there is one.
+          stop: backgroundNow ? null : backgroundStop,
           onOpenThread: onOpenRelatedThreadStable,
         },
+        true,
         messages,
       )
     : null;
@@ -811,11 +835,9 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
     acknowledgeActiveThreadWoke,
     activeBranchMismatchKey,
     // A Stop that went unanswered needs the user; one in progress is the thread's work.
-    attentionNow:
-      runStop?.state === "unresponsive"
-        ? runStopNow
-        : (backgroundWorkNow?.userAction ?? childInputNow),
-    workNow: runStop?.state === "stopping" ? runStopNow : (backgroundWorkNow?.background ?? null),
+    attentionNow: runStop?.state === "unresponsive" ? runStopNow : (userActionNow ?? childInputNow),
+    backgroundNow,
+    stoppingNow: runStop?.state === "stopping" ? runStopNow : null,
     childInputNow,
     goalNow,
     handleSwitchCheckoutToThread,
