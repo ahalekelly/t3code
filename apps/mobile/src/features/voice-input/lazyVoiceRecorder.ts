@@ -33,6 +33,7 @@ export interface NativeVoiceRecorder<TStatus, TRecorderState> {
 
 export interface LazyVoiceRecorder<TRecorderState> extends VoiceRecorder {
   getStatus(): TRecorderState | null;
+  getAvailableInputs(): ReadonlyArray<VoiceRecordingInput>;
   release(): void;
 }
 
@@ -75,20 +76,24 @@ export function createLazyVoiceRecorder<TStatus, TRecorderState>(input: {
     });
   };
 
+  const ensureRecorder = () => {
+    const next = input.getDestination();
+    if (next !== destination) release();
+    if (!recorder) {
+      recorder = input.create(next);
+      destination = next;
+      subscription = recorder.addListener("recordingStatusUpdate", input.onStatus);
+    }
+    return recorder;
+  };
+
   return {
     get uri() {
       if (recorder) return recorder.uri;
       return retired ? retired.uri : retiredUri;
     },
     prepareToRecordAsync(signal) {
-      const next = input.getDestination();
-      if (next !== destination) release();
-      if (!recorder) {
-        recorder = input.create(next);
-        destination = next;
-        subscription = recorder.addListener("recordingStatusUpdate", input.onStatus);
-      }
-      const prepared = recorder;
+      const prepared = ensureRecorder();
       return track(
         prepared.prepareToRecordAsync().then(async () => {
           if (signal) throwIfVoiceTranscriptionAborted(signal);
@@ -132,6 +137,7 @@ export function createLazyVoiceRecorder<TStatus, TRecorderState>(input: {
     getStatus() {
       return recorder ? recorder.getStatus() : null;
     },
+    getAvailableInputs: () => ensureRecorder().getAvailableInputs(),
     release,
   };
 }
