@@ -1,6 +1,7 @@
 import {
   ChatAttachmentId,
   EventId,
+  GuestId,
   GuestMessageId,
   GuestShareId,
   MessageId,
@@ -207,6 +208,8 @@ describe("applyGuestStreamEvent", () => {
       messages: [
         {
           id: guestMessageId,
+          guestId: GuestId.make("guest:sam"),
+          guestName: "Sam",
           text: "Why?",
           status: "sent",
           submittedAt: "2026-10-23T10:00:00.000Z",
@@ -229,6 +232,8 @@ describe("applyGuestStreamEvent", () => {
 describe("unplacedGuestMessages", () => {
   const message = (id: string, status: ThreadGuestMessage["status"], submittedAt: string) => ({
     id: GuestMessageId.make(id),
+    guestId: GuestId.make("guest:sam"),
+    guestName: "Sam",
     text: id,
     status,
     submittedAt,
