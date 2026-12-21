@@ -12,7 +12,6 @@ import type {
   OrchestrationV2PendingBackgroundTask,
   ThreadId,
 } from "@t3tools/contracts";
-import { isPullRequestWatchTask } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import { T, useGT, useMessages } from "gt-react";
 import { useId, useState, type ComponentProps } from "react";
 
@@ -25,6 +24,9 @@ import { backgroundWorkTree, type BackgroundAgentNode } from "./backgroundWorkTr
 import { backgroundWorkNowItem, StopBackgroundWorkButton } from "./ThreadActivityBanners";
 import { nowActionsClassName, ThreadNowLine } from "./ThreadNow";
 import { V2LifecycleRow } from "./V2LifecycleRow";
+
+/** Tasks across the whole tree, subagents aside. */
+const FOLD_TASKS_FROM = 3;
 
 interface SharedProps {
   readonly environmentId: EnvironmentId;
@@ -105,18 +107,32 @@ interface TreeRow {
     | ReadonlyArray<OrchestrationV2PendingBackgroundTask>;
 }
 
+/** With `fold`, tasks one agent started share a line. */
+function taskGroups(
+  owner: string,
+  tasks: ReadonlyArray<OrchestrationV2PendingBackgroundTask>,
+  fold: boolean,
+) {
+  if (!fold) return tasks.map((task) => ({ key: task.taskId, content: [task] }));
+  return tasks.length > 0 ? [{ key: `${owner}:tasks`, content: tasks }] : [];
+}
+
 // Flat, keyed rows: a nested card keeps its pending Stop when its parent ends and it moves up.
-function treeRows(node: BackgroundAgentNode, lines: ReadonlyArray<boolean>): Array<TreeRow> {
+function treeRows(
+  node: BackgroundAgentNode,
+  lines: ReadonlyArray<boolean>,
+  fold: boolean,
+): Array<TreeRow> {
   const { children, item, tasks } = node;
+  const groups = taskGroups(item.id, tasks, fold);
   return [
     { key: item.id, lines, content: item },
     ...children.flatMap((child, index) =>
-      treeRows(child, [...lines, tasks.length > 0 || index < children.length - 1]),
+      treeRows(child, [...lines, groups.length > 0 || index < children.length - 1], fold),
     ),
-    ...tasks.map((task, index) => ({
-      key: task.taskId,
-      lines: [...lines, index < tasks.length - 1],
-      content: [task],
+    ...groups.map((group, index) => ({
+      ...group,
+      lines: [...lines, index < groups.length - 1],
     })),
   ];
 }
@@ -157,8 +173,7 @@ function BackgroundTreeRow({ row, ...shared }: SharedProps & { readonly row: Tre
 
 /**
  * Everything the thread runs in the background: a card row for each subagent, with its own Stop
- * and the work it started indented below it, then a line for each other task and one for all
- * pull request watches.
+ * and the work it started indented below it, then its other tasks.
  */
 export function BackgroundWorkCard({
   tasks,
@@ -170,14 +185,11 @@ export function BackgroundWorkCard({
 }) {
   const messages = useMessages();
   const titleId = useId();
-  const { agents, rest } = backgroundWorkTree(tasks, shared.turnItems, subagents);
-  const watches = rest.filter(isPullRequestWatchTask);
+  const { agents, rest, taskCount } = backgroundWorkTree(tasks, shared.turnItems, subagents);
+  const fold = taskCount >= FOLD_TASKS_FROM;
   const rows: ReadonlyArray<TreeRow> = [
-    ...agents.flatMap((node) => treeRows(node, [])),
-    ...rest
-      .filter((task) => !isPullRequestWatchTask(task))
-      .map((task) => ({ key: task.taskId, lines: [], content: [task] })),
-    ...(watches.length > 0 ? [{ key: "watches", lines: [], content: watches }] : []),
+    ...agents.flatMap((node) => treeRows(node, [], fold)),
+    ...taskGroups("thread", rest, fold).map((group) => ({ ...group, lines: [] })),
   ];
   // A lone subagent's row has the only Stop it needs.
   const stopsInRow = agents.length === 1 && !shared.threadStop.all;
