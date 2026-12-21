@@ -192,6 +192,7 @@ describe("CodexAdapter runtime policy", () => {
               nativeThreadId: "native-mode-switch",
               codexInput: [{ type: "text", text: "test" }],
               runtimePolicy: { runtimeMode: "full-access", interactionMode, cwd: null },
+              readConfiguredPermissions: Effect.die("unread"),
               modelSelection: {
                 instanceId: ProviderInstanceId.make("codex"),
                 model: "gpt-5.4",
@@ -222,6 +223,7 @@ describe("CodexAdapter runtime policy", () => {
     Effect.gen(function* () {
       const build = (
         runtimeMode: "approval-required" | "auto-accept-edits" | "auto" | "full-access",
+        configuredPermissions: string | null = "custom_profile",
       ) =>
         CodexAdapter.buildCodexTurnStartParams({
           nativeThreadId: `native-${runtimeMode}`,
@@ -235,22 +237,25 @@ describe("CodexAdapter runtime policy", () => {
             instanceId: ProviderInstanceId.make("codex"),
             model: "gpt-5.4",
           },
+          readConfiguredPermissions: Effect.succeed(configuredPermissions),
         });
 
       const approvalRequired = yield* build("approval-required");
       const autoAcceptEdits = yield* build("auto-accept-edits");
       const auto = yield* build("auto");
+      const autoWithoutProfile = yield* build("auto", null);
       const fullAccess = yield* build("full-access");
 
       assert.equal(approvalRequired.approvalPolicy, "untrusted");
       assert.equal(approvalRequired.approvalsReviewer, "user");
-      assert.equal(approvalRequired.sandboxPolicy?.type, "readOnly");
+      assert.equal(approvalRequired.permissions, ":read-only");
       assert.equal(autoAcceptEdits.approvalPolicy, "on-request");
       assert.equal(autoAcceptEdits.approvalsReviewer, "user");
-      assert.equal(autoAcceptEdits.sandboxPolicy?.type, "workspaceWrite");
+      assert.equal(autoAcceptEdits.permissions, "custom_profile");
       assert.equal(auto.approvalPolicy, "on-request");
       assert.equal(auto.approvalsReviewer, "auto_review");
-      assert.equal(auto.sandboxPolicy?.type, "workspaceWrite");
+      assert.equal(auto.permissions, "custom_profile");
+      assert.equal(autoWithoutProfile.permissions, ":workspace");
       assert.deepEqual(fullAccess.approvalPolicy, {
         granular: {
           mcp_elicitations: true,
@@ -261,7 +266,10 @@ describe("CodexAdapter runtime policy", () => {
         },
       });
       assert.equal(fullAccess.approvalsReviewer, "user");
-      assert.equal(fullAccess.sandboxPolicy?.type, "dangerFullAccess");
+      assert.equal(fullAccess.permissions, ":danger-full-access");
+      for (const params of [approvalRequired, autoAcceptEdits, auto, fullAccess]) {
+        assert.isUndefined(params.sandboxPolicy);
+      }
     }),
   );
 
@@ -277,6 +285,7 @@ describe("CodexAdapter runtime policy", () => {
           codexInput: [{ type: "text", text: "test" }],
           runtimePolicy: { runtimeMode, interactionMode: "default", cwd: "/work/app", workspace },
           modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
+          readConfiguredPermissions: Effect.die("unread"),
           hasT3Mcp: false,
         });
 
@@ -285,8 +294,8 @@ describe("CodexAdapter runtime policy", () => {
         type: "workspaceWrite",
         writableRoots: ["/work/api"],
       });
-      assert.deepEqual((yield* build("approval-required")).sandboxPolicy, { type: "readOnly" });
-      assert.deepEqual((yield* build("full-access")).sandboxPolicy, { type: "dangerFullAccess" });
+      assert.equal((yield* build("approval-required")).permissions, ":read-only");
+      assert.equal((yield* build("full-access")).permissions, ":danger-full-access");
       // The folder list reaches the model without T3 Code's MCP tools.
       assert.deepEqual(Object.keys(autoAcceptEdits.additionalContext ?? {}), ["t3_code_workspace"]);
       assert.include(
@@ -306,6 +315,7 @@ describe("CodexAdapter runtime policy", () => {
         codexInput: [{ type: "text", text: "what's on my list?" }],
         runtimePolicy: policy,
         modelSelection,
+        readConfiguredPermissions: Effect.die("unread"),
         appContext,
       });
       assert.deepEqual(alone.additionalContext, {
@@ -316,6 +326,7 @@ describe("CodexAdapter runtime policy", () => {
         codexInput: [{ type: "text", text: "what's on my list?" }],
         runtimePolicy: policy,
         modelSelection,
+        readConfiguredPermissions: Effect.die("unread"),
         hasT3Mcp: true,
         appContext,
       });
@@ -1353,6 +1364,25 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
       const params = start.params as { readonly turnTrigger?: string };
       if (expected === undefined) assert.notProperty(params, "turnTrigger");
       else assert.equal(params.turnTrigger, expected);
+    }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect("runs Auto turns under the profile named by the Codex config", () =>
+    Effect.gen(function* () {
+      const { thread, controller } = yield* openCodexHarness({
+        client: {
+          onRequest: (method, _params, _ctrl, fallback) =>
+            method === "config/read"
+              ? Effect.succeed({ config: { default_permissions: "custom_profile" }, origins: {} })
+              : fallback(),
+        },
+      });
+      yield* thread.turn("work", {
+        runtimePolicy: { ...CODEX_TEST_RUNTIME_POLICY, runtimeMode: "auto" },
+      });
+      const start = controller.requests().find((request) => request.method === "turn/start");
+      assert.propertyVal(start?.params, "permissions", "custom_profile");
+      assert.notProperty(start?.params, "sandboxPolicy");
     }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
 
