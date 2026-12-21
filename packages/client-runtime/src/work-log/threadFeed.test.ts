@@ -418,12 +418,16 @@ it("folds settled subagent wakes into the response that launched them", () => {
   const settled = rowIds("completed");
   expect(settled.filter((id) => id.startsWith("run-fold:"))).toEqual(["run-fold:run-1"]);
   // Each run's last reply stays, even under a long final answer.
-  for (const shown of ["launched", "ack-a", "final", "command-notice"]) {
+  for (const shown of ["launched", "wake-a", "ack-a", "wake-b", "final", "command-notice"]) {
     expect(settled.some((id) => id.includes(shown))).toBe(true);
   }
-  for (const hidden of ["item-command", "wake-a", "wake-b"]) {
-    expect(settled.some((id) => id.includes(hidden))).toBe(false);
-  }
+  expect(settled.some((id) => id.includes("item-command"))).toBe(false);
+  // A divider separates each wake from the reply above it; a notice within a run gets none.
+  expect(
+    feed.flatMap((entry) =>
+      entry.type === "activity-group" && entry.startsWake ? [entry.runId] : [],
+    ),
+  ).toEqual(["wake-a", "wake-b"]);
   expect(
     deriveThreadFeedPresentation(feed, latestRun("completed"), new Set()).find(
       (entry) => entry.id === "run-fold:run-1",

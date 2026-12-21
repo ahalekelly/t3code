@@ -610,6 +610,8 @@ type MessagesTimelineRowContent =
       groupedEntries: WorkLogEntry[];
       isExpandedToolGroup: boolean;
       displayLabel?: string;
+      /** Finished background work that started the agent again, so a divider sits above it. */
+      startsWake?: true;
     }
   | {
       kind: "work-live";
@@ -1084,6 +1086,21 @@ function responseBoundaryRunId(entry: TimelineEntry): RunId | null {
   return null;
 }
 
+/** A notification wakes the agent when it is its run's first input. */
+function timelineEntryStartsWake(
+  timelineEntries: ReadonlyArray<TimelineEntry>,
+  index: number,
+): boolean {
+  const entry = timelineEntries[index]!;
+  if (entry.kind !== "work" || entry.entry.itemType !== "notification") return false;
+  const { runId } = entry.entry;
+  // Subagent events don't count: a resumed subagent keeps its earlier place under the new run.
+  return (
+    runId != null &&
+    timelineEntries.findIndex((other) => responseBoundaryRunId(other) === runId) === index
+  );
+}
+
 // Group promptless restarts under the initiating prompt until settled.
 function lastResponseBoundaryIndex(timelineEntries: ReadonlyArray<TimelineEntry>): number {
   return timelineEntries.findLastIndex((entry, index) => {
@@ -1248,7 +1265,6 @@ function groupTimelineEntriesByTurn(
   let responseKey: RunId | null = null;
   let pendingBoundary: { createdAt: string; anchorEntryId: string } | null = null;
   const wakeTargetByRunId = new Map<RunId, RunId>();
-  const completedWakeIds = new Set<string>();
   const wakes = createSubagentWakeMatcher();
   let previousKey: RunId | null = null;
   for (const [index, entry] of timelineEntries.entries()) {
@@ -1262,15 +1278,6 @@ function groupTimelineEntriesByTurn(
       wakes.matches(wake.projectedItem?.item, previousKey)
     ) {
       wakeTargetByRunId.set(wake.runId, previousKey);
-      // The launching turn already shows the result for every matched task.
-      const item = wake.projectedItem?.item;
-      if (
-        item?.type === "notification" &&
-        item.outcome === "completed" &&
-        item.source.kind === "delegated_task"
-      ) {
-        completedWakeIds.add(entry.id);
-      }
     } else if (timelineEntryStartsResponse(entry)) {
       const nextEntry = timelineEntries[index + 1];
       pendingBoundary = nextEntry
@@ -1326,7 +1333,7 @@ function groupTimelineEntriesByTurn(
     }
     group.entries.push(entry);
   }
-  return { groupsByRunId, runlessKey, completedWakeIds };
+  return { groupsByRunId, runlessKey };
 }
 
 function turnGroupIsStreaming(group: TurnGroup): boolean {
@@ -1492,13 +1499,7 @@ function deriveTurnFolds(input: {
         continue;
       }
       if (timelineEntryFailedItem(entry) !== null) continue;
-      if (
-        entry.kind === "work" &&
-        entry.entry.itemType === "notification" &&
-        entry.entry.runId === runId
-      ) {
-        continue;
-      }
+      if (entry.kind === "work" && entry.entry.itemType === "notification") continue;
       if (entry.kind === "work" && entry.entry.questionAnswer !== undefined) continue;
       hiddenEntryIds.add(entry.id);
     }
@@ -2053,7 +2054,7 @@ export function deriveMessagesTimelineRows(
   if (foldsByAnchorEntryId.size > 0 || supersededFoldsByAnchorEntryId.size > 0) {
     for (const entry of timelineEntries) timelineEntryById.set(entry.id, entry);
   }
-  const collapsedEntryIds = new Set(turnGroups?.completedWakeIds);
+  const collapsedEntryIds = new Set<string>();
   const collapsedFoldMemberIds = new Set<string>();
   for (const fold of foldsByAnchorEntryId.values()) {
     if (!input.expandedRunIds?.has(fold.runId)) {
@@ -2517,7 +2518,9 @@ export function deriveMessagesTimelineRows(
     }
 
     if (timelineEntry.kind === "work") {
+      const startsWake = timelineEntryStartsWake(timelineEntries, index);
       if (
+        startsWake ||
         isPendingApproval(timelineEntry.entry) ||
         (timelineEntry.entry.itemType === "error" &&
           timelineEntry.entry.toolLifecycleStatus === "failed") ||
@@ -2534,6 +2537,7 @@ export function deriveMessagesTimelineRows(
           createdAt: timelineEntry.createdAt,
           groupedEntries: [timelineEntry.entry],
           isExpandedToolGroup: false,
+          ...(startsWake ? { startsWake } : {}),
         });
         continue;
       }
@@ -3407,6 +3411,7 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
       return (
         a.isExpandedToolGroup === bw.isExpandedToolGroup &&
         a.displayLabel === bw.displayLabel &&
+        a.startsWake === bw.startsWake &&
         Equal.equals(a.groupedEntries, bw.groupedEntries)
       );
     }
