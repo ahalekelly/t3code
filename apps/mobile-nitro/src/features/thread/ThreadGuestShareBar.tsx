@@ -72,7 +72,7 @@ export function ThreadGuestShareBar(props: {
   const expiresAt = share?.expiresAt;
 
   useEffect(() => {
-    if (expiresAt === undefined) return;
+    if (expiresAt === undefined || expiresAt === null) return;
     const timer = setTimeout(
       () => setExpiredAt(expiresAt),
       Math.max(0, Date.parse(expiresAt) - Date.now()),
