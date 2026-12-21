@@ -611,6 +611,9 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.toolCallVisibility !== DEFAULT_UNIFIED_SETTINGS.toolCallVisibility
       ? [gt`Tool calls in chat`]
       : []),
+    ...(settings.alwaysShowMessageActions !== DEFAULT_UNIFIED_SETTINGS.alwaysShowMessageActions
+      ? [gt`Always show message buttons`]
+      : []),
     ...(settings.openThreadsAtLastUserMessage !==
     DEFAULT_UNIFIED_SETTINGS.openThreadsAtLastUserMessage
       ? [gt`Open threads at your last message`]
@@ -751,6 +754,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       sideThreadOpenTarget: DEFAULT_UNIFIED_SETTINGS.sideThreadOpenTarget,
       fileLinkOpenTarget: DEFAULT_UNIFIED_SETTINGS.fileLinkOpenTarget,
       toolCallVisibility: DEFAULT_UNIFIED_SETTINGS.toolCallVisibility,
+      alwaysShowMessageActions: DEFAULT_UNIFIED_SETTINGS.alwaysShowMessageActions,
       openThreadsAtLastUserMessage: DEFAULT_UNIFIED_SETTINGS.openThreadsAtLastUserMessage,
       screenReaderAnnouncements: DEFAULT_UNIFIED_SETTINGS.screenReaderAnnouncements,
       screenReaderWindowTitle: DEFAULT_UNIFIED_SETTINGS.screenReaderWindowTitle,
@@ -1646,6 +1650,35 @@ export function ChatSettingsPanel() {
                 updateSettings({ openThreadsAtLastUserMessage: Boolean(checked) })
               }
               aria-label={gt`Open threads at your last message`}
+            />
+          }
+        />
+      </SettingsSection>
+
+      <SettingsSection id="messages" title={gt`Messages`}>
+        <SettingsRow
+          {...setting("always-show-message-actions")}
+          description={gt`Show each message's time and buttons, such as copy and fork, without hovering over it.`}
+          resetAction={
+            settings.alwaysShowMessageActions !==
+            DEFAULT_UNIFIED_SETTINGS.alwaysShowMessageActions ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset always show message buttons to default`}
+                onClick={() =>
+                  updateSettings({
+                    alwaysShowMessageActions: DEFAULT_UNIFIED_SETTINGS.alwaysShowMessageActions,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <Switch
+              checked={settings.alwaysShowMessageActions}
+              onCheckedChange={(checked) =>
+                updateSettings({ alwaysShowMessageActions: Boolean(checked) })
+              }
+              aria-label={gt`Always show message buttons`}
             />
           }
         />
