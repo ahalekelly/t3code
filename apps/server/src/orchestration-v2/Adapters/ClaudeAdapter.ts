@@ -5894,6 +5894,10 @@ interface ActiveClaudeTurnContext {
   // Set as finalization starts: a steer admitted later would stay pending
   // forever, so it fails and the orchestrator follows up instead.
   steersClosed: boolean;
+  // Open from the root message's first text block to its end. Claude Code aborts a
+  // streaming response when a "next" message arrives, so steers wait for this to
+  // close. Thinking before any text may still be cut, which keeps steers prompt.
+  textStreamEnd: Deferred.Deferred<void> | null;
   // Ledger growth of the steered segments; undefined once any segment's growth is unknown.
   steeredLedgerUsage: ClaudeLedgerUsage | undefined;
   readonly rootModels: Set<string>;
@@ -10886,6 +10890,12 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           yield* assistantDeltas.flushTurn(context.nativeTurnId);
         });
 
+        const endTextStream = Effect.fnUntraced(function* (context: ActiveClaudeTurnContext) {
+          if (context.textStreamEnd === null) return;
+          yield* Deferred.succeed(context.textStreamEnd, undefined);
+          context.textStreamEnd = null;
+        });
+
         const endToolCalls = Effect.fnUntraced(function* (input: {
           readonly context: ActiveClaudeTurnContext | null;
           readonly toolCalls: ReadonlyArray<ActiveClaudeToolCall>;
@@ -11156,6 +11166,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               ? { ...requested, status: "failed" as const, failure: retryBudgetFailure }
               : requested;
           input.context.steersClosed = true;
+          yield* endTextStream(input.context);
           if ((yield* Ref.get(activeTurn))?.providerTurnId === input.context.providerTurnId) {
             yield* reportStartupPhase(undefined);
           }
@@ -12802,6 +12813,10 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           if (message.type === "stream_event" && !message.parent_tool_use_id) {
             const event = message.event;
             const reasoning = context.reasoning;
+            if (event.type === "message_start" || event.type === "message_stop") {
+              // A retried request starts again without stopping the failed one.
+              yield* endTextStream(context);
+            }
             if (event.type === "message_start") {
               reasoning.messageId = event.message.id;
               reasoning.streamBlocks.clear();
@@ -12849,6 +12864,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               reasoning.messageId !== null
             ) {
               const assistant = context.assistant;
+              context.textStreamEnd ??= yield* Deferred.make<void>();
               const index = assistant.nextBlockIndex.get(reasoning.messageId) ?? 0;
               assistant.nextBlockIndex.set(reasoning.messageId, index + 1);
               const itemId = `${reasoning.messageId}:text:${index}`;
@@ -16085,6 +16101,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               nativeSessionTitle: null,
               steeredSegmentUsage: [],
               steersClosed: false,
+              textStreamEnd: null,
               steeredLedgerUsage: { inputTokens: 0, outputTokens: 0 },
               rootModels: new Set(),
               subagentsByTaskId: new Map(),
@@ -16632,7 +16649,10 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             if (liveSteerSelection !== undefined) {
               yield* applySelectionLive(existing, liveSteerSelection);
             }
-            // The turn can end while the message is prepared or the selection changes.
+            while (currentTurn.textStreamEnd !== null) {
+              yield* Deferred.await(currentTurn.textStreamEnd);
+            }
+            // The turn can end while the message is prepared, the selection changes, or the reply finishes.
             // A steer offered then would start a new turn the orchestrator never
             // asked for, so the steer fails and the orchestrator starts the follow-up turn.
             if (
