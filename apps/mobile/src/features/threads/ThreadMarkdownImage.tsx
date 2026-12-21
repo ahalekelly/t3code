@@ -120,6 +120,8 @@ export function ThreadMarkdownImageView(props: {
   readonly alt: string | null;
   readonly knownSize?: { readonly width: number; readonly height: number } | undefined;
   readonly format?: "svg";
+  /** Fixes the width, and renders nothing once the file is gone. */
+  readonly thumbnailWidth?: number | undefined;
   readonly actionsSource?: MediaActionsSource;
   readonly onPressPreview: (source: FilePreviewSource) => void;
 }) {
@@ -158,6 +160,9 @@ export function ThreadMarkdownImageView(props: {
     props.unavailable ||
     (props.uri !== null && failure.uri === props.uri && failure.failed) ||
     AsyncResult.isFailure(svg);
+  if (failed && props.thumbnailWidth !== undefined && props.unavailableDetail === undefined) {
+    return null;
+  }
   const placeholderWidth: ViewStyle["width"] =
     availableWidth > 0 ? Math.min(availableWidth, MARKDOWN_IMAGE_MAX_WIDTH) : "100%";
   const frameStyle: ViewStyle = displaySize ?? { width: placeholderWidth, aspectRatio: 16 / 9 };
@@ -165,7 +170,12 @@ export function ThreadMarkdownImageView(props: {
   return (
     <View
       onLayout={(event) => setMeasuredWidth(event.nativeEvent.layout.width)}
-      style={{ alignSelf: "stretch", gap: 6 }}
+      style={{
+        ...(props.thumbnailWidth === undefined
+          ? { alignSelf: "stretch" }
+          : { width: props.thumbnailWidth }),
+        gap: 6,
+      }}
     >
       {props.uri === null || failed ? (
         <MediaActionsMenu media={mediaActions}>
@@ -320,6 +330,7 @@ export function ThreadMarkdownImage(props: {
   /** The size its message recorded, used until the asset URL brings the file's own. */
   readonly storedSize?: { readonly width: number; readonly height: number } | undefined;
   readonly srcFragment?: string;
+  readonly thumbnailWidth?: number | undefined;
   readonly actionsSource?: MediaActionsSource;
   readonly onPressPreview: (source: FilePreviewSource) => void;
 }) {
@@ -374,6 +385,7 @@ export function ThreadMarkdownImage(props: {
           : undefined
       }
       alt={props.alt}
+      thumbnailWidth={props.thumbnailWidth}
       actionsSource={props.actionsSource}
       onPressPreview={(source) => {
         const { uri: _uri, ...rest } = source as FilePreviewSource & { uri?: string };
