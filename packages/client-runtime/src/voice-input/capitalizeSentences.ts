@@ -1,6 +1,6 @@
 const ENDS_SENTENCE = /(?:(?<!\.)\.|[?!])["”’)\]]*$/;
 const ABBREVIATION =
-  /^["“(]*(?:(?:\p{L}\.){2,}|(?:mr|mrs|ms|dr|st|jr|sr|prof|vs|etc|inc|ltd|corp|co|dept|approx|ave|ft|lb|oz|min|hr)\.)$/iu;
+  /^["“(]*(?:(?:\p{L}\.){2,}|(?:mr|mrs|ms|dr|st|jr|sr|prof|vs|etc|inc|ltd|corp|co|dept|approx|ave|ft|lb|oz|min|hr)\.)["”’)\]]*$/iu;
 // iPhone, claude.ai, me@example.com
 const KEEPS_CASE = /\p{L}.*\p{Lu}|[@/]|\.\p{L}/u;
 
