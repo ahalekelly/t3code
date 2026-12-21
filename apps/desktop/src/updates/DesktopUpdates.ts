@@ -1,4 +1,5 @@
 import {
+  DESKTOP_PROVIDER_WORK_PATH,
   DESKTOP_UPDATE_RESTART_MARKER_FILE,
   DESKTOP_UPDATE_IN_PROGRESS_MARKER_FILE,
   DESKTOP_UPDATE_IN_PROGRESS_TTL_MS,
@@ -9,8 +10,11 @@ import {
   type DesktopUpdateCheckResult,
   type DesktopUpdateState,
 } from "@t3tools/contracts";
+import { currentDesktopBootstrapToken } from "@t3tools/shared/desktopBootstrapToken";
 import { errorTag } from "@t3tools/shared/observability";
 import * as Cause from "effect/Cause";
+import * as Clock from "effect/Clock";
+import * as Mac from "effect/crypto/Mac";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
@@ -28,6 +32,9 @@ import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import { msg } from "gt-i18n";
 
 import * as DesktopBackendManager from "../backend/DesktopBackendManager.ts";
@@ -70,6 +77,9 @@ const CHANNEL_CHANGE_RETRIES = 30;
 const AUTO_UPDATE_STARTUP_DELAY = "15 seconds";
 const AUTO_UPDATE_POLL_INTERVAL = "1 hour";
 const AUTO_UPDATE_RETRY_DELAY = "2 minutes";
+const AUTO_INSTALL_POLL_INTERVAL = "5 minutes";
+const AUTO_INSTALL_INPUT_IDLE_SECONDS = 5 * 60;
+const AUTO_INSTALL_RELEASE_AGE_MS = 24 * 60 * 60_000;
 const DOWNLOAD_RETRY_DELAY_MS = 24 * 60 * 60_000;
 const DOWNLOAD_HISTORY_LIMIT = 8;
 const UPDATE_CHECK_WAIT = Duration.seconds(90);
@@ -421,6 +431,8 @@ export const make = Effect.gen(function* () {
   const desktopState = yield* DesktopState.DesktopState;
   const electronUpdater = yield* ElectronUpdater.ElectronUpdater;
   const powerMonitor = yield* ElectronPowerMonitor.ElectronPowerMonitor;
+  const mac = yield* Mac.Mac;
+  const httpClient = yield* HttpClient.HttpClient;
   const electronWindow = yield* ElectronWindow.ElectronWindow;
   const environment = yield* DesktopEnvironment.DesktopEnvironment;
   const fileSystem = yield* FileSystem.FileSystem;
@@ -436,6 +448,9 @@ export const make = Effect.gen(function* () {
   const finishedUpdateActions = yield* PubSub.unbounded<UpdateAction>();
   const updaterConfiguredRef = yield* Ref.make(false);
   const lastCheckFailedRef = yield* Ref.make(false);
+  const latestOfferRef = yield* Ref.make(
+    Option.none<Pick<typeof UpdateInfo.Type, "version" | "releaseDate">>(),
+  );
   const lastLoggedDownloadMilestoneRef = yield* Ref.make(-1);
   const notAppliedVersionRef = yield* Ref.make(Option.none<string>());
   let previousInstallTarget: string | undefined;
@@ -647,6 +662,7 @@ export const make = Effect.gen(function* () {
   ) {
     const restoreDowngrade = yield* electronUpdater.allowDowngrade;
     if (allowDowngrade && !manualInstall) yield* electronUpdater.setAllowDowngrade(true);
+    yield* Ref.set(latestOfferRef, Option.none());
     return yield* electronUpdater
       .checkForUpdates(manualInstall)
       .pipe(
@@ -1063,7 +1079,10 @@ export const make = Effect.gen(function* () {
   });
 
   let preparingInstall: { error: Option.Option<unknown> } | undefined;
-  const installDownloadedUpdate = (expectedVersion?: string) =>
+  const installDownloadedUpdate = (
+    expectedVersion: string | undefined,
+    canInstall: Effect.Effect<boolean>,
+  ) =>
     Effect.scoped(
       Effect.gen(function* () {
         const admission = yield* admitAfterCheck(
@@ -1100,6 +1119,14 @@ export const make = Effect.gen(function* () {
           return { accepted: false, completed: false, failed: false };
         }
 
+        const eligible = yield* canInstall.pipe(
+          Effect.onExit((exit) =>
+            Exit.isSuccess(exit) && exit.value ? Effect.void : finishUpdateAction("install"),
+          ),
+        );
+        if (!eligible) {
+          return { accepted: false, completed: false, failed: false };
+        }
         yield* Ref.set(desktopState.quitting, true);
         yield* Ref.set(installRunningBackendsRef, []);
 
@@ -1205,6 +1232,7 @@ export const make = Effect.gen(function* () {
 
   const installWithExpectedVersion = Effect.fn("desktop.updates.install")(function* (
     expectedVersion?: string,
+    canInstall = Effect.succeed(true),
   ) {
     if (yield* Ref.get(desktopState.quitting)) {
       return {
@@ -1235,13 +1263,108 @@ export const make = Effect.gen(function* () {
         };
       }
     }
-    const result = yield* installDownloadedUpdate(expectedVersion ?? retainedVersion ?? undefined);
+    const result = yield* installDownloadedUpdate(
+      expectedVersion ?? retainedVersion ?? undefined,
+      canInstall,
+    );
     return {
       accepted: result.accepted,
       completed: result.completed,
       failed: result.failed,
       state: yield* Ref.get(updateStateRef),
     };
+  });
+
+  const backendsAreIdle = Effect.gen(function* () {
+    const instances = yield* pool.list;
+    const idle = yield* Effect.forEach(
+      instances,
+      (instance) =>
+        Effect.gen(function* () {
+          const snapshot = yield* instance.snapshot;
+          if (!snapshot.desiredRunning) return Option.isNone(snapshot.activePid);
+          if (!snapshot.ready) return false;
+          const backend = yield* instance.currentConfig;
+          if (Option.isNone(backend)) return false;
+          const { bootstrap, httpBaseUrl } = backend.value;
+          if (bootstrap.desktopBootstrapSecret === undefined) return false;
+          const credential = yield* currentDesktopBootstrapToken(
+            bootstrap.desktopBootstrapSecret,
+            yield* Clock.currentTimeMillis,
+          );
+          const busy = yield* HttpClientRequest.get(
+            new URL(DESKTOP_PROVIDER_WORK_PATH, httpBaseUrl).href,
+          ).pipe(
+            HttpClientRequest.bearerToken(credential),
+            HttpClient.filterStatusOk(httpClient).execute,
+            Effect.flatMap(HttpClientResponse.schemaBodyJson(Schema.Boolean)),
+          );
+          return !busy && (yield* instance.currentConfig) === backend;
+        }),
+      { concurrency: "unbounded" },
+    );
+    const current = yield* pool.list;
+    return (
+      idle.every(Boolean) &&
+      current.length === instances.length &&
+      current.every((instance) => instances.includes(instance))
+    );
+  }).pipe(
+    Effect.provideService(Mac.Mac, mac),
+    Effect.provideService(HttpClient.HttpClient, httpClient),
+    Effect.timeout("5 seconds"),
+    Effect.catch((cause) =>
+      logUpdaterWarning("Could not check backend activity before updating.", {
+        cause: errorTag(cause),
+      }).pipe(Effect.as(false)),
+    ),
+  );
+
+  const inputIsIdle = powerMonitor.getSystemIdleTime.pipe(
+    Effect.map((seconds) => seconds >= AUTO_INSTALL_INPUT_IDLE_SECONDS),
+  );
+
+  const releaseIsEligible = Effect.fn("desktop.updates.releaseIsEligible")(function* (
+    version: string,
+  ) {
+    const latest = yield* Ref.get(latestOfferRef);
+    return (
+      Option.isSome(latest) &&
+      latest.value.version === version &&
+      latest.value.releaseDate !== undefined &&
+      (yield* Clock.currentTimeMillis) - Date.parse(latest.value.releaseDate) >=
+        AUTO_INSTALL_RELEASE_AGE_MS
+    );
+  });
+
+  const installIfIdle = Effect.gen(function* () {
+    const state = yield* Ref.get(updateStateRef);
+    const version = state.downloadedVersion;
+    if (
+      state.status !== "downloaded" ||
+      version === null ||
+      version === previousInstallTarget ||
+      compareSemverVersions(version, environment.appVersion) <= 0 ||
+      !(yield* releaseIsEligible(version)) ||
+      !(yield* inputIsIdle) ||
+      !(yield* backendsAreIdle) ||
+      !(yield* checkForUpdates("idle-install")) ||
+      (yield* Ref.get(lastCheckFailedRef))
+    ) {
+      return;
+    }
+
+    yield* installWithExpectedVersion(
+      version,
+      Effect.gen(function* () {
+        return (
+          (yield* releaseIsEligible(version)) &&
+          (yield* backendsAreIdle) &&
+          (yield* inputIsIdle) &&
+          !(yield* Ref.get(desktopState.quitting))
+        );
+      }),
+    );
   });
 
   // A check can fire before the network is back, as right after a wake. It gets one retry.
@@ -1318,6 +1441,10 @@ export const make = Effect.gen(function* () {
             yield* Ref.set(lastLoggedDownloadMilestoneRef, -1);
             return;
           }
+          yield* Ref.set(
+            latestOfferRef,
+            Option.some({ version: info.version, releaseDate: info.releaseDate }),
+          );
           if (isOffered(state) && state.availableVersion === info.version) return;
           // A lagging mirror can offer a build newer than the app but older than its download.
           if (
@@ -1375,6 +1502,7 @@ export const make = Effect.gen(function* () {
   });
 
   const handleUpdateNotAvailable = Effect.gen(function* () {
+    yield* Ref.set(latestOfferRef, Option.none());
     const checkedAt = yield* currentIsoTimestamp;
     const state = yield* Ref.get(updateStateRef);
     yield* setState(yield* noOfferState(state, checkedAt));
@@ -1626,6 +1754,14 @@ export const make = Effect.gen(function* () {
       });
 
       yield* startUpdatePollers;
+      yield* Effect.sleep(AUTO_INSTALL_POLL_INTERVAL).pipe(
+        Effect.andThen(installIfIdle),
+        Effect.catchCause((cause) =>
+          logUpdaterWarning("Unattended update install failed.", { cause: Cause.pretty(cause) }),
+        ),
+        Effect.forever,
+        Effect.forkScoped,
+      );
     }).pipe(Effect.withSpan("desktop.updates.configure")),
     setChannel: Effect.fn("desktop.updates.setChannel")(function* (
       nextChannel: DesktopUpdateChannel,
