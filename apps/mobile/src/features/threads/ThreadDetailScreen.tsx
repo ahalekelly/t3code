@@ -1309,7 +1309,7 @@ function ThreadDetailBody(
   useAnimatedReaction(
     () => composerRowHeight.get(),
     (height, previous) => {
-      if (!questionInFlow && previous !== null && height !== previous) measureComposerOverlay();
+      if (!questionInFlow && height !== previous) measureComposerOverlay();
     },
     [questionInFlow],
   );
