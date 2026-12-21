@@ -9,15 +9,15 @@ import {
 describe("microphonePriority", () => {
   it("builds default orders for iOS (with CarPlay) and Android (without CarPlay)", () => {
     expect(microphoneOrder([], "ios")).toEqual([
+      { kind: "carPlay" },
+      { kind: "builtIn" },
       { kind: "wired" },
       { kind: "bluetooth" },
-      { kind: "builtIn" },
-      { kind: "carPlay" },
     ]);
     expect(microphoneOrder([], "android")).toEqual([
+      { kind: "builtIn" },
       { kind: "wired" },
       { kind: "bluetooth" },
-      { kind: "builtIn" },
     ]);
   });
 
@@ -28,11 +28,11 @@ describe("microphonePriority", () => {
       { uid: "builtin", name: "iPhone Microphone", type: "MicrophoneBuiltIn" },
     ]);
     expect(updated).toEqual([
+      { kind: "carPlay" },
+      { kind: "builtIn" },
       { kind: "wired" },
       { kind: "bluetooth", uid: "bt-1", name: "AirPods Pro" },
       { kind: "bluetooth" },
-      { kind: "builtIn" },
-      { kind: "carPlay" },
     ]);
   });
 
