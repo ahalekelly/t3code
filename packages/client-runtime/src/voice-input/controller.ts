@@ -13,6 +13,7 @@ import {
   type PreparedVoiceTranscription,
   type VoiceTranscriber,
 } from "./transcription.ts";
+import { repairSentenceBreaks } from "./sentenceBreaks.ts";
 import { msg, type M } from "gt-i18n";
 
 const isVoiceTranscriptionError = Schema.is(VoiceTranscriptionError);
@@ -784,6 +785,8 @@ export class VoiceInputController {
         return;
       }
       if (!this.isCurrent(operationToken)) return;
+      if (/^(?:en|auto)\b/i.test(transcription.locale))
+        transcript = repairSentenceBreaks(transcript);
 
       const postProcessingAbortController = new AbortController();
       const cleanup =
