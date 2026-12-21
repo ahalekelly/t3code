@@ -1,4 +1,5 @@
 import { useGT, useMessages } from "gt-react";
+import { CheckIcon, XIcon } from "lucide-react";
 import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
 
@@ -12,7 +13,7 @@ import {
 import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Spinner } from "../ui/spinner";
-import { resolveSpeechPresentation, StopGlyph, useQuietNoSpeech } from "./ComposerSpeechButton";
+import { resolveSpeechPresentation, useQuietNoSpeech } from "./ComposerSpeechButton";
 import { VoiceInputErrorPill } from "./VoiceInputErrorPill";
 import { VOICE_LEVEL_PILL_METER, VOICE_LEVEL_PILL_SURFACE } from "./VoiceInputPill";
 import { VoiceLevelLine } from "./VoiceLevelLine";
@@ -50,6 +51,23 @@ export function GlobalVoiceInputIndicator({ hidden = false }: { hidden?: boolean
           "origin-top transition-[opacity,translate,scale] duration-260 ease-out starting:-translate-y-[3px] starting:scale-94 starting:opacity-0 motion-reduce:transition-none",
         )}
       >
+        {state.phase === "error" ? null : (
+          <SharedTooltipTrigger
+            render={
+              <Button
+                type="button"
+                size="icon-sm-pill"
+                variant="ghost"
+                aria-label={gt`Cancel dictation`}
+                onClick={() => session.cancel()}
+                className="shrink-0"
+              />
+            }
+            label={gt`Cancel dictation`}
+          >
+            <XIcon />
+          </SharedTooltipTrigger>
+        )}
         {state.phase === "error" ? (
           <Button
             type="button"
@@ -116,7 +134,7 @@ export function GlobalVoiceInputIndicator({ hidden = false }: { hidden?: boolean
             }
             label={gt`Stop voice input`}
           >
-            <StopGlyph />
+            <CheckIcon />
           </SharedTooltipTrigger>
         ) : (
           <span
