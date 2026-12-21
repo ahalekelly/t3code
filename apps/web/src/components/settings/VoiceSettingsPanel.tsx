@@ -524,7 +524,13 @@ function ProjectDictionaryRow() {
   const setting = useSearchableSetting();
   const gt = useGT();
   const scope = useOptionalSettingsScope();
-  const words = useScopedSettings((settings) => settings.speechProjectCustomWords);
+  const projectId = scope?.target?.projectId ?? null;
+  // A project's resolved words include the shared ones, so edit only its own.
+  const words = useScopedSettings((settings) =>
+    projectId === null
+      ? settings.speechProjectCustomWords
+      : settings.projectSettingsOverrides[projectId]?.speechProjectCustomWords,
+  );
   const updateScopedSettings = useUpdateScopedSettings();
   if (scope === null) return null;
   const isProjectScope = scope.scope.kind === "project" || scope.scope.kind === "checkout";
@@ -536,14 +542,14 @@ function ProjectDictionaryRow() {
       title={isProjectScope ? gt`Project dictionary` : gt`Shared dictionary`}
       description={
         isProjectScope
-          ? gt`Used by everyone who dictates in ${{ label: scope.scope.label }}.`
+          ? gt`Added to the shared dictionary for everyone who dictates in ${{ label: scope.scope.label }}.`
           : gt`Used by everyone who dictates on this environment.`
       }
     >
       <div className="mt-3 pb-2">
         <DictionaryEditor
           label={isProjectScope ? gt`project dictionary` : gt`shared dictionary`}
-          words={words}
+          words={words ?? []}
           disabled={scope.connectedEnvironments.length === 0}
           onChange={(next) => updateScopedSettings({ speechProjectCustomWords: next })}
         />
