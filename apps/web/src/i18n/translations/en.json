@@ -2,6 +2,7 @@
   "a412efdadf33bfca": "This model accepts audio. You can turn on raw audio in Voice settings.",
   "86e2b95d33827ca8": "Voice settings",
   "e530f384a0d19632": "Cancel dictation",
+  "e32f7a85c8c4d55c": "Running in background",
   "fb3692e31c480e22": "Record audio",
   "e5b62c3f63ffccc9": "Attach a recording instead of transcribing it when the model supports audio.",
   "50b334d6f70f8d11": "Raw audio",
@@ -23604,5 +23605,6 @@
   "d59c97f2a236ec11": ["Stop watching ", ["key"]],
   "0e523f2dbfc00b64": ["Actions for ", ["key"]],
   "bc550634eccd415f": "Watching: the agent wakes when someone else comments or the issue closes or reopens",
-  "7aaa92e74a236df9": "Watching: the agent wakes when someone else comments or the issue closes or reopens. Click to stop."
+  "7aaa92e74a236df9": "Watching: the agent wakes when someone else comments or the issue closes or reopens. Click to stop.",
+  "b85675e2a7539063": "Stop all"
 }

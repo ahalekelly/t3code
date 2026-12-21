@@ -2,6 +2,7 @@
   "a412efdadf33bfca": "Este modelo aceita áudio. Você pode ativar o áudio original nas configurações de voz.",
   "86e2b95d33827ca8": "Configurações de voz",
   "e530f384a0d19632": "Cancelar ditado",
+  "e32f7a85c8c4d55c": "Running in background",
   "fb3692e31c480e22": "Gravar áudio",
   "e5b62c3f63ffccc9": "Anexe a gravação sem transcrevê-la quando o modelo aceitar áudio.",
   "50b334d6f70f8d11": "Áudio original",
@@ -23917,5 +23918,6 @@
   "d59c97f2a236ec11": ["Parar de acompanhar ", ["key"]],
   "0e523f2dbfc00b64": ["Ações do ", ["key"]],
   "bc550634eccd415f": "Acompanhando: o agente é ativado quando outra pessoa comenta ou a issue é fechada ou reaberta",
-  "7aaa92e74a236df9": "Acompanhando: o agente é ativado quando outra pessoa comenta ou a issue é fechada ou reaberta. Clique para parar."
+  "7aaa92e74a236df9": "Acompanhando: o agente é ativado quando outra pessoa comenta ou a issue é fechada ou reaberta. Clique para parar.",
+  "b85675e2a7539063": "Parar tudo"
 }
