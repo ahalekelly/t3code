@@ -37,6 +37,9 @@ function LinkedThreadEntry(props: { readonly entry: ThreadFeedEntry }) {
   if (entry.type === "activity-group") {
     return (
       <View layout={{ gap: 6 }}>
+        {entry.startsWake ? (
+          <View layout={{ height: 1 }} style={{ background: theme.separator }} />
+        ) : null}
         {entry.activities.map((activity) => (
           <Text
             key={activity.id}

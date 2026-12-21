@@ -273,6 +273,8 @@ type ThreadFeedEntryContent =
       readonly createdAt: string;
       readonly runId: RunId | null;
       readonly activities: ReadonlyArray<ThreadFeedActivity>;
+      /** Finished background work that started the agent again, so a divider sits above it. */
+      readonly startsWake?: true;
     }
   | {
       readonly type: "work-toggle";
@@ -1257,16 +1259,19 @@ function groupAdjacentActivities(
   entries: ReadonlyArray<RawThreadFeedEntry>,
   childrenByRun: ReadonlyMap<RunId, ReadonlySet<string>>,
   activeAttemptId: RunAttemptId | undefined,
+  prefix: ReadonlyArray<ThreadFeedEntry>,
   onRestart?: (entryIndex: number, groupedLength: number) => void,
 ): ThreadFeedEntry[] {
   const grouped: ThreadFeedEntry[] = [];
   let firstActivityEntry: Extract<RawThreadFeedEntry, { readonly type: "activity" }> | null = null;
   let openGroupActivities: ThreadFeedActivity[] = [];
+  let openGroupStartsWake = false;
   const flushGroup = () => {
     if (firstActivityEntry === null) return;
     const cached = activityGroupsCache.get(firstActivityEntry.activity);
     if (
       cached &&
+      (cached.startsWake ?? false) === openGroupStartsWake &&
       cached.activities.length === openGroupActivities.length &&
       cached.activities.every((activity, index) => activity === openGroupActivities[index])
     ) {
@@ -1278,12 +1283,14 @@ function groupAdjacentActivities(
         createdAt: firstActivityEntry.createdAt,
         runId: firstActivityEntry.runId,
         activities: openGroupActivities,
+        ...(openGroupStartsWake ? { startsWake: true } : {}),
       };
       activityGroupsCache.set(firstActivityEntry.activity, group);
       grouped.push(group);
     }
     firstActivityEntry = null;
     openGroupActivities = [];
+    openGroupStartsWake = false;
   };
 
   for (let entryIndex = 0; entryIndex < entries.length; entryIndex += 1) {
@@ -1317,7 +1324,19 @@ function groupAdjacentActivities(
       continue;
     }
 
+    // A notification wakes the agent when it is its run's first input. A resumed subagent
+    // keeps its earlier place under the new run, so subagent groups don't count.
+    const isEarlierInRun = (earlier: ThreadFeedEntry) =>
+      feedEntryRunId(earlier) === entry.runId && !isAgentGroup(earlier);
+    const startsWake: boolean =
+      entry.activity.projectedItem.item.type === "notification" &&
+      entry.runId !== null &&
+      (firstActivityEntry?.runId !== entry.runId ||
+        firstActivityEntry.activity.projectedItem.item.type === "subagent") &&
+      !grouped.some(isEarlierInRun) &&
+      !prefix.some(isEarlierInRun);
     const isStandaloneActivity =
+      startsWake ||
       entry.activity.workEntry.questionAnswer !== undefined ||
       entry.activity.projectedItem.item.type === "compaction" ||
       entry.activity.projectedItem.item.type === "handoff" ||
@@ -1341,6 +1360,7 @@ function groupAdjacentActivities(
       flushGroup();
     }
     firstActivityEntry ??= entry;
+    openGroupStartsWake = startsWake;
     openGroupActivities.push(entry.activity);
     if (isStandaloneActivity || entry.activity.prominent) {
       flushGroup();
@@ -1584,7 +1604,7 @@ function separateSubagentWakeRunIds(latestRun: ThreadFeedLatestRun | null): Read
 
 /**
  * Groups each run's output under the run it folds with. Also returns the last prompt's runless key
- * and the settled subagent wakes that fold with the response above them.
+ * and the run each settled subagent wake folds with.
  */
 function groupFeedEntriesByRun(
   feed: ReadonlyArray<ThreadFeedEntry>,
@@ -1593,7 +1613,6 @@ function groupFeedEntriesByRun(
   groupsByRunId: Map<RunId, FeedRunGroup>;
   runlessKey: RunId | null;
   wakeTargetByRunId: ReadonlyMap<RunId, RunId>;
-  wakeEntryIds: ReadonlySet<string>;
 } {
   const promptIndexByRunId = new Map<RunId, number>();
   for (const [index, entry] of feed.entries()) {
@@ -1612,7 +1631,6 @@ function groupFeedEntriesByRun(
   let responseKey: RunId | null = null;
   let pendingUserBoundary: string | null = null;
   const wakeTargetByRunId = new Map<RunId, RunId>();
-  const wakeEntryIds = new Set<string>();
   const wakes = createSubagentWakeMatcher();
   let previousKey: RunId | null = null;
   for (const [index, entry] of feed.entries()) {
@@ -1644,7 +1662,6 @@ function groupFeedEntriesByRun(
       wakes.matches(entry.activities[0]?.projectedItem.item, previousKey)
     ) {
       wakeTargetByRunId.set(ownRunId, previousKey);
-      wakeEntryIds.add(entry.id);
     }
     // Resumed subagents keep their original turn position and fold, leaving later run folds under their own prompts.
     const resolvedRunId =
@@ -1678,7 +1695,7 @@ function groupFeedEntriesByRun(
     }
     group.entries.push(entry);
   }
-  return { groupsByRunId, runlessKey, wakeTargetByRunId, wakeEntryIds };
+  return { groupsByRunId, runlessKey, wakeTargetByRunId };
 }
 
 function feedRunGroupIsStreaming(group: FeedRunGroup): boolean {
@@ -1727,7 +1744,7 @@ function deriveThreadFeedRunFolds(
   retainedAnswerIds: ReadonlySet<string>,
   foldAgents: boolean,
 ): ReadonlyMap<string, ThreadFeedRunFold> {
-  const { groupsByRunId, runlessKey, wakeEntryIds } = groupFeedEntriesByRun(
+  const { groupsByRunId, runlessKey } = groupFeedEntriesByRun(
     feed,
     separateSubagentWakeRunIds(latestRun),
   );
@@ -1779,7 +1796,7 @@ function deriveThreadFeedRunFolds(
           return (
             !(entry.type === "message" && retainedAnswerIds.has(entry.message.id)) &&
             entry.id !== visibleCompactionId &&
-            (!staysOutOfFold(entry) || wakeEntryIds.has(entry.id))
+            !staysOutOfFold(entry)
           );
         })
         .map((entry) => entry.id),
@@ -3678,6 +3695,7 @@ export function buildThreadFeed(
     entries,
     delegatedChildrenByRun,
     options?.attempts?.findLast((attempt) => attempt.status === "running")?.id,
+    prefix,
     // Anchored messages shift entries away from their rows; such a build is not reused.
     anchoredMessages.length > 0
       ? undefined
