@@ -458,6 +458,7 @@ function isFreshRow(createdAt: string): boolean {
 const WORK_ROW_HEIGHT = THREAD_WORK_ROW_MIN_HEIGHT;
 const WORK_ROW_GAP = 1;
 const WORK_LOG_BOTTOM_MARGIN = 3.5;
+const WAKE_DIVIDER = { height: 1, marginBottom: 8 } as const;
 const WORK_GROUP_MAX_HEIGHT = 256;
 const WORK_GROUP_EDGE_FADE_HEIGHT = 12;
 
@@ -473,18 +474,20 @@ function workLogRowsHeight(
 export function collapsedWorkLogHeight(
   activities: ReadonlyArray<ThreadFeedActivity>,
   continues = false,
+  startsWake = false,
 ): number {
-  const bottomMargin = continues ? 0 : WORK_LOG_BOTTOM_MARGIN;
+  const margins =
+    (continues ? 0 : WORK_LOG_BOTTOM_MARGIN) +
+    (startsWake ? WAKE_DIVIDER.height + WAKE_DIVIDER.marginBottom : 0);
   if (activities.length === 0) {
     return 0;
   }
   if (activities[0]?.projectedItem.item.type === "subagent") {
-    return bottomMargin + WORK_ROW_HEIGHT;
+    return margins + WORK_ROW_HEIGHT;
   }
   const height = workLogRowsHeight(activities);
   return (
-    bottomMargin +
-    (activities[0]?.groupedToolDetail ? Math.min(height, WORK_GROUP_MAX_HEIGHT) : height)
+    margins + (activities[0]?.groupedToolDetail ? Math.min(height, WORK_GROUP_MAX_HEIGHT) : height)
   );
 }
 
@@ -495,6 +498,7 @@ export type RenderReasoning = (
 
 interface ThreadWorkLogProps {
   readonly continuesWorkLog?: boolean | undefined;
+  readonly startsWake?: boolean | undefined;
   readonly activities: ReadonlyArray<ThreadFeedActivity>;
   readonly anchorKey: string;
   readonly detailRef?: ScopedThreadRef | null | undefined;
@@ -587,6 +591,7 @@ export function ThreadWorkLog(props: ThreadWorkLogProps) {
 
   return (
     <WorkLogBlock continues={props.continuesWorkLog}>
+      {props.startsWake ? <View className="bg-separator" style={WAKE_DIVIDER} /> : null}
       {props.activities[0]?.groupedToolDetail ? (
         <ThreadWorkGroupList
           activities={props.activities}
@@ -1028,6 +1033,7 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
   props: Omit<
     ThreadWorkLogProps,
     | "continuesWorkLog"
+    | "startsWake"
     | "activities"
     | "copiedRowId"
     | "edgeFadeColor"
