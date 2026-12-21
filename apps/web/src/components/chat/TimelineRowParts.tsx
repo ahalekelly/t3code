@@ -3,6 +3,7 @@ import { createContext, type ReactNode } from "react";
 import { cn } from "~/lib/utils";
 import { type TimestampFormat } from "@t3tools/contracts/settings";
 import { formatChatTimestampTooltip, formatDayAwareTimestamp } from "../../timestampFormat";
+import { useClientSettings } from "../../hooks/useSettings";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 export const MESSAGE_HEADING_LEVEL = 3;
@@ -12,6 +13,16 @@ export const OwnerMessageAuthorContext = createContext<string | undefined>(undef
 
 export function MessageAuthorHeading({ children }: { children: string }) {
   return <h3 className="sr-only select-none">{children}</h3>;
+}
+
+export function useMessageActionsRevealClassName(hoverClassName: string) {
+  const alwaysShow = useClientSettings((settings) => settings.alwaysShowMessageActions);
+  return alwaysShow
+    ? undefined
+    : cn(
+        "opacity-0 transition-opacity duration-200 pointer-coarse:opacity-100 focus-within:opacity-100",
+        hoverClassName,
+      );
 }
 
 export function TimelineRowTimestamp({
