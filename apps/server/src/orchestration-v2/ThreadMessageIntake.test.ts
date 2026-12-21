@@ -8,6 +8,7 @@ import {
   ChatAttachmentId,
   CommandId,
   EventId,
+  GuestId,
   GuestMessageId,
   GuestShareId,
   MessageId,
@@ -205,6 +206,8 @@ it.effect("sends a guest message with the guest's files, never ones the client n
         messages: [
           {
             id: guestMessageId,
+            guestId: GuestId.make("guest:1"),
+            guestName: "Guest",
             text: "",
             status: "pending",
             submittedAt: nowIso,
