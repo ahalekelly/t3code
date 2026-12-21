@@ -257,7 +257,7 @@ export function CommandPalette(props: {
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const boringSidebarEnabled = useAtomValue(mobilePreferencesAtom, (prefs) =>
     AsyncResult.isSuccess(prefs) && prefs.value.labsWarningAccepted
-      ? prefs.value.boringSidebarEnabled === true
+      ? prefs.value.boringSidebarEnabled !== false
       : null,
   );
   const environments = useWorkspaceEnvironments();
