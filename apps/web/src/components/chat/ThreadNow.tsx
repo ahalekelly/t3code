@@ -78,7 +78,11 @@ export function ThreadNowLine({
       <div className="mx-auto w-full max-w-(--chat-content-max-width)">
         <div
           role={announce ? "alert" : undefined}
-          className={cn(lineClassName, "items-baseline", open && item.details && "pb-0.5")}
+          className={cn(
+            lineClassName,
+            "relative items-baseline has-[[data-now-line-toggle]:hover]:text-foreground",
+            open && item.details && "pb-0.5",
+          )}
           data-thread-now-line="true"
         >
           <span
@@ -99,7 +103,9 @@ export function ThreadNowLine({
             ) : null}
           </span>
           {item.actions ? (
-            <span className="ms-1.5 flex shrink-0 items-baseline gap-2.5">{item.actions}</span>
+            <span className="ms-1.5 flex shrink-0 items-center gap-2.5 self-center">
+              {item.actions}
+            </span>
           ) : null}
         </div>
         {item.details}
