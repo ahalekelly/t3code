@@ -121,6 +121,7 @@ function ComposerSpeechButton(props: SpeechControlsProps) {
 
   const compact = props.size === "compact";
   const buttonSize = compact ? "icon-xs" : "icon-sm";
+  const circleSize = compact ? "icon-xs-pill" : "icon-sm-pill";
 
   return (
     <>
@@ -129,8 +130,8 @@ function ComposerSpeechButton(props: SpeechControlsProps) {
           render={
             <Button
               type="button"
-              size={buttonSize}
-              variant="ghost"
+              size={circleSize}
+              variant="tonal"
               aria-label={gt`Cancel dictation`}
               onPointerDown={keepFocus}
               onClick={props.onCancel}
@@ -146,7 +147,7 @@ function ComposerSpeechButton(props: SpeechControlsProps) {
         render={
           <Button
             type="button"
-            size={recording ? (compact ? "icon-xs-pill" : "icon-sm-pill") : buttonSize}
+            size={recording ? circleSize : buttonSize}
             variant={recording ? "default" : "ghost"}
             aria-label={label}
             aria-busy={!idle && !recording ? true : undefined}
