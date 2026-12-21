@@ -52,6 +52,7 @@ function listThreadIssues(
       source: link.source,
       displayKey: link.displayKey,
       title: link.title,
+      watching: link.watch !== undefined,
     })),
   };
 }
@@ -155,6 +156,36 @@ const make = Effect.gen(function* () {
     Cause.hasInterruptsOnly(cause)
       ? Effect.failCause(cause as Cause.Cause<never>)
       : Effect.fail(new IssueLinkFailedError({ cause }));
+
+  /** Links the issue unless it already is; reading it proves it exists and names it for the row. */
+  const linkIssue = Effect.fn("IssuesToolkit.linkIssue")(function* (
+    thread: OrchestrationV2ThreadShell,
+    input: IssueTargetInput,
+  ) {
+    const projectId = input.projectId ?? thread.projectId;
+    const target: ResolvedTarget = yield* resolveTarget({ ...input, projectId });
+    // A project that only lent its tracker to read the issue does not own the link: the
+    // asked-for project's issues would never show it.
+    if (!target.writable && target.projectId !== projectId) {
+      return yield* new IssueOperationError({
+        operation: "link",
+        detail: `Project ${projectId} has no ${target.host} issue tracker for ${target.scope}.`,
+      });
+    }
+    const issue = target.issue ?? (yield* issues.linkMetadata(refOf(target)));
+    const url = target.url ?? issue.url;
+    const { alreadyLinked } = yield* threadIssues
+      .link({
+        threadId: thread.id,
+        ref: refOf(target),
+        url,
+        displayKey: issue.displayKey,
+        title: issue.title,
+        source: "agent",
+      })
+      .pipe(Effect.catchCause(linkFailure));
+    return { target, url, alreadyLinked };
+  });
 
   /** A tool that changes `threadId`, or the caller's own thread when it is omitted. */
   const writesThread = <P extends { readonly threadId?: ThreadId | undefined }, A, E, R>(
@@ -272,29 +303,7 @@ const make = Effect.gen(function* () {
     link_issue: writesThread((input) =>
       Effect.gen(function* () {
         const thread = yield* requireThread(input.threadId);
-        const projectId = input.projectId ?? thread.projectId;
-        const target: ResolvedTarget = yield* resolveTarget({ ...input, projectId });
-        // A project that only lent its tracker to read the issue does not own the link: the
-        // asked-for project's issues would never show it.
-        if (!target.writable && target.projectId !== projectId) {
-          return yield* new IssueOperationError({
-            operation: "link",
-            detail: `Project ${projectId} has no ${target.host} issue tracker for ${target.scope}.`,
-          });
-        }
-        // Reading the issue proves it exists and names it for the thread's row.
-        const issue = target.issue ?? (yield* issues.linkMetadata(refOf(target)));
-        const url = target.url ?? issue.url;
-        const { alreadyLinked } = yield* threadIssues
-          .link({
-            threadId: thread.id,
-            ref: refOf(target),
-            url,
-            displayKey: issue.displayKey,
-            title: issue.title,
-            source: "agent",
-          })
-          .pipe(Effect.catchCause(linkFailure));
+        const { target, url, alreadyLinked } = yield* linkIssue(thread, input);
         return { ...identityOf(target), url, alreadyLinked };
       }),
     ),
@@ -311,6 +320,44 @@ const make = Effect.gen(function* () {
           .unlink({ threadId: thread.id, key: target })
           .pipe(Effect.catchCause(linkFailure));
         return { ...identityOf(target), url: existing.url, wasLinked };
+      }),
+    ),
+    watch_issue: writesThread((input) =>
+      Effect.gen(function* () {
+        const thread = yield* requireThread(input.threadId);
+        if (thread.lineage.relationshipToParent === "subagent") {
+          return yield* new IssueOperationError({
+            operation: "watch",
+            detail:
+              "This thread is a subagent, so it cannot watch issues. Finish your task and report back to the parent thread instead.",
+          });
+        }
+        const { target, url } = yield* linkIssue(thread, input);
+        const existing = (thread.issues ?? []).find((link) => threadIssueKeysEqual(link, target));
+        const wasWatching = existing?.watch !== undefined;
+        if (!wasWatching) {
+          yield* threadIssues
+            .watch({ threadId: thread.id, key: target, watching: true })
+            .pipe(Effect.catchCause(linkFailure));
+        }
+        return { ...identityOf(target), url, watching: true, wasWatching };
+      }),
+    ),
+    unwatch_issue: writesThread((input) =>
+      Effect.gen(function* () {
+        const thread = yield* requireThread(input.threadId);
+        const target = yield* resolveTarget({
+          ...input,
+          projectId: input.projectId ?? thread.projectId,
+        });
+        const existing = (thread.issues ?? []).find((link) => threadIssueKeysEqual(link, target));
+        if (existing?.watch === undefined) {
+          return { ...identityOf(target), watching: false, wasWatching: false };
+        }
+        yield* threadIssues
+          .watch({ threadId: thread.id, key: target, watching: false })
+          .pipe(Effect.catchCause(linkFailure));
+        return { ...identityOf(target), url: existing.url, watching: false, wasWatching: true };
       }),
     ),
     list_thread_issues: McpToolAccess.reads((input) =>

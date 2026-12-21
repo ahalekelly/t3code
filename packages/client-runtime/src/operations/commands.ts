@@ -1415,6 +1415,20 @@ export const unlinkThreadIssue = Effect.fn("EnvironmentCommands.unlinkThreadIssu
     commandId: yield* allocateCommandId(input),
   });
 });
+export type WatchThreadIssueInput = Omit<
+  Extract<OrchestrationV2Command, { type: "thread.issue.watch" }>,
+  "type" | "commandId"
+> &
+  CommandMetadata;
+export const watchThreadIssue = Effect.fn("EnvironmentCommands.watchThreadIssue")(function* (
+  input: WatchThreadIssueInput,
+) {
+  return yield* dispatch({
+    ...input,
+    type: "thread.issue.watch",
+    commandId: yield* allocateCommandId(input),
+  });
+});
 export type WatchThreadPullRequestInput = Omit<
   Extract<OrchestrationV2Command, { type: "thread.pull-request.watch" }>,
   "type" | "commandId"
