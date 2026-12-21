@@ -1,5 +1,6 @@
 import { createRuntimeCommand } from "@t3tools/client-runtime/state/runtime";
 import {
+  CLI_RELEASE_INDEX_PAGE_SIZE,
   CLI_RELEASES_PAGE_URL,
   cliReleaseChannelOf,
   cliReleaseIndexPageUrl,
@@ -47,12 +48,17 @@ const findEnvironmentUpdate = Effect.fn("NitroSettings.findEnvironmentUpdate")(f
         ),
       );
   let result = newerRelease(currentVersion, first);
-  for (let page = 1; result === undefined; page++) {
-    const releases = yield* get(cliReleaseIndexPageUrl(page), "application/vnd.github+json").pipe(
-      Effect.flatMap(HttpClientResponse.schemaBodyJson(Schema.Array(Release))),
-    );
+  if (result === undefined) {
+    const releases: Array<typeof Release.Type> = [];
+    for (let page = 1; ; page++) {
+      const pageReleases = yield* get(
+        cliReleaseIndexPageUrl(page),
+        "application/vnd.github+json",
+      ).pipe(Effect.flatMap(HttpClientResponse.schemaBodyJson(Schema.Array(Release))));
+      releases.push(...pageReleases);
+      if (pageReleases.length < CLI_RELEASE_INDEX_PAGE_SIZE) break;
+    }
     result = newerRelease(currentVersion, releases);
-    if (releases.length < 100) break;
   }
   if (result === undefined) {
     return yield* new ReleaseNotFoundError({ channel: cliReleaseChannelOf(currentVersion) });
