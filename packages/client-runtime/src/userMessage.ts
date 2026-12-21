@@ -7,6 +7,8 @@ import {
   type OrchestrationV2Actor,
   type OrchestrationV2CreationSource,
   type OrchestrationV2IdleCompaction,
+  type OrchestrationV2ProjectedTurnItem,
+  type OrchestrationV2TurnItem,
   type OrchestrationV2UserMessageInputIntent,
   type ReviewCommentContextRecord,
   ScheduledTaskId,
@@ -205,12 +207,55 @@ export function resolveUserMessageGrouping(
 ) {
   const isOwnMessage = (value: GroupableUserMessage | undefined) =>
     value?.role === "user" && resolveUserMessagePresentation(value).attribution === null;
-  const isSteer = (value: GroupableUserMessage | undefined) =>
-    value?.inputIntent === "steer" || value?.inputIntent === "promoted_queued_to_steer";
+  const isSteer = (value: GroupableUserMessage | undefined) => isSteerIntent(value?.inputIntent);
   const groupedWithPrevious = isOwnMessage(message) && isOwnMessage(previous);
   return {
     groupedWithPrevious,
     groupedWithNext: isOwnMessage(message) && isOwnMessage(next),
     continuesSteer: groupedWithPrevious && isSteer(message) && isSteer(previous),
   };
+}
+
+export function isSteerIntent(
+  intent: OrchestrationV2UserMessageInputIntent | undefined,
+): intent is "steer" | "promoted_queued_to_steer" {
+  return intent === "steer" || intent === "promoted_queued_to_steer";
+}
+
+function isUnreadSteerItem(item: OrchestrationV2TurnItem): boolean {
+  return (
+    item.type === "user_message" && item.status === "pending" && isSteerIntent(item.inputIntent)
+  );
+}
+
+/** A steer the agent has not read yet: still being sent, or waiting in the provider. */
+export function isUnreadSteer(message: {
+  readonly inputIntent?: OrchestrationV2UserMessageInputIntent | undefined;
+  readonly projectedItem?: OrchestrationV2ProjectedTurnItem | undefined;
+}): boolean {
+  return message.projectedItem === undefined
+    ? isSteerIntent(message.inputIntent)
+    : isUnreadSteerItem(message.projectedItem.item);
+}
+
+const placedRows = new WeakMap<
+  ReadonlyArray<OrchestrationV2ProjectedTurnItem>,
+  ReadonlyArray<OrchestrationV2ProjectedTurnItem>
+>();
+
+/** Moves each unread steer below its run's work, where the server puts it once the agent reads it. */
+export function placeUnreadSteersLast(
+  rows: ReadonlyArray<OrchestrationV2ProjectedTurnItem>,
+): ReadonlyArray<OrchestrationV2ProjectedTurnItem> {
+  const unread = rows.filter((row) => isUnreadSteerItem(row.item));
+  if (unread.length === 0) return rows;
+  const cached = placedRows.get(rows);
+  if (cached) return cached;
+  const placed = rows.filter((row) => !isUnreadSteerItem(row.item));
+  for (const steer of unread) {
+    const runEnd = placed.findLastIndex((row) => row.item.runId === steer.item.runId);
+    placed.splice(runEnd === -1 ? placed.length : runEnd + 1, 0, steer);
+  }
+  placedRows.set(rows, placed);
+  return placed;
 }

@@ -21,6 +21,7 @@ import { extractToolActivityPresentation } from "@t3tools/client-runtime/work-lo
 import { classifyToolActivity, collectToolFilePaths } from "@t3tools/shared/toolActivity";
 import { formatReadToolLabel, formatSearchToolLabel } from "@t3tools/shared/toolActivityCopy";
 import type { HtmlRenderReference } from "@t3tools/shared/htmlRender";
+import { placeUnreadSteersLast } from "@t3tools/client-runtime/user-message";
 import { turnItemDetailRevision } from "@t3tools/client-runtime/work-log/item-detail";
 import type { McpAppReference } from "@t3tools/shared/mcpApp";
 import {
@@ -626,6 +627,10 @@ export interface TimelineEntriesProjection {
 export function deriveTimelineEntriesFromVisibleTurnItems(
   input: TimelineEntriesInput,
 ): TimelineEntry[] {
+  return deriveTimelineEntriesFromVisibleTurnItemsWithState(input).entries;
+}
+
+function projectTimelineEntries(input: TimelineEntriesInput): TimelineEntry[] {
   const committedMessageIds = new Set<string>();
   const entries: TimelineEntry[] = [];
   const attemptByRootNodeId = new Map(
@@ -1116,7 +1121,7 @@ function reuseTimelineEntries(
   const rederived =
     changedItems.length === 0
       ? []
-      : deriveTimelineEntriesFromVisibleTurnItems({
+      : projectTimelineEntries({
           ...input,
           visibleTurnItems: changedItems,
           optimisticMessages: [],
@@ -1157,7 +1162,7 @@ function reuseTimelineEntries(
   if (rederivedCount !== rederivedEntries.size) return null;
   if (appended) {
     entries.push(
-      ...deriveTimelineEntriesFromVisibleTurnItems({
+      ...projectTimelineEntries({
         ...input,
         visibleTurnItems: input.visibleTurnItems.slice(before.visibleTurnItems.length),
       }),
@@ -1167,12 +1172,16 @@ function reuseTimelineEntries(
 }
 
 export function deriveTimelineEntriesFromVisibleTurnItemsWithState(
-  input: TimelineEntriesInput,
+  committed: TimelineEntriesInput,
   previous: TimelineEntriesProjection | null = null,
 ): TimelineEntriesProjection {
+  const input = {
+    ...committed,
+    visibleTurnItems: placeUnreadSteersLast(committed.visibleTurnItems),
+  };
   const reused = previous === null ? null : reuseTimelineEntries(input, previous);
   if (reused !== null) return { input, entries: reused };
-  const entries = deriveTimelineEntriesFromVisibleTurnItems(input);
+  const entries = projectTimelineEntries(input);
   if (previous === null || !shallow(input.attachmentUrlById, previous.input.attachmentUrlById)) {
     return { input, entries };
   }
