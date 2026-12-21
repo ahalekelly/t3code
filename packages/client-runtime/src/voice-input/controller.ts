@@ -8,12 +8,12 @@ import {
 import * as Schema from "effect/Schema";
 import { replaceTextRange } from "@t3tools/shared/composerTrigger";
 
+import { capitalizeSentences } from "./capitalizeSentences.ts";
 import {
   VoiceTranscriptionError,
   type PreparedVoiceTranscription,
   type VoiceTranscriber,
 } from "./transcription.ts";
-import { repairSentenceBreaks } from "./sentenceBreaks.ts";
 import { msg, type M } from "gt-i18n";
 
 const isVoiceTranscriptionError = Schema.is(VoiceTranscriptionError);
@@ -764,7 +764,7 @@ export class VoiceInputController {
       }
       if (!this.isCurrent(operationToken)) return;
       if (/^en(?:[-_]|$)/i.test(transcription.locale)) {
-        transcript = repairSentenceBreaks(transcript);
+        transcript = capitalizeSentences(transcript);
       }
 
       const postProcessingAbortController = new AbortController();

@@ -1,18 +1,18 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { repairSentenceBreaks } from "./sentenceBreaks.ts";
+import { capitalizeSentences } from "./capitalizeSentences.ts";
 
-describe("repairSentenceBreaks", () => {
+describe("capitalizeSentences", () => {
   it.each([
     [
       "Is it open? it was. the dot is on! turn it off.",
       "Is it open? It was. The dot is on! Turn it off.",
     ],
-    ["Half the wire. and I placed it. so it fits.", "Half the wire, and I placed it, so it fits."],
+    ["Half the wire. and I placed it. so it fits.", "Half the wire. And I placed it. So it fits."],
     ["Did it ship? and when?", "Did it ship? And when?"],
     ["He said “stop.” then he left.", "He said “stop.” Then he left."],
-  ])("repairs %s", (transcript, repaired) => {
-    expect(repairSentenceBreaks(transcript)).toBe(repaired);
+  ])("capitalizes %s", (transcript, capitalized) => {
+    expect(capitalizeSentences(transcript)).toBe(capitalized);
   });
 
   it.each([
@@ -24,6 +24,6 @@ describe("repairSentenceBreaks", () => {
     "Version 2.5 and hex.config.ts",
     "",
   ])("leaves %s", (transcript) => {
-    expect(repairSentenceBreaks(transcript)).toBe(transcript);
+    expect(capitalizeSentences(transcript)).toBe(transcript);
   });
 });
