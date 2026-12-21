@@ -1,0 +1,194 @@
+name: Fork iPhone build
+
+# Builds the production app as an ad hoc IPA for Adrian's iPhone, signed by his team. The build
+# number is the version's run number, so `xcrun devicectl device info apps` shows which release a
+# phone runs. fork-ios-release.yml calls it to build the newest main
+# that passed Fork release; dispatch it to try a branch. fork-testflight.yml calls it with a
+# release's tag to build that release for the App Store and upload it to TestFlight instead,
+# numbered by its own runs because each upload needs a new build number.
+on:
+  workflow_call:
+    inputs:
+      testflight_tag:
+        type: string
+        default: ""
+    outputs:
+      version:
+        value: ${{ jobs.ipa.outputs.version }}
+      base:
+        value: ${{ jobs.ipa.outputs.base }}
+      sha:
+        value: ${{ jobs.ipa.outputs.sha }}
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release version to stamp, such as 0.1.7-akelly-0001
+        required: true
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  ipa:
+    name: iPhone
+    runs-on: macos-26
+    timeout-minutes: 120
+    outputs:
+      version: ${{ steps.newest.outputs.version }}
+      base: ${{ steps.newest.outputs.base }}
+      sha: ${{ steps.newest.outputs.sha }}
+    env:
+      # T3 Connect's public values, as in fork-release.yml. Without them the app never loads its
+      # T3 Connect sign-in, so no environment connects.
+      T3CODE_CLERK_PUBLISHABLE_KEY: pk_live_Y2xlcmsudDMuY29kZXMk
+      T3CODE_CLERK_JWT_TEMPLATE: t3-relay
+      T3CODE_RELAY_URL: https://relay.t3.codes
+      APP_VARIANT: production
+      T3CODE_IOS_SIGNING: personal
+      T3CODE_IOS_BUNDLE_ID: com.akelly.t3code
+      T3CODE_IOS_TEAM_ID: T3TBGN4UX7
+      EXPO_NO_GIT_STATUS: "1"
+      # No upstream OTA update matches this build's native project, so skip both the update
+      # checks and the fingerprint that names its runtime.
+      T3CODE_MOBILE_UPDATES_ENABLED: "0"
+      MOBILE_VERSION_POLICY: appVersion
+    steps:
+      # Read here, not before the job queues: main can move while the job waits for a runner.
+      - id: newest
+        name: Find the newest passing release run
+        if: github.event_name != 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          read -r run_id sha < <(gh run list -R "$GITHUB_REPOSITORY" -w "Fork release" -b main -s success -L 1 \
+            --json databaseId,headSha --jq '.[0] | "\(.databaseId) \(.headSha)"')
+          gh run download "$run_id" -R "$GITHUB_REPOSITORY" -n release-plan -D "$RUNNER_TEMP/release-plan"
+          cat "$RUNNER_TEMP/release-plan/release-plan.env" >> "$GITHUB_OUTPUT"
+          printf 'sha=%s\n' "$sha" >> "$GITHUB_OUTPUT"
+      # The app's About screen shows T3CODE_RELEASE_VERSION.
+      - name: Set the version
+        env:
+          RELEASE: ${{ steps.newest.outputs.version || inputs.testflight_tag || inputs.version }}
+          TESTFLIGHT_BUILD: ${{ inputs.testflight_tag && github.run_number }}
+        run: |
+          version="${RELEASE#ios-}"
+          printf 'VERSION=%s\nT3CODE_RELEASE_VERSION=%s\nBUILD=%s\n' \
+            "$version" "$version" "${TESTFLIGHT_BUILD:-$((10#${version##*-}))}" >> "$GITHUB_ENV"
+
+      # The app's About screen names the upstream release it builds on, from `git describe`.
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ steps.newest.outputs.sha || inputs.testflight_tag && format('refs/tags/{0}', inputs.testflight_tag) }}
+          fetch-depth: 0
+          filter: blob:none
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
+      - uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=@t3tools/mobile... --filter=@t3tools/scripts...
+
+      # Xcode signs the archive with the development identity and the export with the
+      # distribution one; the API key lets it fetch the matching provisioning profiles.
+      - name: Import signing identities
+        env:
+          IOS_DEVELOPMENT_P12: ${{ secrets.IOS_DEVELOPMENT_P12 }}
+          IOS_DISTRIBUTION_P12: ${{ secrets.IOS_DISTRIBUTION_P12 }}
+          IOS_P12_PASSWORD: ${{ secrets.IOS_P12_PASSWORD }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+        run: |
+          set -euo pipefail
+          keychain="$RUNNER_TEMP/ios-signing.keychain-db"
+          keychain_password="$(openssl rand -hex 16)"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          printf '%s' "$IOS_DEVELOPMENT_P12" | base64 --decode > "$RUNNER_TEMP/development.p12"
+          printf '%s' "$IOS_DISTRIBUTION_P12" | base64 --decode > "$RUNNER_TEMP/distribution.p12"
+          for identity in development distribution; do
+            security import "$RUNNER_TEMP/$identity.p12" -k "$keychain" -P "$IOS_P12_PASSWORD" -T /usr/bin/codesign
+          done
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          printf '%s' "$APPLE_API_KEY" > "$RUNNER_TEMP/AuthKey_$APPLE_API_KEY_ID.p8"
+
+      # Xcode's compilation cache holds Swift, C-family, and module compiles. Each run restores
+      # the newest cache and replaces it with its own, so the cache follows the code.
+      - id: compilation-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/Library/Developer/Xcode/DerivedData/CompilationCache.noindex
+          key: ios-compilation-cache-${{ github.run_id }}
+          restore-keys: ios-compilation-cache-
+
+      - name: Generate the native project
+        working-directory: apps/mobile
+        run: |
+          set -euo pipefail
+          vp exec expo prebuild --clean --platform ios --no-install
+          cd ios
+          # Pods compile host stubs with a bare clang; point it at Xcode's SDK.
+          SDKROOT="$(xcrun --sdk macosx --show-sdk-path)" pod install
+
+      - name: Archive and export
+        working-directory: apps/mobile/ios
+        env:
+          METHOD: ${{ inputs.testflight_tag && 'app-store-connect' || 'release-testing' }}
+          DESTINATION: ${{ inputs.testflight_tag && 'upload' || 'export' }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: |
+          set -euo pipefail
+          workspace=$(ls -d *.xcworkspace)
+          scheme=${workspace%.xcworkspace}
+          # Generated extension plists take their build number from Xcode's build setting.
+          for target in "$scheme" ExpoWidgetsTarget expo-sharing-extension; do
+            /usr/libexec/PlistBuddy -c 'Set :CFBundleVersion $(CURRENT_PROJECT_VERSION)' "$target/Info.plist"
+          done
+          echo "export NODE_BINARY=$(command -v node)" > .xcode.env.local
+          signing=(-allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/AuthKey_$APPLE_API_KEY_ID.p8"
+            -authenticationKeyID "$APPLE_API_KEY_ID" -authenticationKeyIssuerID "$APPLE_API_ISSUER")
+          xcodebuild -workspace "$workspace" -scheme "$scheme" -configuration Release \
+            -destination generic/platform=iOS -archivePath "$RUNNER_TEMP/T3Code.xcarchive" "${signing[@]}" \
+            CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM="$T3CODE_IOS_TEAM_ID" COMPILATION_CACHE_ENABLE_CACHING=YES \
+            CURRENT_PROJECT_VERSION="$BUILD" archive
+          plutil -create xml1 "$RUNNER_TEMP/options.plist"
+          plutil -insert method -string "$METHOD" "$RUNNER_TEMP/options.plist"
+          plutil -insert destination -string "$DESTINATION" "$RUNNER_TEMP/options.plist"
+          plutil -insert manageAppVersionAndBuildNumber -bool false "$RUNNER_TEMP/options.plist"
+          plutil -insert teamID -string "$T3CODE_IOS_TEAM_ID" "$RUNNER_TEMP/options.plist"
+          plutil -insert signingStyle -string automatic "$RUNNER_TEMP/options.plist"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/T3Code.xcarchive" -exportPath "$RUNNER_TEMP/export" \
+            -exportOptionsPlist "$RUNNER_TEMP/options.plist" "${signing[@]}"
+
+      - name: Name the IPA
+        if: inputs.testflight_tag == ''
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/release-ios"
+          mv "$RUNNER_TEMP"/export/*.ipa "$GITHUB_WORKSPACE/release-ios/T3-Code-$VERSION.ipa"
+
+      # At 1.3 GB each, superseded caches would crowd the repository's 10 GB limit and evict live
+      # ones; deleting first keeps the save from evicting another. Only main's releases save; other
+      # builds restore theirs.
+      - name: Delete the replaced compilation cache
+        if: github.ref == 'refs/heads/main' && inputs.testflight_tag == '' && steps.compilation-cache.outputs.cache-matched-key != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OLD_KEY: ${{ steps.compilation-cache.outputs.cache-matched-key }}
+        run: gh cache delete "$OLD_KEY" -R "$GITHUB_REPOSITORY"
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        if: github.ref == 'refs/heads/main' && inputs.testflight_tag == ''
+        with:
+          path: ~/Library/Developer/Xcode/DerivedData/CompilationCache.noindex
+          key: ios-compilation-cache-${{ github.run_id }}
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: inputs.testflight_tag == ''
+        with:
+          name: ios-ipa
+          path: release-ios/*.ipa
+          if-no-files-found: error
