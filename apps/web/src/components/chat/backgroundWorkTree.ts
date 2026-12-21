@@ -51,5 +51,5 @@ export function backgroundWorkTree(
     owner?.tasks.push(task);
     return !owner;
   });
-  return { agents, rest };
+  return { agents, rest, taskCount: others.length };
 }
