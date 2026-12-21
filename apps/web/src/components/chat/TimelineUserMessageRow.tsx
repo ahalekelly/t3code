@@ -92,6 +92,7 @@ import { chatMarkdownClipboardPayload } from "@t3tools/shared/markdownClipboard"
 import type { ChatMarkdownContextReference } from "../ChatMarkdown";
 import { cn } from "~/lib/utils";
 import { markdownProseDirection, textDirection } from "~/textDirection";
+import { useClientSettings } from "~/hooks/useSettings";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { formatChatTimestampTooltip, formatDayAwareTimestamp } from "../../timestampFormat";
 import { WorkflowOpeningBlock } from "./WorkflowOpeningBlock";
@@ -102,6 +103,7 @@ import {
   MessageAuthorHeading,
   OwnerMessageAuthorContext,
   TimelineRowTimestamp,
+  useMessageActionsRevealClassName,
 } from "./TimelineRowParts";
 import { pastedSecretReferenceFiles } from "@t3tools/client-runtime/secret-request";
 import { SavedSecretChip } from "./SavedSecretChip";
@@ -476,6 +478,7 @@ function AutomationMessageRow({
   note: ReactNode;
 }) {
   const ctx = use(TimelineRowCtx);
+  const actionsRevealClassName = useMessageActionsRevealClassName("group-hover:opacity-100");
   const gt = useGT();
   const [expanded, setExpanded] = useState(false);
   const revealRef = findRevealRef(() => setExpanded(true));
@@ -533,7 +536,12 @@ function AutomationMessageRow({
       <UserMessageProjectedStatus row={row} />
       {note ? <div className="flex max-w-full justify-end pe-1">{note}</div> : null}
       {expanded ? (
-        <div className="flex w-full max-w-[80%] items-center justify-end pe-1 text-xs tabular-nums opacity-0 transition-opacity duration-200 pointer-coarse:opacity-100 focus-within:opacity-100 group-hover:opacity-100">
+        <div
+          className={cn(
+            "flex w-full max-w-[80%] items-center justify-end pe-1 text-xs tabular-nums",
+            actionsRevealClassName,
+          )}
+        >
           <div className="flex shrink-0 items-center gap-2">
             {scheduledTaskId ? (
               <Link
@@ -645,10 +653,12 @@ function UserTimelineRow({
   note: ReactNode;
 }) {
   const ctx = use(TimelineRowCtx);
+  const actionsRevealClassName = useMessageActionsRevealClassName("group-hover:opacity-100");
   const gt = useGT();
   const m = useMessages();
   const { onImageExpand, onFileOpen } = ctx;
   const coarsePointer = useMediaQuery({ pointer: "coarse" });
+  const alwaysShowActions = useClientSettings((settings) => settings.alwaysShowMessageActions);
   // A linked environment's agent sent it from a thread there.
   const senderRef =
     row.message.linkedSender ??
@@ -1062,9 +1072,9 @@ function UserTimelineRow({
       </div>
     ) : null;
 
-  // Touch shows actions all the time, and narrow lanes have no room beside the
-  // bubble, so both keep the actions on their own line.
-  const floatActions = row.groupedWithNext === true && !coarsePointer;
+  // Actions that always show would overlap the next message's, and narrow lanes have
+  // no room beside the bubble, so both keep the actions on their own line.
+  const floatActions = row.groupedWithNext === true && !coarsePointer && !alwaysShowActions;
   const messageActions = (
     <div
       className={cn(
@@ -1124,10 +1134,10 @@ function UserTimelineRow({
     !folded || expanded ? (
       <div
         className={cn(
-          "flex justify-end",
+          "flex items-center justify-end text-xs tabular-nums",
           note ? "max-w-full shrink-0" : "w-full max-w-[80%] pe-1",
           floatActions && "@min-[37rem]:hidden",
-          ACTIONS_REVEAL_CLASS_NAME,
+          actionsRevealClassName,
         )}
       >
         {messageActions}
@@ -1365,8 +1375,8 @@ function UserTimelineRow({
         {floatActions ? (
           <div
             className={cn(
-              "absolute end-full top-1/2 me-2 hidden w-max max-w-[calc(20cqw-0.5rem)] -translate-y-1/2 @min-[37rem]:flex",
-              ACTIONS_REVEAL_CLASS_NAME,
+              "absolute end-full top-1/2 me-2 hidden w-max max-w-[calc(20cqw-0.5rem)] -translate-y-1/2 items-center text-xs tabular-nums @min-[37rem]:flex",
+              actionsRevealClassName,
             )}
           >
             {messageActions}
@@ -1385,9 +1395,6 @@ function UserTimelineRow({
     </div>
   );
 }
-
-const ACTIONS_REVEAL_CLASS_NAME =
-  "items-center text-xs tabular-nums opacity-0 transition-opacity duration-200 pointer-coarse:opacity-100 focus-within:opacity-100 group-hover:opacity-100";
 
 function UserMessageIntentMarker({
   intent,

@@ -25314,5 +25314,10 @@
   "db7510b9fd01d062": "Переопределения",
   "4b0d04596075e4c8": "Все репозитории используют аккаунт по умолчанию. Добавьте переопределение, чтобы использовать другой вход для владельца или репозитория.",
   "1c62629150f90c20": "Все репозитории этого владельца",
-  "d474542c17ada902": "Добавить переопределение"
+  "d474542c17ada902": "Добавить переопределение",
+  "c2f419e97dd5f5c6": "Always show message buttons",
+  "84173d68900b5a55": "Messages",
+  "6bf89c446eb86228": "Show each message's time and buttons, such as copy and fork, without hovering over it.",
+  "d6a98cdb9e0ba4f3": "Reset always show message buttons to default",
+  "13947010f2a6ae17": "hover actions copy fork reply read aloud revert timestamp"
 }

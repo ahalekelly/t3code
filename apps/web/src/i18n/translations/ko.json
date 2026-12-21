@@ -22516,5 +22516,10 @@
   "db7510b9fd01d062": "재정의",
   "4b0d04596075e4c8": "모든 저장소가 기본 계정을 사용합니다. 소유자나 저장소별로 다른 로그인을 사용하려면 재정의를 추가하세요.",
   "1c62629150f90c20": "이 소유자의 모든 저장소",
-  "d474542c17ada902": "재정의 추가"
+  "d474542c17ada902": "재정의 추가",
+  "c2f419e97dd5f5c6": "Always show message buttons",
+  "84173d68900b5a55": "Messages",
+  "6bf89c446eb86228": "Show each message's time and buttons, such as copy and fork, without hovering over it.",
+  "d6a98cdb9e0ba4f3": "Reset always show message buttons to default",
+  "13947010f2a6ae17": "hover actions copy fork reply read aloud revert timestamp"
 }
