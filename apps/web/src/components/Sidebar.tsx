@@ -1142,6 +1142,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const [threadSearchQuery, setThreadSearchQuery] = useState("");
   const recentSearches = useSearchQueryHistoryStore((state) => state.queries);
   const [searchHighlightKey, setSearchHighlightKey] = useState<string | null>(null);
+  // The shown results' query once the pointer reaches them, so late matches do not shift rows under it.
+  const [pointedSearchQuery, setPointedSearchQuery] = useState<string | null>(null);
   const [scrollActiveSearchResult, setScrollActiveSearchResult] = useState(true);
   const [isKeyboardSearchHighlight, setIsKeyboardSearchHighlight] = useState(false);
   const connectedEnvironmentIds = useConnectedEnvironmentIds().filter(
@@ -1585,7 +1587,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     threadSearch.query,
     [...serverMatchByKey.keys()],
     Number.POSITIVE_INFINITY,
-    { locked: searchHighlightKey !== null || threadSearch.isSettled },
+    {
+      locked:
+        searchHighlightKey !== null ||
+        pointedSearchQuery === threadSearch.query ||
+        threadSearch.isSettled,
+    },
   );
   if (messageOrder !== shownMessageOrder) setShownMessageOrder(messageOrder);
   const { titleMatches: threadTitleResults, contentMatches: threadContentResults } =
@@ -3888,6 +3895,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   role="listbox"
                   aria-label={gt`Thread search results`}
                   className="flex flex-col gap-px"
+                  onPointerMove={() => setPointedSearchQuery(threadSearch.query)}
+                  onPointerDown={() => setPointedSearchQuery(threadSearch.query)}
                 >
                   {threadSearchResults.map((thread, index) => {
                     const threadKey = scopedThreadKey(
