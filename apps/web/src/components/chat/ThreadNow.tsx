@@ -18,7 +18,7 @@ import {
 import { observeResize } from "~/lib/observeResize";
 import { threadSyncLabel } from "../../threadSync";
 import { cn } from "~/lib/utils";
-import { useGT, useMessages } from "gt-react";
+import { useGT, useMessages, T } from "gt-react";
 
 interface ThreadNowDisclosureState {
   readonly open: boolean;
@@ -148,28 +148,44 @@ export function ThreadSyncStatus({
   );
 }
 
+function BackgroundDivider() {
+  return (
+    <div className="chat-content-lane flex items-center gap-3 pt-1 pb-2 text-xs text-muted-foreground">
+      <span aria-hidden className="h-px flex-1 bg-border/70" />
+      <span className="shrink-0">
+        <T>Running in background</T>
+      </span>
+      <span aria-hidden className="h-px flex-1 bg-border/70" />
+    </div>
+  );
+}
+
 /**
- * What the thread is doing now, at the end of the timeline: what needs you, background
- * subagents, other background work, then the goal.
+ * What the thread is doing now, at the end of the timeline: what needs you, a run that is
+ * stopping, the goal, then background subagents and other background work under a divider.
  */
 export function ThreadNow({
   attention,
+  stopping,
+  goal,
   subagents,
   work,
-  goal,
 }: {
   /** Something that needs you elsewhere, such as a subagent's question. */
   readonly attention: ThreadNowItem | null;
+  readonly stopping: ThreadNowItem | null;
+  readonly goal: ThreadNowItem | null;
   readonly subagents: ReactNode;
   readonly work: ThreadNowItem | null;
-  readonly goal: ThreadNowItem | null;
 }): ReactNode {
   return (
     <>
       {attention ? <ThreadNowLine item={attention} announce /> : null}
+      {stopping ? <ThreadNowLine item={stopping} /> : null}
+      {goal ? <ThreadNowLine item={goal} /> : null}
+      {subagents || work ? <BackgroundDivider /> : null}
       {subagents}
       {work ? <ThreadNowLine item={work} /> : null}
-      {goal ? <ThreadNowLine item={goal} /> : null}
     </>
   );
 }

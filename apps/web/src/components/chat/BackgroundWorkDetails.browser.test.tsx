@@ -40,8 +40,9 @@ it("offers to open a subagent running in a linked environment", async () => {
   await using screen = await render(
     <ThreadNow
       attention={null}
-      subagents={null}
+      stopping={null}
       goal={null}
+      subagents={null}
       work={
         backgroundWorkNowItems({
           environmentId: EnvironmentId.make("mac"),
@@ -111,8 +112,9 @@ it("offers Details for a task the line already shows only when the line is cut o
     <div style={{ width }}>
       <ThreadNow
         attention={null}
-        subagents={null}
+        stopping={null}
         goal={null}
+        subagents={null}
         work={
           backgroundWorkNowItems({
             environmentId: EnvironmentId.make("test"),
