@@ -6,6 +6,7 @@ import { EMPTY_TERMINAL_OUTPUT } from "@t3tools/shared/terminalOutput";
 import * as DateTime from "effect/DateTime";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
+import { mSource } from "gt-react";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 vi.mock(import("./CommandOutputPanel"), () => ({
@@ -33,19 +34,15 @@ vi.mock(import("../../state/orchestration"), async (importOriginal) => {
 
 import { render } from "../../../test/render";
 import { backgroundWorkTree } from "./backgroundWorkTree";
-import { backgroundWorkNowItems } from "./ThreadActivityBanners";
-import { ThreadNow } from "./ThreadNow";
+import { backgroundWorkNowItem } from "./ThreadActivityBanners";
+import { ThreadNowLine } from "./ThreadNow";
 
 it("offers to open a subagent running in a linked environment", async () => {
   const remoteItemId = TurnItemId.make("subagent-item-1");
   await using screen = await render(
-    <ThreadNow
-      attention={null}
-      stopping={null}
-      goal={null}
-      subagents={null}
-      work={
-        backgroundWorkNowItems({
+    <ThreadNowLine
+      item={backgroundWorkNowItem(
+        {
           environmentId: EnvironmentId.make("mac"),
           threadId: ThreadId.make("parent"),
           locale: undefined,
@@ -95,8 +92,10 @@ it("offers to open a subagent running in a linked environment", async () => {
             onStop: async () => undefined,
           },
           onOpenThread: () => undefined,
-        }).background
-      }
+        },
+        false,
+        mSource,
+      )!}
     />,
   );
   await screen.getByRole("button", { name: "Details", exact: true }).click();
@@ -111,13 +110,9 @@ it("offers to open a subagent running in a linked environment", async () => {
 it("offers Details for a task the line already shows only when the line is cut off", async () => {
   const view = (width: number) => (
     <div style={{ width }}>
-      <ThreadNow
-        attention={null}
-        stopping={null}
-        goal={null}
-        subagents={null}
-        work={
-          backgroundWorkNowItems({
+      <ThreadNowLine
+        item={backgroundWorkNowItem(
+          {
             environmentId: EnvironmentId.make("test"),
             threadId: ThreadId.make("thread"),
             locale: undefined,
@@ -159,8 +154,10 @@ it("offers Details for a task the line already shows only when the line is cut o
               onStop: async () => undefined,
             },
             onOpenThread: () => undefined,
-          }).background
-        }
+          },
+          false,
+          mSource,
+        )!}
       />
     </div>
   );

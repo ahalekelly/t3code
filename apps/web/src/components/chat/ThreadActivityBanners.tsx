@@ -248,27 +248,6 @@ export function StopBackgroundWorkButton(props: {
   );
 }
 
-/**
- * Background work without a subagent card, for the end of the timeline. Work only the user can finish
- * gets its own line, so it never hides among dev servers and watchers.
- */
-export function backgroundWorkNowItems(
-  input: BackgroundWorkNowInput,
-  resolve: MessageResolver = mSource,
-): { readonly userAction: ThreadNowItem | null; readonly background: ThreadNowItem | null } {
-  const forUser = input.tasks.filter((task) => task.needsUserAction === true);
-  const background = input.tasks.filter((task) => task.needsUserAction !== true);
-  return {
-    // One Stop interrupts the whole run, so it goes on one line only.
-    userAction: backgroundWorkNowItem(
-      { ...input, tasks: forUser, stop: background.length === 0 ? input.stop : null },
-      true,
-      resolve,
-    ),
-    background: backgroundWorkNowItem({ ...input, tasks: background }, false, resolve),
-  };
-}
-
 interface BackgroundWorkNowInput {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
@@ -283,6 +262,7 @@ interface BackgroundWorkNowInput {
   ) => void;
 }
 
+/** Background work as one line: `forUser` work waits on something only the user can finish. */
 export function backgroundWorkNowItem(
   input: BackgroundWorkNowInput,
   forUser: boolean,
@@ -294,11 +274,10 @@ export function backgroundWorkNowItem(
   const rows = presentation.items.map((task) => {
     const itemKey =
       input.tasks.find((pending) => pending.taskId === task.taskId)?.nativeItemId ?? task.taskId;
-    // Same key derivePendingBackgroundWork gives turn-item tasks; subagent items carry progress.
+    // Same key derivePendingBackgroundWork gives turn-item tasks.
     const item = input.turnItems.findLast(
       (candidate) => (candidate.nativeItemRef?.nativeId || candidate.id) === itemKey,
     );
-    const subagent = item?.type === "subagent" ? item : undefined;
     return {
       task,
       taskId: task.taskId,
@@ -313,15 +292,10 @@ export function backgroundWorkNowItem(
         ) : (
           task.label
         ),
-      activity: subagent?.progress?.replace(/\s+/gu, " ").trim() || null,
       startedAtMs: item?.startedAt ? DateTime.toEpochMillis(item.startedAt) : null,
-      updatedAtMs: subagent ? DateTime.toEpochMillis(subagent.updatedAt) : 0,
     };
   });
   const [only] = rows.length === 1 ? rows : [];
-  const newest = rows
-    .filter((row) => row.activity)
-    .toSorted((left, right) => right.updatedAtMs - left.updatedAtMs)[0];
   const isCommand = (row: (typeof rows)[number]) => row.task.kind !== "subagent";
   const startedAtMs = only?.startedAtMs ?? null;
   return {
@@ -350,27 +324,15 @@ export function backgroundWorkNowItem(
     ) : (
       presentation.title
     ),
-    description: forUser ? (
-      compactBackgroundWorkLabels(rows, resolve).map((row, index) => (
-        <Fragment key={row.taskId}>
-          {index > 0 ? ", " : null}
-          {row.label}
-        </Fragment>
-      ))
-    ) : only ? (
-      only.activity
-    ) : newest ? (
-      <>
-        {newest.label}: {newest.activity}
-      </>
-    ) : (
-      compactBackgroundWorkLabels(rows, resolve).map((row, index) => (
-        <Fragment key={row.taskId}>
-          {index > 0 ? ", " : null}
-          {row.label}
-        </Fragment>
-      ))
-    ),
+    description:
+      only && !forUser
+        ? undefined
+        : compactBackgroundWorkLabels(rows, resolve).map((row, index) => (
+            <Fragment key={row.taskId}>
+              {index > 0 ? ", " : null}
+              {row.label}
+            </Fragment>
+          )),
     actions: (
       <>
         {startedAtMs === null ? null : (

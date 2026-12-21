@@ -151,7 +151,7 @@ function RestoreBranchHarness(props: {
     <>
       {lifecycle.childInputNow?.description}
       {lifecycle.childInputNow?.actions}
-      {lifecycle.workNow?.actions}
+      {lifecycle.backgroundNow}
       <button
         type="button"
         disabled={lifecycle.isRestoringThreadBranch}

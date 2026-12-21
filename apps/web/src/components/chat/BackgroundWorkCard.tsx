@@ -1,19 +1,27 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { isAtomCommandInterrupted } from "@t3tools/client-runtime/state/runtime";
-import { BACKGROUND_WORK_STOP_RETRY_AFTER_MS } from "@t3tools/client-runtime/state/thread-execution";
+import {
+  BACKGROUND_WORK_STOP_RETRY_AFTER_MS,
+  presentPendingBackgroundWork,
+} from "@t3tools/client-runtime/state/thread-execution";
 import { resolveSubagentStopTarget } from "@t3tools/client-runtime/state/thread-subagents";
 import type { ThreadStructure } from "@t3tools/client-runtime/state/shell";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import { useGT, useMessages } from "gt-react";
-import { useState, type ComponentProps } from "react";
+import type {
+  EnvironmentId,
+  OrchestrationV2PendingBackgroundTask,
+  ThreadId,
+} from "@t3tools/contracts";
+import { isPullRequestWatchTask } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
+import { T, useGT, useMessages } from "gt-react";
+import { useId, useState, type ComponentProps } from "react";
 
 import { useDeadlinePassed } from "../../hooks/useDeadline";
 import { environmentThreadDetails, threadEnvironment } from "../../state/threads";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { cn } from "~/lib/utils";
 import { toastManager } from "../ui/toast";
-import type { BackgroundAgentNode } from "./backgroundWorkTree";
+import { backgroundWorkTree, type BackgroundAgentNode } from "./backgroundWorkTree";
 import { backgroundWorkNowItem, StopBackgroundWorkButton } from "./ThreadActivityBanners";
 import { nowActionsClassName, ThreadNowLine } from "./ThreadNow";
 import { V2LifecycleRow } from "./V2LifecycleRow";
@@ -23,7 +31,7 @@ interface SharedProps {
   readonly threadId: ThreadId;
   readonly turnItems: ThreadStructure["turnItems"];
   readonly canOperate: boolean;
-  /** Stops all of the thread's background work, for subagents that cannot be stopped alone. */
+  /** Stops all of the thread's background work. With `all`, the card's header shows it. */
   readonly threadStop: ComponentProps<typeof StopBackgroundWorkButton>;
   readonly onOpenThread: ComponentProps<typeof V2LifecycleRow>["onOpenThread"];
 }
@@ -71,7 +79,9 @@ function BackgroundSubagentCard(
       {/* A stopped subagent loses its target before its card goes; its Stop must not become
           the thread's Stop under a second click. */}
       {target === null && (stopRetryAt === null || stopRetryPassed) ? (
-        <StopBackgroundWorkButton {...threadStop} />
+        threadStop.all ? null : (
+          <StopBackgroundWorkButton {...threadStop} />
+        )
       ) : (
         <StopBackgroundWorkButton
           disabled={!props.canOperate || stopping || target === null}
@@ -90,30 +100,33 @@ interface TreeRow {
   readonly key: string;
   /** One entry per level above this row: whether that level's line continues below it. */
   readonly lines: ReadonlyArray<boolean>;
-  readonly content: BackgroundAgentNode["item"] | BackgroundAgentNode["tasks"];
+  readonly content:
+    | BackgroundAgentNode["item"]
+    | ReadonlyArray<OrchestrationV2PendingBackgroundTask>;
 }
 
 // Flat, keyed rows: a nested card keeps its pending Stop when its parent ends and it moves up.
 function treeRows(node: BackgroundAgentNode, lines: ReadonlyArray<boolean>): Array<TreeRow> {
-  const hasTasks = node.tasks.length > 0;
+  const { children, item, tasks } = node;
   return [
-    { key: node.item.id, lines, content: node.item },
-    ...node.children.flatMap((child, index) =>
-      treeRows(child, [...lines, hasTasks || index < node.children.length - 1]),
+    { key: item.id, lines, content: item },
+    ...children.flatMap((child, index) =>
+      treeRows(child, [...lines, tasks.length > 0 || index < children.length - 1]),
     ),
-    ...(hasTasks
-      ? [{ key: `${node.item.id}:tasks`, lines: [...lines, false], content: node.tasks }]
-      : []),
+    ...tasks.map((task, index) => ({
+      key: task.taskId,
+      lines: [...lines, index < tasks.length - 1],
+      content: [task],
+    })),
   ];
 }
 
 function BackgroundTreeRow({ row, ...shared }: SharedProps & { readonly row: TreeRow }) {
   const messages = useMessages();
   const { content, lines } = row;
-  const work =
-    "type" in content
-      ? null
-      : backgroundWorkNowItem({ ...shared, tasks: content, stop: null }, false, messages);
+  const line = !("type" in content)
+    ? backgroundWorkNowItem({ ...shared, tasks: content, stop: null }, false, messages)
+    : null;
   return (
     <div className="flex min-w-0">
       {lines.map((continues, level) => (
@@ -134,34 +147,63 @@ function BackgroundTreeRow({ row, ...shared }: SharedProps & { readonly row: Tre
           ) : null}
         </span>
       ))}
-      <div className={cn("min-w-0 flex-1", work && "pt-1.5")}>
+      <div className={cn("min-w-0 flex-1", line && "ps-0.5 pt-1.5")}>
         {"type" in content ? <BackgroundSubagentCard {...shared} item={content} /> : null}
-        {work ? <ThreadNowLine item={work} /> : null}
+        {line ? <ThreadNowLine item={line} /> : null}
       </div>
     </div>
   );
 }
 
 /**
- * The timeline's card for each background subagent, with its own Stop and the background work it
- * started indented below it.
+ * Everything the thread runs in the background: a card row for each subagent, with its own Stop
+ * and the work it started indented below it, then a line for each other task and one for all
+ * pull request watches.
  */
-export function BackgroundSubagentCards({
-  agents,
+export function BackgroundWorkCard({
+  tasks,
+  subagents,
   ...shared
-}: SharedProps & { readonly agents: ReadonlyArray<BackgroundAgentNode> }) {
+}: SharedProps & {
+  readonly tasks: ReadonlyArray<OrchestrationV2PendingBackgroundTask>;
+  readonly subagents: ThreadStructure["subagents"];
+}) {
+  const messages = useMessages();
+  const titleId = useId();
+  const { agents, rest } = backgroundWorkTree(tasks, shared.turnItems, subagents);
+  const watches = rest.filter(isPullRequestWatchTask);
+  const rows: ReadonlyArray<TreeRow> = [
+    ...agents.flatMap((node) => treeRows(node, [])),
+    ...rest
+      .filter((task) => !isPullRequestWatchTask(task))
+      .map((task) => ({ key: task.taskId, lines: [], content: [task] })),
+    ...(watches.length > 0 ? [{ key: "watches", lines: [], content: watches }] : []),
+  ];
+  // A lone subagent's row has the only Stop it needs.
+  const stopsInRow = agents.length === 1 && !shared.threadStop.all;
   return (
-    <div
-      className={cn(
-        "chat-content-lane pe-1 pb-2 text-xs text-muted-foreground",
-        nowActionsClassName,
-      )}
-    >
-      {agents
-        .flatMap((node) => treeRows(node, []))
-        .map((row) => (
-          <BackgroundTreeRow key={row.key} row={row} {...shared} />
-        ))}
-    </div>
+    <section aria-labelledby={titleId} className="chat-content-lane pb-2 text-xs">
+      <div
+        className={cn(
+          "overflow-hidden rounded-xl border border-border/60 bg-card text-muted-foreground",
+          nowActionsClassName,
+        )}
+      >
+        <div className="flex items-baseline gap-2 border-b border-border/60 px-3 py-2">
+          <h3 id={titleId} className="shrink-0 font-medium text-foreground">
+            <T>Running in background</T>
+          </h3>
+          <span className="min-w-0 flex-1 truncate">
+            {tasks.length > 1 ? presentPendingBackgroundWork(tasks, messages)?.groups : null}
+          </span>
+          {stopsInRow ? null : <StopBackgroundWorkButton {...shared.threadStop} />}
+        </div>
+        <div className="py-1.5 ps-1.5 pe-3">
+          {rows.map((row) => (
+            <BackgroundTreeRow key={row.key} row={row} {...shared} />
+          ))}
+        </div>
+      </div>
+    </section>
   );
 }
