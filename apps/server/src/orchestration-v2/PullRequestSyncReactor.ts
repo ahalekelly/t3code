@@ -486,9 +486,10 @@ function isUnsettled(thread: ProjectionStore.ProjectionThreadPullRequests): bool
 
 // A side chat's unwatched copy of its parent's link (same linkedAt) syncs only while the parent does.
 function isActiveEntry(entry: LinkEntry, group: ReadonlyArray<LinkEntry>): boolean {
+  if (entry.link.watch !== undefined) return true;
   if (!isUnsettled(entry.thread)) return false;
   const { lineage } = entry.thread;
-  if (lineage.sideChat !== true || entry.link.watch !== undefined) return true;
+  if (lineage.sideChat !== true) return true;
   const parent = group.find(
     (candidate) =>
       candidate.thread.id === lineage.parentThreadId &&
@@ -1031,7 +1032,7 @@ export const make = Effect.gen(function* () {
             // Every reaction skips a running command, so only an ended one forks.
             return active ? Effect.void : inThreadOrder(event.threadId, reaction);
           }
-          // Settled threads are not swept, so read their links once to settle with fresh status.
+          // A settled thread's unwatched links are not swept, so read them once to settle with fresh status.
           case "thread.settled":
             return inThreadOrder(event.threadId, refreshUnmergedLinks(event.threadId));
           case "run.updated":
