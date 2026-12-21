@@ -310,7 +310,9 @@ const config: ExpoConfig = {
         "UIInterfaceOrientationLandscapeLeft",
         "UIInterfaceOrientationLandscapeRight",
       ],
-      ...(isIosPersonalBuild ? { CFBundleDisplayName: `${variant.appName} Custom` } : {}),
+      ...(isIosPersonalBuild
+        ? { CFBundleDisplayName: variant.appName.replace("T3 Code", "T3 Adrian") }
+        : {}),
       NSAppTransportSecurity: {
         NSAllowsArbitraryLoads: true,
       },
