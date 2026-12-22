@@ -3033,14 +3033,14 @@ it.each([false, true])(
           : {}),
       },
     });
-    const answer = (id: string, run: string, second: number) => ({
+    const answer = (id: string, run: string, second: number, text = id) => ({
       kind: "message" as const,
       id,
       createdAt: time(second),
       message: {
         id: MessageId.make(id),
         role: "assistant" as const,
-        text: id,
+        text,
         runId: RunId.make(run),
         createdAt: time(second),
         updatedAt: time(second),
@@ -3067,7 +3067,9 @@ it.each([false, true])(
           ...intervening,
           work("wake-b", "wake-b", 40, "delegated_task"),
           work("read-b", "wake-b", 41),
-          ...(!isWorking ? [answer("summary", "wake-b", 45)] : []),
+          ...(!isWorking
+            ? [answer("summary", "wake-b", 45, "A long final answer. ".repeat(40))]
+            : []),
         ],
         latestRun: {
           runId: RunId.make("wake-b"),
@@ -3084,15 +3086,16 @@ it.each([false, true])(
     const ids = rows.map((row) => row.id);
     expect(ids.filter((id) => id.startsWith("turn-fold:"))).toEqual(["turn-fold:initial"]);
     expect(ids).toContain("monitor-notice");
-    for (const hidden of ["launch-tools", "launched", "wake-a", "read-a"]) {
+    // Each run's last reply stays, even under a long final answer.
+    expect(ids).toContain("launched");
+    expect(ids).toContain("ack-a");
+    for (const hidden of ["launch-tools", "wake-a", "read-a"]) {
       expect(ids).not.toContain(hidden);
     }
     if (isWorking) {
-      // The wake still answering stays itemized; the reply before it stays in view.
-      expect(ids).toContain("ack-a");
+      // The wake still answering stays itemized.
       expect(ids).toContain("wake-b");
     } else {
-      expect(ids).not.toContain("ack-a");
       expect(ids).not.toContain("wake-b");
       expect(ids).toContain("summary");
       expect(rows.find((row) => row.id === "turn-fold:initial")).toMatchObject({
