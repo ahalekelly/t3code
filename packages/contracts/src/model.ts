@@ -140,13 +140,6 @@ const OPENCODE_DRIVER_KIND = ProviderDriverKind.make("opencode");
 
 export const DEFAULT_MODEL = "gpt-6.3-astra";
 
-/** First model present in model/list wins; otherwise use Codex's isDefault. */
-export const PREFERRED_DEFAULT_CODEX_MODELS: ReadonlyArray<string> = [
-  DEFAULT_MODEL,
-  "gpt-6-astra",
-  "gpt-5.6-sol",
-  "gpt-5.6-terra",
-];
 export const DEFAULT_TEXT_GENERATION_MODEL = "gpt-6-luna";
 /** The model an Antigravity instance advertises as its default. Never send this ID to ACP. */
 export const ANTIGRAVITY_DEFAULT_MODEL = "antigravity-default";

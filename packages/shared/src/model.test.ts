@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { ModelCapabilities } from "@t3tools/contracts/model";
-import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 
 import {
   applyClaudePromptEffortPrefix,
@@ -8,6 +8,7 @@ import {
   createModelCapabilities,
   createModelSelection,
   getProviderOptionDescriptors,
+  latestModelsByClass,
   readCustomModelEntries,
   modelSelectionsEqual,
   pickModelSelection,
@@ -207,5 +208,44 @@ describe("withImplicitFastModeDefault", () => {
     expect(withImplicitFastModeDefault(caps, [{ id: "fastMode", value: true }])).toEqual([
       { id: "fastMode", value: true },
     ]);
+  });
+});
+
+describe("latestModelsByClass", () => {
+  const model = (slug: string, overrides: { isCustom?: boolean; isLegacy?: boolean } = {}) => ({
+    slug,
+    name: slug,
+    capabilities: null,
+    isCustom: false,
+    ...overrides,
+  });
+
+  it("tracks the first listed Claude model in each class as the catalog changes", () => {
+    const driver = ProviderDriverKind.make("claudeAgent");
+    const models = [model("claude-opus-6-1"), model("claude-sonnet-6-1"), model("claude-opus-6-0")];
+    expect(
+      [...latestModelsByClass(driver, models)].map(([key, value]) => [key, value.slug]),
+    ).toEqual([
+      ["opus", "claude-opus-6-1"],
+      ["sonnet", "claude-sonnet-6-1"],
+    ]);
+    expect(
+      latestModelsByClass(driver, [model("claude-opus-6-2"), ...models]).get("opus")?.slug,
+    ).toBe("claude-opus-6-2");
+  });
+
+  it("uses listed Codex models and excludes custom entries, retired entries and variants", () => {
+    const models = [
+      model("gpt-8.5-sol", { isCustom: true }),
+      model("gpt-8.4-sol", { isLegacy: true }),
+      model("gpt-8.3-sol-preview"),
+      model("gpt-8.2-sol"),
+      model("gpt-8-luna"),
+    ];
+    const latest = latestModelsByClass(ProviderDriverKind.make("codex"), models);
+    expect(latest.get("sol")?.slug).toBe("gpt-8.2-sol");
+    expect(latest.get("luna")?.slug).toBe("gpt-8-luna");
+    expect(latest.has("astra")).toBe(false);
+    expect(latestModelsByClass(ProviderDriverKind.make("acpRegistry"), models).size).toBe(0);
   });
 });

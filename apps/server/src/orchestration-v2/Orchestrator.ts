@@ -113,7 +113,7 @@ import {
 } from "../sourceControl/threadPullRequests.ts";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import { threadToolOverridesEqual } from "@t3tools/shared/agentTools";
-import { modelSelectionsEqual } from "@t3tools/shared/model";
+import { LATEST_MODEL_PREFIX, modelSelectionsEqual } from "@t3tools/shared/model";
 import { countProjectMonogramGraphemes } from "@t3tools/shared/projectMonogram";
 import { expandAssistantCitationsForProvider } from "@t3tools/shared/assistantCitations";
 import { modelSwitchSince } from "./modelSwitch.ts";
@@ -19955,6 +19955,23 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
 
     if (Option.isSome(existingReceipt)) {
       return yield* replayCommandReceipt(command, existingReceipt.value);
+    }
+
+    if (
+      "modelSelection" in command &&
+      command.modelSelection?.model.startsWith(LATEST_MODEL_PREFIX)
+    ) {
+      const { instanceId, model } = command.modelSelection;
+      const modelClass = model.slice(LATEST_MODEL_PREFIX.length);
+      const slug = yield* providerAdapters.latestModel(instanceId, modelClass);
+      if (slug === undefined) {
+        return yield* new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause: `Provider "${instanceId}" has no available model in the "${modelClass}" class.`,
+        });
+      }
+      command = { ...command, modelSelection: { ...command.modelSelection, model: slug } };
     }
 
     // Recheck under the lock; the user may have raised modes since sender preflight.

@@ -249,7 +249,11 @@ const providerInstance = {
   },
   displayName: "Codex test",
   enabled: true,
-  snapshot: { getSnapshot: Effect.succeed({}) } as unknown as ProviderInstance["snapshot"],
+  snapshot: {
+    getSnapshot: Effect.succeed({
+      models: [{ slug: "gpt-8.2-sol", name: "GPT 8.2 Sol", isCustom: false, capabilities: null }],
+    }),
+  } as unknown as ProviderInstance["snapshot"],
   orchestrationAdapter,
   textGeneration: {} as ProviderInstance["textGeneration"],
 } satisfies ProviderInstance;
@@ -1221,6 +1225,62 @@ const layerSharedApplicationDataPlaneTest = Layer.mergeAll(
 );
 
 it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
+  it.effect("records concrete models when a thread launches with a model class", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const threadId = ThreadId.make("latest-model-thread");
+      const projectId = ProjectId.make("latest-model-project");
+      const selection = { instanceId: modelSelection.instanceId, model: "latest:sol" };
+      yield* seedProject({
+        projectId,
+        title: "Latest model project",
+        workspaceRoot: "/workspace/project",
+        defaultModelSelection: selection,
+        createdAt: "2026-09-07T00:00:00.000Z",
+      });
+      const launch = {
+        type: "thread.create",
+        commandId: CommandId.make("latest-model-launch"),
+        threadId,
+        projectId,
+        title: "Latest model",
+        modelSelection: selection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+        createdBy: "user",
+        creationSource: "web",
+      } as const;
+      const missing = yield* orchestrator
+        .dispatch({
+          ...launch,
+          commandId: CommandId.make("missing-model-launch"),
+          modelSelection: { ...selection, model: "latest:astra" },
+        })
+        .pipe(Effect.flip);
+      assert.instanceOf(missing, Orchestrator.OrchestratorDispatchError);
+      assert.isNull(yield* orchestrator.getThreadShell(threadId));
+
+      yield* orchestrator.dispatch(launch);
+      yield* orchestrator.dispatch({
+        type: "message.dispatch",
+        commandId: CommandId.make("latest-model-message"),
+        threadId,
+        messageId: MessageId.make("latest-model-message"),
+        text: "Use the selected model.",
+        attachments: [],
+        modelSelection: selection,
+        dispatchMode: { type: "start_immediately" },
+        createdBy: "user",
+        creationSource: "web",
+      });
+      const projection = yield* orchestrator.getThreadProjection(threadId);
+      assert.equal(projection.thread.modelSelection.model, "gpt-8.2-sol");
+      assert.equal(projection.runs[0]?.modelSelection.model, "gpt-8.2-sol");
+    }),
+  );
+
   const seedFailingRollbackThread = (name: string) =>
     Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
