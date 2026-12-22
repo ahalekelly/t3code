@@ -15,6 +15,7 @@ import {
 } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import * as DateTime from "effect/DateTime";
 import { T, useGT, useMessages } from "gt-react";
+import { ChevronRightIcon } from "lucide-react";
 import { useId, useState, type ComponentProps } from "react";
 
 import { cn } from "~/lib/utils";
@@ -22,7 +23,6 @@ import { useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
 import { useChildThreadInputs, useQuietThreadShell } from "../../state/entities";
 import { orchestrationEnvironment } from "../../state/orchestration";
 import { useEnvironmentQuery } from "../../state/query";
-import { InlineButton } from "../ui/button";
 import { BackgroundWorkStatus } from "./AgentElapsed";
 import { CommandOutputPanel, useCommandOutputStreaming } from "./CommandOutputPanel";
 import { ShellCommandBlock } from "./ShellCommandBlock";
@@ -43,6 +43,23 @@ interface BackgroundWorkCommonProps {
 
 export interface BackgroundWorkDetailsProps extends BackgroundWorkCommonProps {
   readonly onOpenThread: ComponentProps<typeof SubagentTurnItemLink>["onOpenThread"];
+}
+
+/** The turn item that started a background task, when the loaded history has it. */
+export function backgroundTaskItem(
+  task: OrchestrationV2PendingBackgroundTask,
+  turnItems: ThreadStructure["turnItems"],
+) {
+  const itemKey = task.nativeItemId ?? task.taskId;
+  return turnItems.findLast((candidate) =>
+    task.itemId === undefined
+      ? candidate.id === itemKey ||
+        candidate.nativeItemRef?.nativeId === itemKey ||
+        (task.kind === "subagent" &&
+          candidate.type === "subagent" &&
+          candidate.subagentId === task.taskId)
+      : candidate.id === task.itemId,
+  );
 }
 
 function buildBackgroundSections(
@@ -69,16 +86,7 @@ function buildBackgroundSections(
   return tasks
     .filter((task) => !isPullRequestWatchTask(task))
     .map((task) => {
-      const itemKey = task.nativeItemId ?? task.taskId;
-      const item = turnItems.findLast((candidate) =>
-        task.itemId === undefined
-          ? candidate.id === itemKey ||
-            candidate.nativeItemRef?.nativeId === itemKey ||
-            (task.kind === "subagent" &&
-              candidate.type === "subagent" &&
-              candidate.subagentId === task.taskId)
-          : candidate.id === task.itemId,
-      );
+      const item = backgroundTaskItem(task, turnItems);
       const command = task.command ?? (item?.type === "command_execution" ? item.input : undefined);
       const description = task.description?.trim();
       const describedApart = !!description && description !== command?.trim();
@@ -211,15 +219,25 @@ export function BackgroundWorkDetailsTrigger(props: BackgroundWorkCommonProps) {
   const repeatsLine =
     !!only && !only.addsToLine && (!only.outputItemId || only.outputItemId !== outputSeenFor);
   return (
-    <InlineButton
+    <button
+      type="button"
+      aria-label={gt`Details`}
       aria-expanded={open}
       aria-controls={panelId}
-      // Expanding details that only repeat the line is noise, unless the line is cut off or already open.
-      className={!open && repeatsLine ? "hidden in-data-text-cut-off:inline-flex" : undefined}
+      data-now-line-toggle
+      // The overlay makes the whole line the target. Details that only repeat the line are noise,
+      // unless the line is cut off or already open.
+      className={cn(
+        "cursor-pointer self-center rounded-sm after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-ring",
+        !open && repeatsLine && "hidden in-data-text-cut-off:block",
+      )}
       onClick={() => setOpen(!open)}
     >
-      {open ? <T>Hide</T> : <T>Details</T>}
-    </InlineButton>
+      <ChevronRightIcon
+        aria-hidden
+        className={cn("rtl:rotate-180", open && "rotate-90 rtl:rotate-90")}
+      />
+    </button>
   );
 }
 

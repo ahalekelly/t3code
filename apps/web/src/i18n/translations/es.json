@@ -2,6 +2,7 @@
   "a412efdadf33bfca": "Este modelo admite audio. Puedes activar el audio original en los ajustes de voz.",
   "86e2b95d33827ca8": "Ajustes de voz",
   "e530f384a0d19632": "Cancelar dictado",
+  "e32f7a85c8c4d55c": "Running in background",
   "fb3692e31c480e22": "Grabar audio",
   "e5b62c3f63ffccc9": "Adjunta la grabación sin transcribirla cuando el modelo admita audio.",
   "50b334d6f70f8d11": "Audio original",
@@ -9446,7 +9447,6 @@
   "d3287679a6193a80": "En ejecución",
   "2188eee8f81b0f51": "Abrir subagente",
   "b90e87f4b7125237": "Detalles",
-  "d95c0ec500affcbd": "Ocultar",
   "a3a757da09429992": "Trabajo en segundo plano",
   "cd4d7b3556bc9fdf": "La imagen pegada aún no ha terminado de copiarse. Vuelve a pegarla en un momento.",
   "3a630343c380cc91": "La salida de la terminal no se puede añadir a la respuesta de una pregunta.",
@@ -10464,20 +10464,6 @@
   "e9d48e7c2bae2f68": "Forzando la detención...",
   "b9a547b1936fb658": "Forzar detención",
   "b1ce6149856a7fd3": "Esperándote",
-  "3ec95125ff90f5aa": [
-    "Esperando · ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "9c5f184018ed82ab": [
-    "Ejecutando · ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "58ac05b9fbce58ce": "Deteniendo...",
   "4bf9327818b58241": "Detener",
   "b39e709c216e32ce": [
@@ -23908,5 +23894,6 @@
   "d59c97f2a236ec11": ["Dejar de seguir ", ["key"]],
   "0e523f2dbfc00b64": ["Acciones para ", ["key"]],
   "bc550634eccd415f": "Siguiendo: el agente se activa cuando otra persona comenta o la issue se cierra o se reabre",
-  "7aaa92e74a236df9": "Siguiendo: el agente se activa cuando otra persona comenta o la issue se cierra o se reabre. Haz clic para dejar de seguir."
+  "7aaa92e74a236df9": "Siguiendo: el agente se activa cuando otra persona comenta o la issue se cierra o se reabre. Haz clic para dejar de seguir.",
+  "b85675e2a7539063": "Detener todo"
 }

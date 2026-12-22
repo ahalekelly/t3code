@@ -2,6 +2,7 @@
   "a412efdadf33bfca": "This model accepts audio. You can turn on raw audio in Voice settings.",
   "86e2b95d33827ca8": "Voice settings",
   "e530f384a0d19632": "Cancel dictation",
+  "e32f7a85c8c4d55c": "Running in background",
   "fb3692e31c480e22": "Record audio",
   "e5b62c3f63ffccc9": "Attach a recording instead of transcribing it when the model supports audio.",
   "50b334d6f70f8d11": "Raw audio",
@@ -9303,7 +9304,6 @@
   "d3287679a6193a80": "Running",
   "2188eee8f81b0f51": "Open subagent",
   "b90e87f4b7125237": "Details",
-  "d95c0ec500affcbd": "Hide",
   "a3a757da09429992": "Background work",
   "cd4d7b3556bc9fdf": "The pasted image has not finished copying. Paste again in a moment.",
   "3a630343c380cc91": "Terminal output can't be added to a question answer.",
@@ -10307,20 +10307,6 @@
   "e9d48e7c2bae2f68": "Force stopping...",
   "b9a547b1936fb658": "Force stop",
   "b1ce6149856a7fd3": "Waiting on you",
-  "3ec95125ff90f5aa": [
-    "Waiting · ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "9c5f184018ed82ab": [
-    "Running · ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "58ac05b9fbce58ce": "Stopping...",
   "4bf9327818b58241": "Stop",
   "b39e709c216e32ce": [
@@ -23604,5 +23590,6 @@
   "d59c97f2a236ec11": ["Stop watching ", ["key"]],
   "0e523f2dbfc00b64": ["Actions for ", ["key"]],
   "bc550634eccd415f": "Watching: the agent wakes when someone else comments or the issue closes or reopens",
-  "7aaa92e74a236df9": "Watching: the agent wakes when someone else comments or the issue closes or reopens. Click to stop."
+  "7aaa92e74a236df9": "Watching: the agent wakes when someone else comments or the issue closes or reopens. Click to stop.",
+  "b85675e2a7539063": "Stop all"
 }
