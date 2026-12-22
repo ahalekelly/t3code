@@ -22631,5 +22631,10 @@
   "0e523f2dbfc00b64": [["key"], " 작업"],
   "bc550634eccd415f": "지켜보는 중: 다른 사람이 댓글을 달거나 이슈가 닫히거나 다시 열리면 에이전트가 깨어납니다",
   "7aaa92e74a236df9": "지켜보는 중: 다른 사람이 댓글을 달거나 이슈가 닫히거나 다시 열리면 에이전트가 깨어납니다. 클릭하여 중지하세요.",
-  "b85675e2a7539063": "모두 중지"
+  "b85675e2a7539063": "모두 중지",
+  "c2f419e97dd5f5c6": "Always show message buttons",
+  "84173d68900b5a55": "Messages",
+  "6bf89c446eb86228": "Show each message's time and buttons, such as copy and fork, without hovering over it.",
+  "d6a98cdb9e0ba4f3": "Reset always show message buttons to default",
+  "13947010f2a6ae17": "hover actions copy fork reply read aloud revert timestamp"
 }
