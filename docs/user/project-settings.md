@@ -12,7 +12,7 @@ Use the **"Applying settings for …"** selector at the top of Settings (web/des
 - Click the **layers icon** beside a server setting to inspect its inheritance chain, jump to overriding projects, or **Reset all** back to the environment default.
 - **Per-project providers**: With a project selected in **Settings → Providers**, toggling a provider enables or disables it for that project only (in either direction). Running turns finish; no new turns start on a disabled provider.
 
-Choose a **Latest** model, such as **Latest Opus**, as the default to use the newest model in that class for each new thread. Each thread records the model version it starts with.
+Select **Latest Opus** or another **Latest** model to follow that class. Each turn uses the newest available version, and the timeline marks version changes.
 
 ## Pin and archive projects
 

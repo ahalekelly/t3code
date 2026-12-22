@@ -1,3 +1,4 @@
+import { latestModelLabel } from "@t3tools/client-runtime/contract-labels";
 import {
   getPromptControlledTraits,
   getTraitSelectChange,
@@ -592,7 +593,10 @@ function ThreadSettingsSessionProvider(
     displayedDescriptors,
     promptTraits,
     displayedModelSelection: props.selectedModel,
-    currentModelLabel: appliedModel?.shortName ?? props.selectedModel?.model,
+    currentModelLabel:
+      latestModelLabel(props.selectedModel?.model, messages) ??
+      appliedModel?.shortName ??
+      props.selectedModel?.model,
     reportedModelSelection: props.reportedModelSelection ?? null,
     favoriteKeys,
     favoritesLoaded,

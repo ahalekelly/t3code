@@ -1,6 +1,13 @@
 import { assert, describe, it } from "@effect/vitest";
-import { ProviderInstanceId, TurnItemId } from "@t3tools/contracts";
+import {
+  ProviderDriverKind,
+  ProviderInstanceId,
+  TurnItemId,
+  type ServerProvider,
+} from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as ProviderRegistry from "../src/provider/ProviderRegistry.ts";
 import { Provider, Story, Thread } from "../testkit/story/Story.ts";
 import { checkpointWorkspace } from "@t3tools/provider-testing/replayWorkspace";
 
@@ -77,6 +84,83 @@ describe("Spec: Selection Restart & Account Switches", () => {
         assert.notEqual(p.providerSessions[0]?.id, replacement.id);
       }),
     );
+  });
+
+  it.effect("follows the workspace catalog across turns and records each concrete model", () => {
+    const selection = { instanceId: primaryId, model: "latest:sol" };
+    const original = { instanceId: primaryId, model: "gpt-8.2-sol" };
+    const upgraded = { instanceId: primaryId, model: "gpt-8.3-sol" };
+    const model = (slug: string) => ({ slug, name: slug, capabilities: null, isCustom: false });
+    const story = Story.make({
+      name: "follow-model-class",
+      defaultModel: selection,
+      providers: { codex_primary: { driver: "codex" } },
+    });
+    const t1 = Thread.ref("following");
+    let reads = 0;
+    const catalog = Layer.effect(
+      ProviderRegistry.ProviderRegistry,
+      Effect.map(ProviderRegistry.ProviderRegistry, (empty) => ({
+        ...empty,
+        refreshWorkspaceSnapshot: ({ cwd }) =>
+          Effect.sync(() => [
+            {
+              instanceId: primaryId,
+              driver: ProviderDriverKind.make("codex"),
+              enabled: true,
+              installed: true,
+              status: "ready",
+              auth: { status: "authenticated" },
+              checkedAt: "1970-01-01T00:00:00.000Z",
+              version: null,
+              models: [model("gpt-9-sol")],
+              slashCommands: [],
+              skills: [],
+              workspaceSnapshots: [
+                {
+                  cwd,
+                  checkedAt: "1970-01-01T00:00:00.000Z",
+                  slashCommands: [],
+                  skills: [],
+                  models:
+                    reads++ === 0
+                      ? [model(original.model)]
+                      : [model(original.model), model(upgraded.model)],
+                },
+              ],
+            } satisfies ServerProvider,
+          ]),
+      })),
+    ).pipe(Layer.provide(ProviderRegistry.layerEmpty));
+    return story(
+      Story.when(Thread.create(t1)),
+      Story.when(Thread.send(t1, "first")),
+      Story.turnStarts(t1, "first", { model: original.model }),
+      Story.emit(Provider.turnCompleted(t1)),
+      Story.when(Thread.send(t1, "second")),
+      Story.turnStarts(t1, "second", { model: upgraded.model }),
+      Story.emit(Provider.turnCompleted(t1)),
+      Story.when(Thread.send(t1, "third")),
+      Story.turnStarts(t1, "third", { model: upgraded.model }),
+      Story.emit(Provider.turnCompleted(t1)),
+      Story.runs(t1, ["completed", "completed", "completed"]),
+      Story.projection(t1, (projection) => {
+        assert.deepEqual(projection.thread.modelSelection, selection);
+        assert.deepEqual(
+          projection.runs.map((run) => run.modelSelection),
+          [original, upgraded, upgraded],
+        );
+        assert.deepEqual(
+          projection.turnItems.flatMap((item) =>
+            item.type === "user_message" && item.modelSwitch !== undefined
+              ? [item.modelSwitch]
+              : [],
+          ),
+          [{ from: original, to: upgraded }],
+        );
+        assert.lengthOf(projection.providerSessions, 1);
+      }),
+    ).pipe(Effect.provide(catalog));
   });
 
   const accountSwitchModes = ["active", "pooled", "separate-home"] as const;

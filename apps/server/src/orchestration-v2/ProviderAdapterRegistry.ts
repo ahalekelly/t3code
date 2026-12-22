@@ -4,7 +4,6 @@ import {
   type OrchestrationV2ProviderCapabilities,
   type ServerProvider,
 } from "@t3tools/contracts";
-import { latestModelsByClass } from "@t3tools/shared/model";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -50,10 +49,6 @@ export interface ProviderAdapterRegistryV2Shape {
     instanceId: ProviderInstanceId,
   ) => Effect.Effect<ProviderAdapter.ProviderAdapter["Service"], ProviderAdapterRegistryV2Error>;
   readonly list: () => Effect.Effect<ReadonlyArray<ProviderInstanceId>>;
-  readonly latestModel: (
-    instanceId: ProviderInstanceId,
-    modelClass: string,
-  ) => Effect.Effect<string | undefined>;
   readonly getMetadata?: (instanceId: ProviderInstanceId) => Effect.Effect<
     {
       readonly driver: ProviderAdapter.ProviderAdapter["Service"]["driver"];
@@ -163,14 +158,6 @@ export const layerFromProviderInstanceRegistry: Layer.Layer<
           Effect.map((available) => available.map((instance) => instance.instanceId)),
         );
       }),
-      latestModel: Effect.fn("ProviderAdapterRegistry.latestModel")(
-        function* (instanceId, modelClass) {
-          const instance = yield* instances.getInstance(instanceId);
-          if (!instance) return undefined;
-          const snapshot = yield* instance.snapshot.getSnapshot;
-          return latestModelsByClass(instance.driverKind, snapshot.models).get(modelClass)?.slug;
-        },
-      ),
       getMetadata: Effect.fn("ProviderAdapterRegistry.getMetadata")(function* (instanceId) {
         const instance = yield* instances.getInstance(instanceId);
         if (instance === undefined) {
@@ -208,7 +195,6 @@ function makeRegistry(
   return {
     get,
     list: () => Effect.succeed(adapters.map((adapter) => adapter.instanceId)),
-    latestModel: () => Effect.undefined,
     ...(continuationKeys === undefined
       ? {}
       : {

@@ -1729,12 +1729,17 @@ it.layer(
             ...refreshedProvider.models.filter((model) => !model.isCustom),
           ];
 
+          const availableModels = [
+            ...retainedModels,
+            { slug: "latest:astra", name: "latest:astra", isCustom: false, capabilities: null },
+          ];
+
           for (const restarted of [false, true]) {
             yield* Ref.set(currentProvider, pendingProvider);
             yield* Effect.gen(function* () {
               const registry = yield* ProviderRegistry.ProviderRegistry;
               const expectedModels = restarted
-                ? retainedModels
+                ? availableModels
                 : [customModel, ...cachedProvider.models];
               assert.deepStrictEqual((yield* registry.getProviders)[0]?.models, expectedModels);
               if (!restarted) {
@@ -1763,7 +1768,7 @@ it.layer(
 
               yield* Ref.set(nextProvider, failedProvider);
               const afterFailure = yield* registry.refreshInstance(instance.instanceId);
-              assert.deepStrictEqual(afterFailure[0]?.models, retainedModels);
+              assert.deepStrictEqual(afterFailure[0]?.models, availableModels);
               assert.deepStrictEqual(
                 (yield* readProviderStatusCache(filePath))?.models,
                 retainedModels,
@@ -3422,6 +3427,7 @@ it.layer(
           expect((yield* registry.getProviders)[0]?.models.map((m) => m.slug)).toEqual([
             builtInModel.slug,
             customModel.slug,
+            "latest:sonnet",
           ]);
 
           yield* Deferred.succeed(staleSnapshotReady, undefined);
@@ -3430,6 +3436,7 @@ it.layer(
           expect((yield* registry.getProviders)[0]?.models.map((m) => m.slug)).toEqual([
             builtInModel.slug,
             customModel.slug,
+            "latest:sonnet",
           ]);
         }).pipe(Effect.provide(runtimeServices));
       }),

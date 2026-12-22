@@ -1,3 +1,4 @@
+import { latestModelLabel } from "@t3tools/client-runtime/contract-labels";
 import { resolveModelShortName } from "@t3tools/client-runtime/provider-clients";
 import { resolveProviderInstanceDisplayName } from "@t3tools/client-runtime/state/provider-instance-display";
 import {
@@ -137,7 +138,7 @@ function computeModelOptions(
       const key = `${provider.instanceId}:${model.slug}`;
       options.set(key, {
         key,
-        label: model.name,
+        label: latestModelLabel(model.slug) ?? model.name,
         shortName:
           resolveModelShortName(
             model,

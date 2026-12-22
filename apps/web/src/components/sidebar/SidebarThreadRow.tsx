@@ -1,3 +1,4 @@
+import { latestModelLabel } from "@t3tools/client-runtime/contract-labels";
 import { formatModelSlugName } from "@t3tools/shared/model";
 import { useSharedThreadPullRequestBadge } from "~/state/pullRequests";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
@@ -1155,7 +1156,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     (model) => model.slug === thread.modelSelection.model,
   );
   const modelLabel = selectedModel
-    ? getTriggerDisplayModelName(selectedModel, providerEntry?.driverKind)
+    ? (latestModelLabel(selectedModel.slug, messages) ??
+      getTriggerDisplayModelName(selectedModel, providerEntry?.driverKind))
     : formatModelSlugName(thread.modelSelection.model);
 
   const projectIconFallbacks = props.projectIconFallbacks ?? [];
@@ -2446,7 +2448,8 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
     (model) => model.slug === thread.modelSelection.model,
   );
   const modelLabel = selectedModel
-    ? getTriggerDisplayModelName(selectedModel, providerEntry?.driverKind)
+    ? (latestModelLabel(selectedModel.slug, messages) ??
+      getTriggerDisplayModelName(selectedModel, providerEntry?.driverKind))
     : thread.modelSelection.model;
   const runningTerminalIds = useThreadRunningTerminalIds({
     environmentId: thread.environmentId,
