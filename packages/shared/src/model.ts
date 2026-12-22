@@ -404,6 +404,12 @@ export function modelClassName(modelClass: string): string {
   return modelClass.charAt(0).toUpperCase() + modelClass.slice(1);
 }
 
+/** The bare class name, such as "Opus", for the composer's model control. */
+export function latestModelClassName(slug: string | undefined): string | undefined {
+  const modelClass = slug === undefined ? undefined : latestModelClass(slug);
+  return modelClass === undefined ? undefined : modelClassName(modelClass);
+}
+
 export function stripClaudeContextWindowSuffix(value: string): string {
   return value.replace(/\[[^\]]*\]$/, "").trim();
 }

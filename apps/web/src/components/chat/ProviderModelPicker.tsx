@@ -3,6 +3,7 @@ import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
 import { ANTIGRAVITY_DEFAULT_MODEL } from "@t3tools/contracts/model";
 import type { ProviderInstanceId, ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import { latestModelClassName } from "@t3tools/shared/model";
 import { RegistryContext } from "@effect/atom-react";
 import { T, useGT, useMessages, plural, part } from "gt-react";
 import {
@@ -183,9 +184,11 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
     (activeEntry?.driverKind === "opencode" || activeEntry?.driverKind === "antigravity"
       ? undefined
       : selectedInstanceOptions[0]);
-  const classLabel = latestModelLabel(selectedModel?.slug ?? props.model, m);
+  const triggerClassLabel = (slug: string) =>
+    props.isComposerOwned ? latestModelClassName(slug) : latestModelLabel(slug, m);
+  const selectedSlug = selectedModel?.slug ?? props.model;
   const triggerTitle =
-    classLabel ??
+    triggerClassLabel(selectedSlug) ??
     (selectedModel
       ? getTriggerDisplayModelName(selectedModel, activeEntry?.driverKind)
       : props.model === ANTIGRAVITY_DEFAULT_MODEL
@@ -194,8 +197,11 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   const withUnavailable = (model: string, isUnavailable: boolean | undefined) =>
     isUnavailable ? gt`${{ model }} (Unavailable)` : model;
   const triggerLabel = selectedModel
-    ? withUnavailable(classLabel ?? getDisplayModelName(selectedModel), selectedModel.isUnavailable)
-    : triggerTitle;
+    ? withUnavailable(
+        latestModelLabel(selectedSlug, m) ?? getDisplayModelName(selectedModel),
+        selectedModel.isUnavailable,
+      )
+    : (latestModelLabel(selectedSlug, m) ?? triggerTitle);
   const showInstanceBadge =
     activeEntry !== null && shouldShowInstanceBadge(activeEntry, props.instanceEntries);
   const instanceBadgeText =
@@ -263,18 +269,21 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
       model: selection.model,
       options: props.modelOptionsByInstance.get(selection.instanceId) ?? [],
     });
-    const classLabel = latestModelLabel(selection.model, m);
     return {
       ...selection,
       entry,
       label: model
         ? withUnavailable(
-            classLabel ?? getTriggerDisplayModelName(model, entry?.driverKind),
+            triggerClassLabel(selection.model) ??
+              getTriggerDisplayModelName(model, entry?.driverKind),
             model.isUnavailable,
           )
         : selection.model,
       fullLabel: model
-        ? withUnavailable(classLabel ?? getDisplayModelName(model), model.isUnavailable)
+        ? withUnavailable(
+            latestModelLabel(selection.model, m) ?? getDisplayModelName(model),
+            model.isUnavailable,
+          )
         : selection.model,
     };
   });

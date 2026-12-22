@@ -1,4 +1,4 @@
-import { latestModelClass, modelClassName } from "@t3tools/shared/model";
+import { latestModelClassName } from "@t3tools/shared/model";
 /**
  * Translatable copies of the English labels in `@t3tools/contracts` helpers. Same ids, same
  * English; apps call these instead of the contracts helpers so the text follows the UI language.
@@ -25,9 +25,8 @@ import { mSource, msg, type Msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 export function latestModelLabel(slug: string | undefined, resolve: M): string | undefined {
-  const modelClass = slug === undefined ? undefined : latestModelClass(slug);
-  if (modelClass === undefined) return undefined;
-  return resolve(msg`Latest ${{ model: modelClassName(modelClass) }}`);
+  const model = latestModelClassName(slug);
+  return model === undefined ? undefined : resolve(msg`Latest ${{ model }}`);
 }
 
 // Contracts decides each stage's English label; this table only makes that text translatable.
