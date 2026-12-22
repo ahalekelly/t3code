@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import {
-  type MicrophoneEntry,
-  microphoneOrder,
-  preferredMicrophoneInput,
-} from "./microphonePriority";
+import { type MicrophoneEntry, preferredMicrophoneInput } from "./microphonePriority";
 
 const iPhone = { uid: "Built-In Microphone", name: "iPhone Microphone", type: "MicrophoneBuiltIn" };
 const airPods = { uid: "airpods", name: "Julius’s AirPods Pro", type: "BluetoothHFP" };
@@ -29,9 +25,15 @@ describe("preferredMicrophoneInput", () => {
     expect(preferredMicrophoneInput([airPods, usb], order)).toBe(usb);
     expect(preferredMicrophoneInput([airPods, carPlay], order)).toBe(airPods);
     expect(preferredMicrophoneInput([airPods, iPhone], order)).toBe(iPhone);
+    const boseThenIPhone: MicrophoneEntry[] = [
+      { kind: "carPlay" },
+      { kind: "bluetooth", uid: "bose", name: bose.name },
+      { kind: "builtIn" },
+      { kind: "bluetooth" },
+    ];
+    expect(preferredMicrophoneInput([airPods, iPhone], boseThenIPhone)).toBe(iPhone);
+    expect(preferredMicrophoneInput([bose, iPhone], boseThenIPhone)).toBe(bose);
     const headset = { uid: "android:7:headset", name: "Headset", type: "BluetoothSCO" };
-    expect(preferredMicrophoneInput([headset, iPhone], microphoneOrder([], "android"))).toBe(
-      headset,
-    );
+    expect(preferredMicrophoneInput([headset, iPhone], [{ kind: "bluetooth" }])).toBe(headset);
   });
 });
