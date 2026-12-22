@@ -219,7 +219,7 @@ describe("latestModelsByClass", () => {
     ...overrides,
   });
 
-  it("tracks the first listed Claude model in each class as the catalog changes", () => {
+  it("picks the highest Claude version in each class, whatever the catalog order", () => {
     const driver = ProviderDriverKind.make("claudeAgent");
     const models = [model("claude-opus-6-1"), model("claude-sonnet-6-1"), model("claude-opus-6-0")];
     expect(
@@ -229,8 +229,12 @@ describe("latestModelsByClass", () => {
       ["sonnet", "claude-sonnet-6-1"],
     ]);
     expect(
-      latestModelsByClass(driver, [model("claude-opus-6-2"), ...models]).get("opus")?.slug,
-    ).toBe("claude-opus-6-2");
+      latestModelsByClass(driver, [
+        ...models,
+        model("claude-opus-6-10"),
+        model("claude-opus-6"),
+      ]).get("opus")?.slug,
+    ).toBe("claude-opus-6-10");
   });
 
   it("uses listed Codex models and excludes custom entries, retired entries and variants", () => {

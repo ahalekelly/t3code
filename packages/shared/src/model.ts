@@ -391,21 +391,34 @@ export function latestModelsByClass(
   driver: ProviderDriverKind,
   models: ReadonlyArray<ServerProviderModel>,
 ): ReadonlyMap<string, ServerProviderModel> {
-  const latest = new Map<string, ServerProviderModel>();
+  const latest = new Map<string, { model: ServerProviderModel; version: number[] }>();
   const pattern =
     driver === "claudeAgent"
-      ? /^claude-([a-z]+)-\d+(?:[.-]\d+)*$/
+      ? /^claude-(?<modelClass>[a-z]+)-(?<version>\d+(?:[.-]\d+)*)$/
       : driver === "codex"
-        ? /^gpt-\d+(?:\.\d+)*-([a-z]+)$/
+        ? /^gpt-(?<version>\d+(?:\.\d+)*)-(?<modelClass>[a-z]+)$/
         : null;
-  if (!pattern) return latest;
+  if (!pattern) return new Map();
   for (const model of models) {
     if (model.isCustom || model.isLegacy) continue;
     const slug = driver === "codex" ? codexModelFamily(model.slug) : model.slug;
-    const modelClass = pattern.exec(slug)?.[1];
-    if (modelClass && !latest.has(modelClass)) latest.set(modelClass, model);
+    const groups = pattern.exec(slug)?.groups;
+    if (!groups) continue;
+    const version = groups.version!.split(/[.-]/).map(Number);
+    const current = latest.get(groups.modelClass!);
+    if (!current || compareVersions(version, current.version) > 0) {
+      latest.set(groups.modelClass!, { model, version });
+    }
   }
-  return latest;
+  return new Map(Array.from(latest, ([modelClass, entry]) => [modelClass, entry.model]));
+}
+
+function compareVersions(a: ReadonlyArray<number>, b: ReadonlyArray<number>): number {
+  for (let index = 0; index < Math.max(a.length, b.length); index++) {
+    const difference = (a[index] ?? 0) - (b[index] ?? 0);
+    if (difference !== 0) return difference;
+  }
+  return 0;
 }
 
 export function formatModelSlugName(slug: string): string {
