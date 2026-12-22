@@ -1,3 +1,4 @@
+import { latestModelLabel } from "@t3tools/client-runtime/contract-labels";
 import { ArrowDownIcon, ArrowUpIcon, PencilIcon, PlusIcon, StarIcon, XIcon } from "lucide-react";
 import { msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { memo, useEffect, useId, useRef, useState } from "react";
@@ -602,7 +603,7 @@ const ProviderModelRow = memo(function ProviderModelRow({
           }
           label={
             <>
-              <div dir="auto">{model.name}</div>
+              <div dir="auto">{latestModelLabel(model.slug, m) ?? model.name}</div>
               {model.name !== model.slug ? (
                 <code className="font-mono text-2xs text-muted-foreground">{model.slug}</code>
               ) : null}
@@ -611,7 +612,7 @@ const ProviderModelRow = memo(function ProviderModelRow({
           align="start"
         >
           <span dir="auto" className={cn(nameClassName, "max-w-full shrink-0 truncate")}>
-            {model.name}
+            {latestModelLabel(model.slug, m) ?? model.name}
           </span>
           {model.name !== model.slug ? (
             <code className="truncate font-mono text-2xs text-muted-foreground/70">

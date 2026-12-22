@@ -7,8 +7,15 @@ import {
   type ProviderRuntimeModeLimit,
   type SecretReference,
   type ServerProvider,
+  type ServerProviderModel,
   type ServerProviderUpdateState,
 } from "@t3tools/contracts";
+import {
+  LATEST_MODEL_PREFIX,
+  latestModelsByClass,
+  modelClassName,
+  resolveLatestModel,
+} from "@t3tools/shared/model";
 import type { ProviderDriverError } from "./Errors.ts";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
@@ -169,6 +176,67 @@ export class ProviderRegistry extends Context.Service<
     readonly streamChanges: Stream.Stream<ReadonlyArray<ServerProvider>>;
   }
 >()("t3/provider/ProviderRegistry") {}
+
+export const resolveModelClass = Effect.fn("ProviderRegistry.resolveModelClass")(function* (
+  registry: ProviderRegistry["Service"],
+  instanceId: ProviderInstanceId,
+  modelClass: string,
+  cwd: string | null,
+) {
+  const readCatalog =
+    cwd === null ? registry.getProviders : registry.refreshWorkspaceSnapshot({ instanceId, cwd });
+  const findModel = (providers: ReadonlyArray<ServerProvider>) => {
+    const provider = providers.find((candidate) => candidate.instanceId === instanceId);
+    if (!provider) return undefined;
+    const workspaceModels = provider.workspaceSnapshots?.find(
+      (snapshot) => snapshot.cwd === cwd,
+    )?.models;
+    return resolveLatestModel(
+      provider.driver,
+      workspaceModels?.length ? workspaceModels : provider.models,
+      modelClass,
+    );
+  };
+
+  const selected = findModel(yield* readCatalog);
+  if (selected !== undefined) return selected;
+  const refreshed = yield* registry.refreshInstance(instanceId);
+  return findModel(cwd === null ? refreshed : yield* readCatalog);
+});
+
+function withLatestModelChoices(
+  providers: ReadonlyArray<ServerProvider>,
+): ReadonlyArray<ServerProvider> {
+  return providers.map((provider) => {
+    const withChoices = (models: ReadonlyArray<ServerProviderModel>) => {
+      const choices = Array.from(
+        latestModelsByClass(provider.driver, models),
+        ([modelClass, target]) => ({
+          slug: `${LATEST_MODEL_PREFIX}${modelClass}`,
+          name: `Latest ${modelClassName(modelClass)}`,
+          capabilities: target.capabilities,
+          isCustom: false,
+          ...(target.supportsTextGeneration === false ? { supportsTextGeneration: false } : {}),
+          ...(target.supportsAudioInput === true ? { supportsAudioInput: true } : {}),
+        }),
+      );
+      return choices.length === 0 ? models : [...models, ...choices];
+    };
+    return {
+      ...provider,
+      models: withChoices(provider.models),
+      ...(provider.workspaceSnapshots === undefined
+        ? {}
+        : {
+            workspaceSnapshots: provider.workspaceSnapshots.map((snapshot) =>
+              snapshot.models === undefined
+                ? snapshot
+                : { ...snapshot, models: withChoices(snapshot.models) },
+            ),
+          }),
+    };
+  });
+}
 
 const loadProviders = (
   providerSources: ReadonlyArray<ProviderSnapshotSource>,
@@ -1738,23 +1806,40 @@ export const layer = Layer.effect(
     });
 
     return {
-      getProviders: Ref.get(providersRef),
+      getProviders: Ref.get(providersRef).pipe(Effect.map(withLatestModelChoices)),
       refresh: (provider?: ProviderDriverKind) =>
-        refresh(provider).pipe(Effect.catchCause(recoverRefreshFailure)),
+        refresh(provider).pipe(
+          Effect.catchCause(recoverRefreshFailure),
+          Effect.map(withLatestModelChoices),
+        ),
       refreshInstance: (instanceId: ProviderInstanceId) =>
-        refreshInstance(instanceId).pipe(Effect.catchCause(recoverRefreshFailure)),
+        refreshInstance(instanceId).pipe(
+          Effect.catchCause(recoverRefreshFailure),
+          Effect.map(withLatestModelChoices),
+        ),
       reloadSecretsAndRefresh: (instanceId?: ProviderInstanceId) =>
-        reloadSecretsAndRefresh(instanceId).pipe(Effect.catchCause(recoverRefreshFailure)),
+        reloadSecretsAndRefresh(instanceId).pipe(
+          Effect.catchCause(recoverRefreshFailure),
+          Effect.map(withLatestModelChoices),
+        ),
       rebuildMissingAndRefresh: rebuildMissingAndRefresh().pipe(
         Effect.catchCause(recoverRefreshFailure),
+        Effect.map(withLatestModelChoices),
       ),
       applySecretAndRefresh: (reference: SecretReference, value: string) =>
-        applySecretAndRefresh(reference, value).pipe(Effect.catchCause(recoverRefreshFailure)),
+        applySecretAndRefresh(reference, value).pipe(
+          Effect.catchCause(recoverRefreshFailure),
+          Effect.map(withLatestModelChoices),
+        ),
       refreshWorkspaceSnapshot: (input) =>
-        refreshWorkspaceSnapshot(input).pipe(Effect.catchCause(recoverRefreshFailure)),
+        refreshWorkspaceSnapshot(input).pipe(
+          Effect.catchCause(recoverRefreshFailure),
+          Effect.map(withLatestModelChoices),
+        ),
       rescanWorkspace,
       prepareUpdate,
-      refreshAfterUpdate,
+      refreshAfterUpdate: (provider, selectedInstanceId) =>
+        refreshAfterUpdate(provider, selectedInstanceId).pipe(Effect.map(withLatestModelChoices)),
       preloadAdapter: (instanceId) => preloadAdapter(instanceId).pipe(Effect.asVoid),
       runtimeModeLimits,
       invalidateModelCaches,
@@ -1768,9 +1853,10 @@ export const layer = Layer.effect(
           Effect.asVoid,
         ),
       getProviderMaintenanceCapabilitiesForInstance,
-      setProviderMaintenanceActionState,
+      setProviderMaintenanceActionState: (input) =>
+        setProviderMaintenanceActionState(input).pipe(Effect.map(withLatestModelChoices)),
       get streamChanges() {
-        return Stream.fromPubSub(changesPubSub);
+        return Stream.fromPubSub(changesPubSub).pipe(Stream.map(withLatestModelChoices));
       },
     } satisfies ProviderRegistry["Service"];
   }),

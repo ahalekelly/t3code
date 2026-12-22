@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { ProviderInstanceId, type ModelCapabilities } from "@t3tools/contracts";
+import { ProviderDriverKind, ProviderInstanceId, type ModelCapabilities } from "@t3tools/contracts";
 
 import {
   applyClaudePromptEffortPrefix,
@@ -7,6 +7,7 @@ import {
   createModelCapabilities,
   createModelSelection,
   getProviderOptionDescriptors,
+  latestModelsByClass,
   readCustomModelEntries,
   modelSelectionsEqual,
   pickModelSelection,
@@ -206,5 +207,61 @@ describe("withImplicitFastModeDefault", () => {
     expect(withImplicitFastModeDefault(caps, [{ id: "fastMode", value: true }])).toEqual([
       { id: "fastMode", value: true },
     ]);
+  });
+});
+
+describe("latestModelsByClass", () => {
+  const model = (slug: string, overrides: { isCustom?: boolean; isLegacy?: boolean } = {}) => ({
+    slug,
+    name: slug,
+    capabilities: null,
+    isCustom: false,
+    ...overrides,
+  });
+
+  it("picks the highest Claude version in each class, whatever the catalog order", () => {
+    const driver = ProviderDriverKind.make("claudeAgent");
+    const models = [model("claude-opus-6-1"), model("claude-sonnet-6-1"), model("claude-opus-6-0")];
+    expect(
+      [...latestModelsByClass(driver, models)].map(([key, value]) => [key, value.slug]),
+    ).toEqual([
+      ["opus", "claude-opus-6-1"],
+      ["sonnet", "claude-sonnet-6-1"],
+    ]);
+    expect(
+      latestModelsByClass(driver, [
+        ...models,
+        model("claude-opus-6-10"),
+        model("claude-opus-6"),
+      ]).get("opus")?.slug,
+    ).toBe("claude-opus-6-10");
+  });
+
+  it("compares Claude versions without release dates or context window suffixes", () => {
+    const models = [
+      model("claude-sonnet-4-5-20250929"),
+      model("claude-sonnet-4-5-1[1m]"),
+      model("claude-opus-5-6[1m]"),
+      model("claude-opus-5-6-20250929"),
+      model("claude-opus-5-6"),
+    ];
+    const latest = latestModelsByClass(ProviderDriverKind.make("claudeAgent"), models);
+    expect(latest.get("sonnet")?.slug).toBe("claude-sonnet-4-5-1[1m]");
+    expect(latest.get("opus")?.slug).toBe("claude-opus-5-6");
+  });
+
+  it("uses listed Codex models and excludes custom entries, retired entries and variants", () => {
+    const models = [
+      model("gpt-8.5-sol", { isCustom: true }),
+      model("gpt-8.4-sol", { isLegacy: true }),
+      model("gpt-8.3-sol-preview"),
+      model("gpt-8.2-sol"),
+      model("gpt-8-luna"),
+    ];
+    const latest = latestModelsByClass(ProviderDriverKind.make("codex"), models);
+    expect(latest.get("sol")?.slug).toBe("gpt-8.2-sol");
+    expect(latest.get("luna")?.slug).toBe("gpt-8-luna");
+    expect(latest.has("astra")).toBe(false);
+    expect(latestModelsByClass(ProviderDriverKind.make("acpRegistry"), models).size).toBe(0);
   });
 });
