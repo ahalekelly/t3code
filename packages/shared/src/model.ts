@@ -3,6 +3,7 @@ import {
   MODEL_SLUG_ALIASES_BY_PROVIDER,
   ModelCapabilities,
   type ModelSelection,
+  type ServerProviderModel,
   ProviderDriverKind,
   ProviderInstanceId,
   type ProviderOptionDescriptor,
@@ -382,6 +383,29 @@ export function isClaudeUltrathinkPrompt(text: string | null | undefined): boole
 
 export function codexModelFamily(slug: string): string {
   return slug.startsWith("openai.gpt-") ? slug.slice("openai.".length) : slug;
+}
+
+export const LATEST_MODEL_PREFIX = "latest:";
+
+export function latestModelsByClass(
+  driver: ProviderDriverKind,
+  models: ReadonlyArray<ServerProviderModel>,
+): ReadonlyMap<string, ServerProviderModel> {
+  const latest = new Map<string, ServerProviderModel>();
+  const pattern =
+    driver === "claudeAgent"
+      ? /^claude-([a-z]+)-\d+(?:[.-]\d+)*$/
+      : driver === "codex"
+        ? /^gpt-\d+(?:\.\d+)*-([a-z]+)$/
+        : null;
+  if (!pattern) return latest;
+  for (const model of models) {
+    if (model.isCustom || model.isLegacy) continue;
+    const slug = driver === "codex" ? codexModelFamily(model.slug) : model.slug;
+    const modelClass = pattern.exec(slug)?.[1];
+    if (modelClass && !latest.has(modelClass)) latest.set(modelClass, model);
+  }
+  return latest;
 }
 
 export function formatModelSlugName(slug: string): string {

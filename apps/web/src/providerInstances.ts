@@ -1,3 +1,4 @@
+import { LATEST_MODEL_PREFIX } from "@t3tools/shared/model";
 import { pipe } from "effect/Function";
 import {
   DEFAULT_MODEL_BY_PROVIDER,
@@ -273,6 +274,7 @@ export function resolveDefaultProviderModelSelection(
   providers: ReadonlyArray<ServerProvider>,
   selection: ModelSelection | null | undefined,
 ): ModelSelection | null {
+  if (selection?.model.startsWith(LATEST_MODEL_PREFIX)) return selection;
   const instanceId = resolveSelectableProviderInstance(providers, selection?.instanceId);
   if (instanceId === undefined) return null;
   if (selection?.instanceId === instanceId) return selection;
