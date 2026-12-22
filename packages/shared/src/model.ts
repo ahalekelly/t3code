@@ -396,6 +396,26 @@ export function codexModelFamily(slug: string): string {
 
 export const LATEST_MODEL_PREFIX = "latest:";
 
+export function latestModelClass(slug: string): string | undefined {
+  return slug.startsWith(LATEST_MODEL_PREFIX) ? slug.slice(LATEST_MODEL_PREFIX.length) : undefined;
+}
+
+export function modelClassName(modelClass: string): string {
+  return modelClass.charAt(0).toUpperCase() + modelClass.slice(1);
+}
+
+export function stripClaudeContextWindowSuffix(value: string): string {
+  return value.replace(/\[[^\]]*\]$/, "").trim();
+}
+
+export function resolveLatestModel(
+  driver: ProviderDriverKind,
+  models: ReadonlyArray<ServerProviderModel>,
+  modelClass: string,
+): ServerProviderModel | undefined {
+  return latestModelsByClass(driver, models).get(modelClass);
+}
+
 export function latestModelsByClass(
   driver: ProviderDriverKind,
   models: ReadonlyArray<ServerProviderModel>,
@@ -410,7 +430,10 @@ export function latestModelsByClass(
   if (!pattern) return new Map();
   for (const model of models) {
     if (model.isCustom || model.isLegacy) continue;
-    const slug = driver === "codex" ? codexModelFamily(model.slug) : model.slug;
+    const slug =
+      driver === "codex"
+        ? codexModelFamily(model.slug)
+        : stripClaudeContextWindowSuffix(model.slug).replace(/-\d{8}$/, "");
     const groups = pattern.exec(slug)?.groups;
     if (!groups) continue;
     const version = groups.version!.split(/[.-]/).map(Number);

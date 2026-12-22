@@ -65,6 +65,7 @@ import * as Equal from "effect/Equal";
 import * as Effect from "effect/Effect";
 import * as Types from "effect/Types";
 import {
+  latestModelClass,
   createModelSelection,
   draftModelPickMatchesThread,
   normalizeCustomModelSlug,
@@ -1444,6 +1445,11 @@ export function deriveEffectiveComposerModelState(input: {
     input.selectedInstanceId !== undefined &&
     input.threadModelSelection?.instanceId === input.selectedInstanceId;
   const baseModel =
+    (preserveThreadModel &&
+    baseModelCandidate !== null &&
+    latestModelClass(baseModelCandidate) !== undefined
+      ? baseModelCandidate
+      : null) ??
     (input.selectedInstanceId
       ? resolveAppModelSelectionForInstance(
           input.selectedInstanceId,

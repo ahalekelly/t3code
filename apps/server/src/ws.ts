@@ -130,7 +130,6 @@ import { WorkflowRequestError } from "@t3tools/contracts/workflow";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- A synchronous digest inside the pure provider mapping.
 import * as NodeCrypto from "node:crypto";
 import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
-import { LATEST_MODEL_PREFIX, latestModelsByClass } from "@t3tools/shared/model";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as HttpObservability from "@t3tools/shared/httpObservability";
 import {
@@ -674,34 +673,6 @@ function machineCatalogDigest({
     .slice(0, 16);
   bySkills.set(skills, digest);
   return digest;
-}
-
-function withLatestModelChoices(providers: ReadonlyArray<ServerProvider>): ServerProvider[] {
-  return providers.map((provider) => {
-    const latest = latestModelsByClass(provider.driver, provider.models);
-    if (latest.size === 0) return provider;
-    const choices = Array.from(latest, ([modelClass, target]) => {
-      const name = `Latest ${modelClass.charAt(0).toUpperCase()}${modelClass.slice(1)}`;
-      return {
-        slug: `${LATEST_MODEL_PREFIX}${modelClass}`,
-        name,
-        shortName: name,
-        capabilities: target.capabilities,
-        isCustom: false,
-        supportsTextGeneration: false,
-        ...(target.supportsAudioInput === true ? { supportsAudioInput: true } : {}),
-      };
-    });
-    return {
-      ...provider,
-      models: [...provider.models, ...choices],
-      ...(provider.workspaceSnapshots && {
-        workspaceSnapshots: provider.workspaceSnapshots.map((snapshot) =>
-          snapshot.models ? { ...snapshot, models: [...snapshot.models, ...choices] } : snapshot,
-        ),
-      }),
-    };
-  });
 }
 
 // Names, or the digest that stands for them, still change the config when the machine catalog
@@ -2397,10 +2368,9 @@ export const layerServerConfigWsRpc = (options: {
           },
           { concurrency: "unbounded" },
         );
-        const catalogProviders = withLatestModelChoices(currentProviders);
         const commandProviders = loadOptions.usageLimitsCommand
-          ? withUsageLimitsCommands(catalogProviders, yield* usageLimitSources.current)
-          : catalogProviders;
+          ? withUsageLimitsCommands(currentProviders, yield* usageLimitSources.current)
+          : currentProviders;
         const providers = loadOptions.workspaceSnapshotsOnDemand
           ? withoutWorkspaceSnapshots(
               commandProviders,
@@ -2647,7 +2617,6 @@ export const layerServerConfigWsRpc = (options: {
             if (input.omitProviders === true && (instanceId === undefined || cwd === undefined)) {
               return { providers: [] };
             }
-            providers = withLatestModelChoices(providers);
             if (input.workspaceSnapshotsOnDemand !== true) return { providers };
             const commandProviders =
               input.usageLimitsCommand === true
@@ -2767,7 +2736,6 @@ export const layerServerConfigWsRpc = (options: {
                         withMcpFailures,
                       )
                     : updates,
-                Stream.map(withLatestModelChoices),
                 // Stripped before the de-dupe below, so snapshot-only changes send nothing.
                 Stream.mapEffect((commandProviders) =>
                   workspaceSnapshotsOnDemand

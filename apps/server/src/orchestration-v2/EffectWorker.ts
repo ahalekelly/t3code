@@ -1,8 +1,9 @@
-import { CommandId, type RunId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import { CommandId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type {
   OrchestrationV2ProviderThread,
   OrchestrationV2Run,
 } from "@t3tools/contracts/orchestrationV2";
+import { latestModelClass } from "@t3tools/shared/model";
 import { causeErrorTag, errorTag } from "@t3tools/shared/observability";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
@@ -388,7 +389,8 @@ export const layerExecutor: Layer.Layer<
                 providerThreadId: effect.request.providerThreadId,
                 providerTurnId: effect.request.providerTurnId,
                 messageId: effect.request.messageId,
-                ...(effect.request.modelSelection === undefined
+                ...(effect.request.modelSelection === undefined ||
+                latestModelClass(effect.request.modelSelection.model) !== undefined
                   ? {}
                   : { modelSelection: effect.request.modelSelection }),
               })
@@ -455,7 +457,8 @@ export const layerExecutor: Layer.Layer<
                         attachments: message.attachments,
                         ...(error.steerDeclined && effect.request.modelSelection !== undefined
                           ? { modelSelection: effect.request.modelSelection }
-                          : message.delegatedCompletion === undefined
+                          : message.delegatedCompletion === undefined ||
+                              latestModelClass(projection.thread.modelSelection.model) !== undefined
                             ? {}
                             : { modelSelection: run.modelSelection }),
                         dispatchMode: { type: "queue_after_active" },

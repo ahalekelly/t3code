@@ -285,11 +285,16 @@ export function resolveAppModelSelectionForInstance(
     readonly preserveHiddenSelection?: boolean;
   },
 ): string | null {
-  if (selectedModel?.startsWith(LATEST_MODEL_PREFIX)) return selectedModel;
   const entry = deriveProviderInstanceEntries(providers).find(
     (candidate) => candidate.instanceId === instanceId,
   );
   if (!entry) return null;
+  if (
+    selectedModel?.startsWith(LATEST_MODEL_PREFIX) &&
+    !entry.models.some((model) => model.slug === selectedModel)
+  ) {
+    selectedModel = null;
+  }
   const options = getAppModelOptionsForInstance(
     settings,
     entry,

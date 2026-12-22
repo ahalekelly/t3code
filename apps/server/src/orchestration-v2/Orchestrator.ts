@@ -113,7 +113,7 @@ import {
 } from "../sourceControl/threadPullRequests.ts";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import { threadToolOverridesEqual } from "@t3tools/shared/agentTools";
-import { LATEST_MODEL_PREFIX, modelSelectionsEqual } from "@t3tools/shared/model";
+import { latestModelClass, modelSelectionsEqual } from "@t3tools/shared/model";
 import { countProjectMonogramGraphemes } from "@t3tools/shared/projectMonogram";
 import { expandAssistantCitationsForProvider } from "@t3tools/shared/assistantCitations";
 import { modelSwitchSince } from "./modelSwitch.ts";
@@ -4508,7 +4508,14 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         steerFollowUpAfterRunOrdinal: afterRunOrdinal,
         ...(message.followsThreadSelection === true || isLaunchCompletion(message)
           ? {}
-          : { modelSelection: steer?.modelSelection ?? run.modelSelection }),
+          : {
+              modelSelection:
+                steer?.modelSelection ??
+                (projection.thread.modelSelection.instanceId === run.providerInstanceId &&
+                latestModelClass(projection.thread.modelSelection.model) !== undefined
+                  ? projection.thread.modelSelection
+                  : run.modelSelection),
+            }),
         text: message.text,
         ...(message.context ? { context: message.context } : {}),
         attachments: message.attachments,
@@ -6953,6 +6960,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
 
     if (
       command.type === "thread.model-selection.set" &&
+      latestModelClass(command.modelSelection.model) === undefined &&
       providerSwitchPlan !== null &&
       !providerSwitchPlan.instanceChanged &&
       providerSwitchPlan.releaseProviderSessionIds.length === 0
@@ -8004,16 +8012,20 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     const session = sessionOption.value;
     const now = yield* DateTime.now;
     const emitEvent = emit(input.events, input.command);
-    const selectionChanged = !modelSelectionsEqual(targetRun.modelSelection, input.modelSelection);
     const providerInstanceChanged =
       targetRun.providerInstanceId !== input.modelSelection.instanceId;
+    const steerSelection =
+      !providerInstanceChanged && latestModelClass(input.modelSelection.model) !== undefined
+        ? targetRun.modelSelection
+        : input.modelSelection;
+    const selectionChanged = !modelSelectionsEqual(targetRun.modelSelection, steerSelection);
     const selectionTransition =
       selectionChanged && !providerInstanceChanged
         ? yield* providerAdapters.get(targetRun.providerInstanceId).pipe(
             Effect.flatMap((adapter) =>
               adapter.planSelectionTransition({
                 current: targetRun.modelSelection,
-                target: input.modelSelection,
+                target: steerSelection,
                 sessionCapabilities: session.providerSession.capabilities,
               }),
             ),
@@ -8533,11 +8545,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         payload: { ...currentRootNode, status: "interrupted", completedAt: now },
       });
     }
-    if (selectionChanged) {
+    if (!modelSelectionsEqual(input.projection.thread.modelSelection, input.modelSelection)) {
       yield* emitEvent({
-        type: providerInstanceChanged
-          ? "thread.provider-switched"
-          : "thread.model-selection-updated",
+        type:
+          input.projection.thread.providerInstanceId !== input.modelSelection.instanceId
+            ? "thread.provider-switched"
+            : "thread.model-selection-updated",
         threadId: input.command.threadId,
         providerInstanceId: input.modelSelection.instanceId,
         occurredAt: now,
@@ -19478,7 +19491,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           } else if (continuation !== undefined) {
             continuation = {
               ...continuation,
-              modelSelection: run.modelSelection,
               ...(run.outputSchema === undefined ? {} : { outputSchema: run.outputSchema }),
             };
           }
@@ -19955,23 +19967,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
 
     if (Option.isSome(existingReceipt)) {
       return yield* replayCommandReceipt(command, existingReceipt.value);
-    }
-
-    if (
-      "modelSelection" in command &&
-      command.modelSelection?.model.startsWith(LATEST_MODEL_PREFIX)
-    ) {
-      const { instanceId, model } = command.modelSelection;
-      const modelClass = model.slice(LATEST_MODEL_PREFIX.length);
-      const slug = yield* providerAdapters.latestModel(instanceId, modelClass);
-      if (slug === undefined) {
-        return yield* new OrchestratorDispatchError({
-          commandId: command.commandId,
-          commandType: command.type,
-          cause: `Provider "${instanceId}" has no available model in the "${modelClass}" class.`,
-        });
-      }
-      command = { ...command, modelSelection: { ...command.modelSelection, model: slug } };
     }
 
     // Recheck under the lock; the user may have raised modes since sender preflight.

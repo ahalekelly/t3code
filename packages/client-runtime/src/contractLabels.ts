@@ -1,3 +1,4 @@
+import { latestModelClass, modelClassName } from "@t3tools/shared/model";
 /**
  * Translatable copies of the English labels in `@t3tools/contracts` helpers. Same ids, same
  * English; apps call these instead of the contracts helpers so the text follows the UI language.
@@ -22,6 +23,15 @@ import {
 import type { IdleCompactionMode } from "@t3tools/contracts/settings";
 import { mSource, msg, type Msg } from "gt-i18n";
 import type { M } from "gt-i18n";
+
+export function latestModelLabel(
+  slug: string | undefined,
+  resolve: M = mSource,
+): string | undefined {
+  const modelClass = slug === undefined ? undefined : latestModelClass(slug);
+  if (modelClass === undefined) return undefined;
+  return resolve(msg`Latest ${{ model: modelClassName(modelClass) }}`);
+}
 
 // Contracts decides each stage's English label; this table only makes that text translatable.
 const WORKTREE_SETUP_STAGE_LABELS: Readonly<Record<string, string>> = {

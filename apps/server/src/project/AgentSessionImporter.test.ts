@@ -357,7 +357,6 @@ const makeImporter = Effect.fn(function* (
           ProviderAdapterRegistry.ProviderAdapterRegistryV2,
           ProviderAdapterRegistry.ProviderAdapterRegistryV2.of({
             get: getAdapter,
-            latestModel: () => Effect.undefined,
             list: () => Effect.succeed([]),
           }),
         );

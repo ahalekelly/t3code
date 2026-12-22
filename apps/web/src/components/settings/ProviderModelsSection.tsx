@@ -1,5 +1,6 @@
 import { ArrowDownIcon, ArrowUpIcon, MoreVertical, PlusIcon, StarIcon } from "lucide-react";
 import { part, plural, T, useGT, useMessages } from "gt-react";
+import { latestModelLabel } from "@t3tools/client-runtime/contract-labels";
 import { memo, useEffect, useId, useRef, useState } from "react";
 import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ServerProviderModel } from "@t3tools/contracts/server";
@@ -598,7 +599,7 @@ const ProviderModelRow = memo(function ProviderModelRow({
               isHidden ? "text-muted-foreground" : "text-foreground/90",
             )}
           >
-            {model.name}
+            {latestModelLabel(model.slug, m) ?? model.name}
           </span>
           {model.isCustom ? (
             <span className="shrink-0 text-xs text-muted-foreground">

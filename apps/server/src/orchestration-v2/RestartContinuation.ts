@@ -1,3 +1,4 @@
+import { latestModelClass } from "@t3tools/shared/model";
 import { runRanAfter } from "@t3tools/shared/orchestrationV2ThreadError";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { CommandId, MessageId, type RunId, type ThreadId } from "@t3tools/contracts/baseSchemas";
@@ -313,7 +314,10 @@ export const continueRestartedRun = Effect.fn("RestartContinuation.continueResta
           detail: text,
         },
         attachments: [],
-        modelSelection: source.modelSelection,
+        modelSelection:
+          latestModelClass(projection.thread.modelSelection.model) === undefined
+            ? source.modelSelection
+            : projection.thread.modelSelection,
         dispatchMode: { type: "start_immediately" },
         createdBy: "agent",
         creationSource: "server",

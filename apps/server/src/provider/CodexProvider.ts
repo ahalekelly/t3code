@@ -26,7 +26,6 @@ import {
   type CustomModelSetting,
   type ModelCapabilities,
   type ProviderOptionDescriptor,
-  PREFERRED_DEFAULT_CODEX_MODELS,
 } from "@t3tools/contracts/model";
 import { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import type {
