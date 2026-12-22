@@ -13,8 +13,6 @@ Use the **"Applying settings for …"** selector at the top of Settings (web/des
 - Where environments disagree, the same menu groups them by value. **Apply to all** copies a group's value to every other connected environment.
 - **Per-project providers**: With a project selected in **Settings → Providers**, toggling a provider enables or disables it for that project only (in either direction). Running turns finish; no new turns start on a disabled provider.
 
-Select **Latest Opus** or another **Latest** model to follow that class. Each turn uses the newest available version, and the timeline marks version changes.
-
 ## Pin and archive projects
 
 - **Pin**: Pinned projects sort first in project pickers, the command palette, the sidebar filter, and mobile (`mod+shift+p` on a highlighted row, or **Settings → Projects**).

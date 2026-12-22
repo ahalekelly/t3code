@@ -389,10 +389,14 @@ export const layerExecutor: Layer.Layer<
                 providerThreadId: effect.request.providerThreadId,
                 providerTurnId: effect.request.providerTurnId,
                 messageId: effect.request.messageId,
-                ...(effect.request.modelSelection === undefined ||
-                latestModelClass(effect.request.modelSelection.model) !== undefined
+                ...(effect.request.modelSelection === undefined
                   ? {}
-                  : { modelSelection: effect.request.modelSelection }),
+                  : {
+                      modelSelection: {
+                        ...effect.request.modelSelection,
+                        model: effect.request.resolvedModel ?? effect.request.modelSelection.model,
+                      },
+                    }),
               })
               .pipe(
                 Effect.tap(() =>
@@ -458,7 +462,10 @@ export const layerExecutor: Layer.Layer<
                         ...(error.steerDeclined && effect.request.modelSelection !== undefined
                           ? { modelSelection: effect.request.modelSelection }
                           : message.delegatedCompletion === undefined ||
-                              latestModelClass(projection.thread.modelSelection.model) !== undefined
+                              (projection.thread.modelSelection.instanceId ===
+                                run.providerInstanceId &&
+                                latestModelClass(projection.thread.modelSelection.model) !==
+                                  undefined)
                             ? {}
                             : { modelSelection: run.modelSelection }),
                         dispatchMode: { type: "queue_after_active" },

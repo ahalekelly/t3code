@@ -24,10 +24,7 @@ import type { IdleCompactionMode } from "@t3tools/contracts/settings";
 import { mSource, msg, type Msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
-export function latestModelLabel(
-  slug: string | undefined,
-  resolve: M = mSource,
-): string | undefined {
+export function latestModelLabel(slug: string | undefined, resolve: M): string | undefined {
   const modelClass = slug === undefined ? undefined : latestModelClass(slug);
   if (modelClass === undefined) return undefined;
   return resolve(msg`Latest ${{ model: modelClassName(modelClass) }}`);

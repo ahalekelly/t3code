@@ -1753,7 +1753,7 @@ it.layer(
 
           const availableModels = [
             ...retainedModels,
-            { slug: "latest:astra", name: "latest:astra", isCustom: false, capabilities: null },
+            { slug: "latest:astra", name: "Latest Astra", isCustom: false, capabilities: null },
           ];
 
           for (const restarted of [false, true]) {

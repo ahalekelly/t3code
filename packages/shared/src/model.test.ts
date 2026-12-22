@@ -243,10 +243,12 @@ describe("latestModelsByClass", () => {
       model("claude-sonnet-4-5-20250929"),
       model("claude-sonnet-4-5-1[1m]"),
       model("claude-opus-5-6[1m]"),
+      model("claude-opus-5-6-20250929"),
+      model("claude-opus-5-6"),
     ];
     const latest = latestModelsByClass(ProviderDriverKind.make("claudeAgent"), models);
     expect(latest.get("sonnet")?.slug).toBe("claude-sonnet-4-5-1[1m]");
-    expect(latest.get("opus")?.slug).toBe("claude-opus-5-6[1m]");
+    expect(latest.get("opus")?.slug).toBe("claude-opus-5-6");
   });
 
   it("uses listed Codex models and excludes custom entries, retired entries and variants", () => {

@@ -1,4 +1,3 @@
-import { latestModelLabel } from "@t3tools/client-runtime/contract-labels";
 import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { resolveModelShortName } from "@t3tools/client-runtime/provider-clients";
 
@@ -34,7 +33,7 @@ export function getDisplayModelName(
   options?: { preferShortName?: boolean },
 ): string {
   const name = options?.preferShortName && model.shortName ? model.shortName : model.name;
-  return latestModelLabel(model.slug) ?? stripLeadingQualifier(name, model.subProvider);
+  return stripLeadingQualifier(name, model.subProvider);
 }
 
 export function getTriggerDisplayModelName(

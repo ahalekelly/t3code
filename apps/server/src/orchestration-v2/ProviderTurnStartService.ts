@@ -32,7 +32,7 @@ import {
   classifyCodexManagedError,
   isCodexRejectedAudioInput,
 } from "../provider/CodexManagedErrors.ts";
-import { modelSelectionsEqual, latestModelClass, resolveLatestModel } from "@t3tools/shared/model";
+import { modelSelectionsEqual, latestModelClass } from "@t3tools/shared/model";
 import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
 import { projectComposerContextForProvider } from "@t3tools/shared/composerContextReferences";
 import { expandAssistantCitationsForProvider } from "@t3tools/shared/assistantCitations";
@@ -1578,19 +1578,14 @@ export const layer: Layer.Layer<
       if (modelClass !== undefined) {
         const { cwd } = resolvedRuntimePolicy;
         const instanceId = run.providerInstanceId;
-        const providers = yield* Option.match(providerRegistry, {
-          onNone: () => Effect.succeed([]),
-          onSome: (registry) =>
-            cwd === null
-              ? registry.getProviders
-              : registry.refreshWorkspaceSnapshot({ instanceId, cwd }),
-        });
-        const provider = providers.find((candidate) => candidate.instanceId === instanceId);
-        const models =
-          provider?.workspaceSnapshots?.find((snapshot) => snapshot.cwd === cwd)?.models ??
-          provider?.models;
-        const selected =
-          provider && models && resolveLatestModel(provider.driver, models, modelClass);
+        const selected = Option.isSome(providerRegistry)
+          ? yield* ProviderRegistry.resolveModelClass(
+              providerRegistry.value,
+              instanceId,
+              modelClass,
+              cwd,
+            )
+          : undefined;
         if (!selected) {
           yield* settleStartFailure({
             signal: "missing-model-class",

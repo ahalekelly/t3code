@@ -420,7 +420,10 @@ export function latestModelsByClass(
   driver: ProviderDriverKind,
   models: ReadonlyArray<ServerProviderModel>,
 ): ReadonlyMap<string, ServerProviderModel> {
-  const latest = new Map<string, { model: ServerProviderModel; version: number[] }>();
+  const latest = new Map<
+    string,
+    { model: ServerProviderModel; version: number[]; decorated: boolean }
+  >();
   const pattern =
     driver === "claudeAgent"
       ? /^claude-(?<modelClass>[a-z]+)-(?<version>\d+(?:[.-]\d+)*)$/
@@ -438,8 +441,14 @@ export function latestModelsByClass(
     if (!groups) continue;
     const version = groups.version!.split(/[.-]/).map(Number);
     const current = latest.get(groups.modelClass!);
-    if (!current || compareVersions(version, current.version) > 0) {
-      latest.set(groups.modelClass!, { model, version });
+    const decorated = slug !== model.slug;
+    const order =
+      current &&
+      (compareVersions(version, current.version) ||
+        Number(current.decorated) - Number(decorated) ||
+        current.model.slug.localeCompare(model.slug));
+    if (order === undefined || order > 0) {
+      latest.set(groups.modelClass!, { model, version, decorated });
     }
   }
   return new Map(Array.from(latest, ([modelClass, entry]) => [modelClass, entry.model]));
