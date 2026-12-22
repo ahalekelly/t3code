@@ -8,6 +8,9 @@ import {
   type UsageLimitSourceSnapshots,
 } from "@t3tools/contracts";
 import {
+  collectLimitAccounts,
+  collectLimitPools,
+  displayLimitWindows,
   type LimitPace,
   type LimitPoolMember,
   type LimitPoolWindow,
@@ -27,10 +30,10 @@ import { useRef, useState, type ReactNode, type RefObject } from "react";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { useClientSettings, usePrimarySettings } from "../../hooks/useSettings";
 import { useNowMinute } from "../../hooks/useNowMinute";
+import { environmentPresentations } from "../../state/presentation";
 import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";
 import type { ContextWindowSnapshot } from "@t3tools/client-runtime/state/context-window";
-import { resolveProvidersForCwd } from "@t3tools/client-runtime/providerSkills";
 import { useFormattingLocale } from "../../i18n/I18nProvider";
 import { formatContextWindowTokens } from "../../lib/contextWindow";
 import { cn } from "../../lib/utils";
@@ -47,19 +50,9 @@ import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { THREAD_DETAILS_PANEL_CHEVRON_CLASS } from "./threadDetailsPanelStyles";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
-import {
-  nextPoolReset,
-  poolSources,
-  resolveThreadDetailsLimits,
-  resolveThreadHttpQuotas,
-} from "./ThreadDetailsUsage.logic";
+import { nextPoolReset, poolSources, resolveThreadHttpQuotas } from "./ThreadDetailsUsage.logic";
 
-const LegacyCollapsedLimitGroups = Schema.Array(Schema.String);
-const isLegacyCollapsed = Schema.is(LegacyCollapsedLimitGroups);
-const CollapsedLimitGroups = Schema.Union([
-  LegacyCollapsedLimitGroups,
-  Schema.Record(Schema.String, Schema.Boolean),
-]);
+const CollapsedLimitGroups = Schema.Record(Schema.String, Schema.Boolean);
 
 const PACE_LABEL: Record<LimitPace, string> = {
   ahead: msg("Ahead of pace"),
@@ -69,7 +62,6 @@ const PACE_LABEL: Record<LimitPace, string> = {
 
 export interface ThreadDetailsUsageInput {
   readonly providerInstanceId: ProviderInstanceId | null;
-  readonly model: string | null;
   readonly sources: UsageLimitSourceSnapshots;
   readonly contextWindow: ContextWindowSnapshot | null;
 }
@@ -89,39 +81,39 @@ function openUsageLimits() {
 export function ThreadDetailsUsage({
   environmentId,
   providerInstanceId,
-  model,
   sources,
-  cwd,
 }: Omit<ThreadDetailsUsageInput, "contextWindow"> & {
   readonly environmentId: EnvironmentId;
-  readonly cwd: string | null;
 }) {
   const gt = useGT();
   const m = useMessages();
-  const providers = resolveProvidersForCwd(
-    useAtomValue(serverEnvironment.providersValueAtom(environmentId)) ?? EMPTY_SERVER_PROVIDERS,
-    cwd,
-  );
+  const providers =
+    useAtomValue(serverEnvironment.providersValueAtom(environmentId)) ?? EMPTY_SERVER_PROVIDERS;
+  const presentations = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
   const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
   const limitsRef = useRef<HTMLDivElement>(null);
   const nowMinute = useNowMinute();
   const now = Date.parse(`${nowMinute}:00Z`);
-  const resolved = resolveThreadDetailsLimits(providerInstanceId, model, providers, sources, now);
-  const quotas = resolveThreadHttpQuotas(providerInstanceId, sources);
-
   const provider = providers.find((entry) => entry.instanceId === providerInstanceId);
-  const limits = resolved?.kind === "instance" ? resolved.limits : undefined;
+  const quotas = resolveThreadHttpQuotas(providerInstanceId, sources);
+  const pools = collectLimitPools(collectLimitAccounts(presentations), now).toSorted(
+    (left, right) =>
+      Number(right.driver === provider?.driver) - Number(left.driver === provider?.driver),
+  );
+  const limits = pools.some((pool) => pool.driver === provider?.driver)
+    ? undefined
+    : provider?.usageLimits;
   const notice = limits && limitsNotice(limits, m);
-  const windows =
-    resolved?.kind === "pool" ? resolved.windows : notice ? [] : (limits?.windows ?? []);
   const rows = [
-    ...windows.map((window) => ({
-      key: `${window.kind}:${window.id}`,
-      window,
-      accountLabel: undefined,
-      driver: "members" in window ? window.members[0]?.account.driver : provider?.driver,
-    })),
     ...quotas.map((quota) => ({ ...quota, driver: provider?.driver })),
+    ...pools.flatMap((pool) =>
+      displayLimitWindows(pool).map((window) => ({
+        key: `${window.kind}:${window.id}`,
+        window,
+        accountLabel: undefined,
+        driver: pool.driver,
+      })),
+    ),
   ];
   const groups = Object.entries(
     groupBy(rows, ({ driver, accountLabel }) => JSON.stringify([driver, accountLabel])),
@@ -141,21 +133,12 @@ export function ThreadDetailsUsage({
     );
     return { key, group, limits, weeklyLimits };
   });
-  const [saved, setCollapsed] = useLocalStorage(
-    `t3code:thread-details:collapsed-limits:${JSON.stringify([environmentId, providerInstanceId])}`,
+  const [collapsed, setCollapsed] = useLocalStorage(
+    "t3code:thread-details:collapsed-limits",
     {},
     CollapsedLimitGroups,
   );
-  function collapsedGroups(value: typeof saved) {
-    if (!isLegacyCollapsed(value)) return value;
-    // The old array implicitly marked every other visible group as open.
-    return Object.fromEntries([
-      ...groups.map(({ key }) => [key, false] as const),
-      ...value.map((key) => [key, true] as const),
-    ]);
-  }
-  const collapsed = collapsedGroups(saved);
-  if (!resolved && quotas.length === 0) return null;
+  if (!notice && rows.length === 0) return null;
 
   return (
     <ThreadDetailsSection
@@ -191,7 +174,9 @@ export function ThreadDetailsUsage({
           const { driver, accountLabel, window: first } = group[0];
           const pool = "members" in first ? first : null;
           const label =
-            (driver === provider?.driver && !pool && provider?.displayName?.trim()) ||
+            (pool
+              ? pool.columns.length === 1 && pool.columns[0]?.account.displayName
+              : provider?.displayName?.trim()) ||
             (driver ? (providerClients.get(driver)?.label ?? driver) : gt`Usage limits`);
           const count = pool?.columns.length ?? 1;
           const [weekly] = weeklyLimits;
@@ -201,9 +186,7 @@ export function ThreadDetailsUsage({
             <Collapsible
               key={key}
               open={!(collapsed[key] ?? Boolean(weekly))}
-              onOpenChange={(open) =>
-                setCollapsed((current) => ({ ...collapsedGroups(current), [key]: !open }))
-              }
+              onOpenChange={(open) => setCollapsed((current) => ({ ...current, [key]: !open }))}
               className="col-span-3 min-w-0"
             >
               <CollapsibleTrigger render={<ThreadDetailsControl />} className="group/limits">
@@ -479,7 +462,7 @@ function LimitRow({
   const name = member?.account.displayName ?? member?.account.email;
   const chip = name?.includes("@") ? name : null;
   const identity = chip ? gt`Account ${{ initials: accountInitials(chip) }}` : name;
-  const sourceLabels = from
+  const sourceLabels = from?.hubs.length
     ? [...from.hubs, ...(from.signedIn ? [gt`Signed-in accounts`] : [])]
     : [];
   const tick = timeLeft === null ? null : usageLimitDisplayPercent(timeLeft, showUsed);
