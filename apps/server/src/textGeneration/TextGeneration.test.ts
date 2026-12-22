@@ -2,7 +2,6 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it } from "@effect/vitest";
 import {
-  DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER,
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
@@ -32,6 +31,8 @@ import * as VcsDriverRegistry from "../vcs/VcsDriverRegistry.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
 import * as TextGeneration from "./TextGeneration.ts";
 import * as TextGenerators from "./TextGenerators.ts";
+
+const haiku = { slug: "claude-haiku-8-1", name: "Haiku", capabilities: null, isCustom: false };
 
 const makeStaticSnapshot = (snapshot: ServerProvider): ManagedServerProvider => ({
   resolveMaintenance: () =>
@@ -97,6 +98,7 @@ const layerEmptySourceControlRegistry = Layer.effect(
 const PREFLIGHT_PRIMARY_STATES = [
   "ready",
   "pending",
+  "missing class",
   "exhausted",
   "not installed",
   "disabled",
@@ -111,7 +113,7 @@ it.effect.each(PREFLIGHT_PRIMARY_STATES)("text generation preflight: %s", (prima
     const projectId = ProjectId.make("project-a");
     const selection = {
       instanceId: primary,
-      model: "chat-model",
+      model: primaryState === "missing class" ? "latest:luna" : "chat-model",
       options: [{ id: "effort", value: "high" }],
     };
     const threadDefault = {
@@ -144,6 +146,7 @@ it.effect.each(PREFLIGHT_PRIMARY_STATES)("text generation preflight: %s", (prima
         instanceId === fallback
           ? {
               models: [
+                haiku,
                 {
                   slug: threadDefault.model,
                   name: threadDefault.model,
@@ -239,8 +242,7 @@ it.effect.each(PREFLIGHT_PRIMARY_STATES)("text generation preflight: %s", (prima
         : primaryState === "disabled, thread default model cannot generate text"
           ? {
               instanceId: fallback,
-              model:
-                DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER[ProviderDriverKind.make("claudeAgent")],
+              model: haiku.slug,
             }
           : threadDefault,
     ]);
@@ -263,7 +265,7 @@ it.effect.each(["openrouter", "opencode"] as const)(
         auth: { status: "authenticated" },
         version: null,
         checkedAt: "1970-01-01T00:00:00Z",
-        models: [],
+        models: [haiku],
         slashCommands: [],
         skills: [],
       };
