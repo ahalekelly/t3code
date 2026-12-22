@@ -18,6 +18,7 @@ import {
 import {
   getProviderOptionCurrentLabel,
   getProviderOptionCurrentValue,
+  latestModelClassName,
 } from "@t3tools/shared/model";
 import { themeColorWithAlpha } from "@t3tools/shared/mobileTheme";
 import {
@@ -173,7 +174,7 @@ export function useModelSummary(ref: ThreadRef) {
   return {
     driver: current?.driver ?? null,
     label:
-      latestModelLabel(selection?.model, m) ??
+      latestModelClassName(selection?.model) ??
       current?.shortName ??
       selection?.model ??
       m(msg("Model")),
