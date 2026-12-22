@@ -1,4 +1,3 @@
-import { latestModelLabel } from "@t3tools/client-runtime/contract-labels";
 import {
   normalizeProviderAccentColor,
   resolveProviderInstanceDisplayName,
@@ -481,7 +480,7 @@ function computeModelOptions(
       options.set(key, {
         key,
         slug: model.slug,
-        label: latestModelLabel(model.slug) ?? model.name,
+        label: model.name,
         ...(shortName ? { shortName } : {}),
         subtitle: model.subProvider ?? "",
         providerKey: provider.instanceId,

@@ -98,6 +98,7 @@ import {
 } from "@t3tools/contracts";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import { threadToolOverridesEqual } from "@t3tools/shared/agentTools";
+import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import { latestModelClass, modelSelectionsEqual } from "@t3tools/shared/model";
 import { countProjectMonogramGraphemes } from "@t3tools/shared/projectMonogram";
 import { expandAssistantCitationsForProvider } from "@t3tools/shared/assistantCitations";
@@ -1942,6 +1943,31 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const providerAdapters = yield* ProviderAdapterRegistryV2;
+  const providerRegistry = yield* Effect.serviceOption(ProviderRegistry.ProviderRegistry);
+  const resolveLiveModelSelection = Effect.fn("Orchestrator.resolveLiveModelSelection")(function* (
+    command: OrchestrationV2Command,
+    selection: ModelSelection,
+    cwd: string | null,
+  ) {
+    const modelClass = latestModelClass(selection.model);
+    if (modelClass === undefined) return selection;
+    const selected = Option.isSome(providerRegistry)
+      ? yield* ProviderRegistry.resolveModelClass(
+          providerRegistry.value,
+          selection.instanceId,
+          modelClass,
+          cwd,
+        )
+      : undefined;
+    if (selected === undefined) {
+      return yield* new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause: `Provider "${selection.instanceId}" has no available model in the "${modelClass}" class.`,
+      });
+    }
+    return { ...selection, model: selected.slug };
+  });
   const continuationRequests = yield* ProviderContinuationRequests.ProviderContinuationRequests;
   const providerSessions = yield* ProviderSessionManagerV2;
   const backgroundCompactions = yield* BackgroundCompactions;
@@ -6571,7 +6597,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
 
     if (
       command.type === "thread.model-selection.set" &&
-      latestModelClass(command.modelSelection.model) === undefined &&
       providerSwitchPlan !== null &&
       !providerSwitchPlan.instanceChanged &&
       providerSwitchPlan.releaseProviderSessionIds.length === 0
@@ -6592,6 +6617,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           ),
         );
         if (Option.isSome(session) && session.value.applyModelSelection !== undefined) {
+          const modelSelection = yield* resolveLiveModelSelection(
+            command,
+            command.modelSelection,
+            session.value.providerSession.cwd,
+          );
           yield* Ref.update(effects, (existing) => [
             ...existing,
             {
@@ -6602,7 +6632,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                 type: "provider-session.apply-model-selection",
                 providerSessionId,
                 providerThreadId: providerThread.id,
-                modelSelection: command.modelSelection,
+                modelSelection,
               },
             } satisfies PendingOrchestrationEffectV2,
           ]);
@@ -7600,10 +7630,21 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     const emitEvent = emit(input.events, input.command);
     const providerInstanceChanged =
       targetRun.providerInstanceId !== input.modelSelection.instanceId;
+    const steerCarriesSelection =
+      input.delegatedCompletion === undefined && input.notification === undefined;
     const steerSelection =
-      !providerInstanceChanged && latestModelClass(input.modelSelection.model) !== undefined
-        ? targetRun.modelSelection
+      steerCarriesSelection && !providerInstanceChanged
+        ? yield* resolveLiveModelSelection(
+            input.command,
+            input.modelSelection,
+            session.providerSession.cwd,
+          )
         : input.modelSelection;
+    const threadInstanceChanged =
+      input.projection.thread.providerInstanceId !== input.modelSelection.instanceId;
+    const threadSelectionChanged =
+      steerCarriesSelection &&
+      !modelSelectionsEqual(input.projection.thread.modelSelection, input.modelSelection);
     const selectionChanged = !modelSelectionsEqual(targetRun.modelSelection, steerSelection);
     const selectionTransition =
       selectionChanged && !providerInstanceChanged
@@ -7766,18 +7807,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           });
         }
       }
-      const instanceChanged =
-        input.projection.thread.providerInstanceId !== input.modelSelection.instanceId;
-      // Only a user's steer carries the picker's selection; the adapter applies it to the live turn.
-      const steerCarriesSelection =
-        input.delegatedCompletion === undefined && input.notification === undefined;
-      if (
-        steerCarriesSelection &&
-        (instanceChanged ||
-          !modelSelectionsEqual(input.projection.thread.modelSelection, input.modelSelection))
-      ) {
+      if (threadSelectionChanged) {
         yield* emitEvent({
-          type: instanceChanged ? "thread.provider-switched" : "thread.model-selection-updated",
+          type: threadInstanceChanged
+            ? "thread.provider-switched"
+            : "thread.model-selection-updated",
           threadId: input.command.threadId,
           providerInstanceId: input.modelSelection.instanceId,
           occurredAt: now,
@@ -7822,6 +7856,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             providerTurnId: providerTurn.id,
             messageId: input.messageId,
             ...(steerCarriesSelection ? { modelSelection: input.modelSelection } : {}),
+            ...(steerSelection.model === input.modelSelection.model
+              ? {}
+              : { resolvedModel: steerSelection.model }),
             steerFollowUpAfterRunOrdinal: Math.max(
               0,
               ...input.projection.runs.map((run) => run.ordinal),
@@ -8053,8 +8090,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       );
     const restartedRun: OrchestrationV2Run = {
       ...targetRun,
-      providerInstanceId: input.modelSelection.instanceId,
-      modelSelection: input.modelSelection,
+      providerInstanceId: steerSelection.instanceId,
+      modelSelection: steerSelection,
       providerThreadId: restartProviderThread.id,
       rootNodeId: nextRootNodeId,
       activeAttemptId: nextAttemptId,
@@ -8114,12 +8151,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         payload: { ...currentRootNode, status: "interrupted", completedAt: now },
       });
     }
-    if (!modelSelectionsEqual(input.projection.thread.modelSelection, input.modelSelection)) {
+    if (threadSelectionChanged) {
       yield* emitEvent({
-        type:
-          input.projection.thread.providerInstanceId !== input.modelSelection.instanceId
-            ? "thread.provider-switched"
-            : "thread.model-selection-updated",
+        type: threadInstanceChanged ? "thread.provider-switched" : "thread.model-selection-updated",
         threadId: input.command.threadId,
         providerInstanceId: input.modelSelection.instanceId,
         occurredAt: now,
@@ -8253,7 +8287,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               ]),
             ).values(),
           ),
-          toModel: input.modelSelection.model,
+          toModel: steerSelection.model,
           strategy: restartHandoff.strategy,
           summary: restartHandoff.summaryText,
         },
@@ -8272,7 +8306,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       providerThreadId: restartProviderThread.id,
       providerInstanceId: input.modelSelection.instanceId,
       // Measured on the pre-restart projection, so the rewritten run is not its own baseline.
-      ...(restartHandoff === null ? modelSwitchSince(input.projection, input.modelSelection) : {}),
+      ...(restartHandoff === null ? modelSwitchSince(input.projection, steerSelection) : {}),
       ordinal: restartHandoff === null ? steeringOrdinal : steeringOrdinal + 1,
     });
     const interruptedAttemptId = targetRun.activeAttemptId;
@@ -18583,7 +18617,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       case "thread.metadata.update": {
         let continuation = metadataUpdateContinuation(command);
         if (command.continuation !== undefined && "resumeRunId" in command.continuation) {
-          const { runs } = yield* loadProjectionForCommand(command, ["runs"], {
+          const { thread, runs } = yield* loadProjectionForCommand(command, ["runs"], {
             runStatuses: ["preparing", "starting", "running", "waiting"],
           });
           const run = runs[0];
@@ -18604,6 +18638,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           } else if (continuation !== undefined) {
             continuation = {
               ...continuation,
+              modelSelection:
+                thread.modelSelection.instanceId === run.providerInstanceId &&
+                latestModelClass(thread.modelSelection.model) !== undefined
+                  ? thread.modelSelection
+                  : run.modelSelection,
               ...(run.outputSchema === undefined ? {} : { outputSchema: run.outputSchema }),
             };
           }

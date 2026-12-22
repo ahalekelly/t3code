@@ -98,6 +98,7 @@ const layerEmptySourceControlRegistry = Layer.effect(
 const PREFLIGHT_PRIMARY_STATES = [
   "ready",
   "pending",
+  "missing class",
   "exhausted",
   "not installed",
   "disabled",
@@ -112,7 +113,7 @@ it.effect.each(PREFLIGHT_PRIMARY_STATES)("text generation preflight: %s", (prima
     const projectId = ProjectId.make("project-a");
     const selection = {
       instanceId: primary,
-      model: "chat-model",
+      model: primaryState === "missing class" ? "latest:luna" : "chat-model",
       options: [{ id: "effort", value: "high" }],
     };
     const threadDefault = {

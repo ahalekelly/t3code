@@ -10,7 +10,12 @@ import {
   type ServerProviderModel,
   type ServerProviderUpdateState,
 } from "@t3tools/contracts";
-import { LATEST_MODEL_PREFIX, latestModelsByClass } from "@t3tools/shared/model";
+import {
+  LATEST_MODEL_PREFIX,
+  latestModelsByClass,
+  modelClassName,
+  resolveLatestModel,
+} from "@t3tools/shared/model";
 import type { ProviderDriverError } from "./Errors.ts";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
@@ -172,6 +177,33 @@ export class ProviderRegistry extends Context.Service<
   }
 >()("t3/provider/ProviderRegistry") {}
 
+export const resolveModelClass = Effect.fn("ProviderRegistry.resolveModelClass")(function* (
+  registry: ProviderRegistry["Service"],
+  instanceId: ProviderInstanceId,
+  modelClass: string,
+  cwd: string | null,
+) {
+  const readCatalog =
+    cwd === null ? registry.getProviders : registry.refreshWorkspaceSnapshot({ instanceId, cwd });
+  const findModel = (providers: ReadonlyArray<ServerProvider>) => {
+    const provider = providers.find((candidate) => candidate.instanceId === instanceId);
+    if (!provider) return undefined;
+    const workspaceModels = provider.workspaceSnapshots?.find(
+      (snapshot) => snapshot.cwd === cwd,
+    )?.models;
+    return resolveLatestModel(
+      provider.driver,
+      workspaceModels?.length ? workspaceModels : provider.models,
+      modelClass,
+    );
+  };
+
+  const selected = findModel(yield* readCatalog);
+  if (selected !== undefined) return selected;
+  const refreshed = yield* registry.refreshInstance(instanceId);
+  return findModel(cwd === null ? refreshed : yield* readCatalog);
+});
+
 function withLatestModelChoices(
   providers: ReadonlyArray<ServerProvider>,
 ): ReadonlyArray<ServerProvider> {
@@ -181,7 +213,7 @@ function withLatestModelChoices(
         latestModelsByClass(provider.driver, models),
         ([modelClass, target]) => ({
           slug: `${LATEST_MODEL_PREFIX}${modelClass}`,
-          name: `${LATEST_MODEL_PREFIX}${modelClass}`,
+          name: `Latest ${modelClassName(modelClass)}`,
           capabilities: target.capabilities,
           isCustom: false,
           ...(target.supportsTextGeneration === false ? { supportsTextGeneration: false } : {}),
