@@ -290,6 +290,7 @@ export const make = Effect.gen(function* () {
       previewTunnelSetting: true,
       environmentIcon: true,
       environmentName: true,
+      phoneNotifications: true,
       projectCloneTracking: true,
       projectOrganization: true,
       ignoredFileListing: true,

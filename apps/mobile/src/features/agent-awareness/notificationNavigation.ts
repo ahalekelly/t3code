@@ -1,4 +1,5 @@
 import * as Notifications from "expo-notifications";
+import { Linking } from "react-native";
 
 import { whenRootNavigationReady } from "../../lib/rootNavigation";
 import { consumeAndroidLaunchIntent } from "../../native/androidLaunchIntent";
@@ -29,7 +30,16 @@ export function installAgentNotificationNavigation(navigate: (href: string) => v
   });
 
   const handleResponse = (response: Notifications.NotificationResponse): void => {
-    routeAgentNotificationResponseOnce({ handledResponseIds, response, navigate });
+    routeAgentNotificationResponseOnce({
+      handledResponseIds,
+      response,
+      navigate,
+      openWebLink: (url) => {
+        void Linking.openURL(url).catch((error: unknown) => {
+          console.warn("[notifications] failed to open the notification's link", error);
+        });
+      },
+    });
   };
   const subscription = Notifications.addNotificationResponseReceivedListener(handleResponse);
   void consumeLastAgentNotificationResponse({

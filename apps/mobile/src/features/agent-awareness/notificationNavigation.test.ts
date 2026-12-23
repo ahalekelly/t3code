@@ -19,6 +19,7 @@ vi.mock("expo-notifications", () => ({
   getLastNotificationResponseAsync: vi.fn(),
   clearLastNotificationResponseAsync: vi.fn(),
 }));
+vi.mock("react-native", () => ({ Linking: { openURL: vi.fn() } }));
 vi.mock("../../lib/rootNavigation", () => ({
   whenRootNavigationReady: (callback: () => void) => {
     readyQueue.push(callback);
@@ -96,13 +97,19 @@ describe("routeAgentNotificationResponseOnce", () => {
     const navigate = vi.fn().mockImplementationOnce(() => {
       throw new Error("navigation not ready");
     });
+    const openWebLink = vi.fn();
     const clearLastResponse = vi.fn(() => Promise.resolve());
     const consume = () =>
       consumeLastAgentNotificationResponse({
         getLastResponse: () => Promise.resolve(response),
         clearLastResponse,
         handleResponse: (response) =>
-          routeAgentNotificationResponseOnce({ handledResponseIds, response, navigate }),
+          routeAgentNotificationResponseOnce({
+            handledResponseIds,
+            response,
+            navigate,
+            openWebLink,
+          }),
       });
 
     await consume();
@@ -114,7 +121,22 @@ describe("routeAgentNotificationResponseOnce", () => {
     expect(navigate).toHaveBeenLastCalledWith("/threads/env/thread");
     expect(clearLastResponse).toHaveBeenCalledOnce();
 
-    routeAgentNotificationResponseOnce({ handledResponseIds, response, navigate });
+    routeAgentNotificationResponseOnce({ handledResponseIds, response, navigate, openWebLink });
+    expect(navigate).toHaveBeenCalledTimes(2);
+    expect(openWebLink).not.toHaveBeenCalled();
+
+    for (const [identifier, deepLink] of [
+      ["web", "https://todo.example.test/"],
+      ["scheme", "javascript:alert(1)"],
+    ]) {
+      routeAgentNotificationResponseOnce({
+        handledResponseIds,
+        response: responseWithData({ deepLink }, identifier),
+        navigate,
+        openWebLink,
+      });
+    }
+    expect(openWebLink).toHaveBeenCalledExactlyOnceWith("https://todo.example.test/");
     expect(navigate).toHaveBeenCalledTimes(2);
   });
 });
