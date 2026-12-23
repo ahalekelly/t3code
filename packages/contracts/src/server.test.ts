@@ -654,7 +654,7 @@ describe("SERVER_SETTINGS_DEFAULTS_DIGEST", () => {
         ...digestInput,
         defaults: {
           ...encodedDefaults,
-          defaultAutoPull: true,
+          defaultAutoPull: false,
         },
       }),
     ).not.toBe(SERVER_SETTINGS_DEFAULTS_DIGEST);
@@ -781,14 +781,14 @@ describe("sparse ServerSettings wire encoding", () => {
         logsAfterDays: 7,
       },
     };
-    const edited = { ...initial, defaultAutoPull: true };
+    const edited = { ...initial, defaultAutoPull: false };
     const editPatch = diffServerSettingsWire(initial, edited);
-    expect(editPatch).toEqual({ set: { defaultAutoPull: true } });
+    expect(editPatch).toEqual({ set: { defaultAutoPull: false } });
     expect(applyServerSettingsWirePatch(initial, editPatch)).toEqual(edited);
 
     const resetBack = {
       ...edited,
-      defaultAutoPull: false,
+      defaultAutoPull: true,
       worktreesDirectory: "",
       storageCleanup: { ...DEFAULT_SERVER_SETTINGS.storageCleanup },
     };
@@ -804,7 +804,7 @@ describe("sparse ServerSettings wire encoding", () => {
     const updated = {
       ...DEFAULT_SERVER_SETTINGS,
       idleCompaction: "onReturn" as const,
-      defaultAutoPull: true,
+      defaultAutoPull: false,
     };
     const legacyWire = JSON.parse(JSON.stringify(encodeServerSettingsUpdateResult(updated)));
     expect(legacyWire).not.toHaveProperty("_tag");
@@ -815,7 +815,7 @@ describe("sparse ServerSettings wire encoding", () => {
     );
     expect(sparseWire).toEqual({
       _tag: "SparseServerSettings",
-      settings: { idleCompaction: "onReturn", defaultAutoPull: true },
+      settings: { idleCompaction: "onReturn", defaultAutoPull: false },
     });
     const decodedSparse = decodeServerSettingsUpdateResult(sparseWire);
     expect(decodedSparse).not.toHaveProperty("sparseWire");

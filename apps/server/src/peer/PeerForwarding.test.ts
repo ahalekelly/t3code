@@ -835,9 +835,9 @@ it.effect("launches in a linked environment with the caller's modes, retry-safe"
       });
       const retried = yield* launch("thread:laptop-plan");
       const [launched, relaunched] = (yield* Ref.get(seen)).launches;
-      // The thread there runs with the caller's own modes here, below the
-      // link's full access, and a retry asks for the same thread.
-      expect(launched).toMatchObject({ runtimeMode: "full-access", interactionMode: "plan" });
+      // The thread there runs in its project's default permission mode, within the
+      // caller's modes here, and a retry asks for the same thread.
+      expect(launched).toMatchObject({ runtimeMode: "auto", interactionMode: "plan" });
       expect(relaunched?.threadId).toBe(launched?.threadId);
       expect(retried.structuredContent).toEqual(first.structuredContent);
 
