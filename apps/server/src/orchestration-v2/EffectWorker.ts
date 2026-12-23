@@ -1,3 +1,4 @@
+import { latestModelClass } from "@t3tools/shared/model";
 import { CommandId, type RunId } from "@t3tools/contracts";
 import { causeErrorTag, errorTag } from "@t3tools/shared/observability";
 import * as Cause from "effect/Cause";
@@ -378,7 +379,12 @@ export const layerExecutor: Layer.Layer<
                 messageId: effect.request.messageId,
                 ...(effect.request.modelSelection === undefined
                   ? {}
-                  : { modelSelection: effect.request.modelSelection }),
+                  : {
+                      modelSelection: {
+                        ...effect.request.modelSelection,
+                        model: effect.request.resolvedModel ?? effect.request.modelSelection.model,
+                      },
+                    }),
               })
               .pipe(
                 Effect.tap(() =>
@@ -438,7 +444,11 @@ export const layerExecutor: Layer.Layer<
                         attachments: message.attachments,
                         ...(error.steerDeclined && effect.request.modelSelection !== undefined
                           ? { modelSelection: effect.request.modelSelection }
-                          : message.delegatedCompletion === undefined
+                          : message.delegatedCompletion === undefined ||
+                              (projection.thread.modelSelection.instanceId ===
+                                run.providerInstanceId &&
+                                latestModelClass(projection.thread.modelSelection.model) !==
+                                  undefined)
                             ? {}
                             : { modelSelection: run.modelSelection }),
                         dispatchMode: { type: "queue_after_active" },
