@@ -3,6 +3,7 @@ import {
   MODEL_SLUG_ALIASES_BY_PROVIDER,
   ModelCapabilities,
   type ModelSelection,
+  type ServerProviderModel,
   ProviderDriverKind,
   ProviderInstanceId,
   type ProviderOptionDescriptor,
@@ -382,6 +383,80 @@ export function isClaudeUltrathinkPrompt(text: string | null | undefined): boole
 
 export function codexModelFamily(slug: string): string {
   return slug.startsWith("openai.gpt-") ? slug.slice("openai.".length) : slug;
+}
+
+export const LATEST_MODEL_PREFIX = "latest:";
+
+export function latestModelClass(slug: string): string | undefined {
+  return slug.startsWith(LATEST_MODEL_PREFIX) ? slug.slice(LATEST_MODEL_PREFIX.length) : undefined;
+}
+
+export function modelClassName(modelClass: string): string {
+  return modelClass.charAt(0).toUpperCase() + modelClass.slice(1);
+}
+
+/** The bare class name, such as "Opus", for the composer's model control. */
+export function latestModelClassName(slug: string | undefined): string | undefined {
+  const modelClass = slug === undefined ? undefined : latestModelClass(slug);
+  return modelClass === undefined ? undefined : modelClassName(modelClass);
+}
+
+export function stripClaudeContextWindowSuffix(value: string): string {
+  return value.replace(/\[[^\]]*\]$/, "").trim();
+}
+
+export function resolveLatestModel(
+  driver: ProviderDriverKind,
+  models: ReadonlyArray<ServerProviderModel>,
+  modelClass: string,
+): ServerProviderModel | undefined {
+  return latestModelsByClass(driver, models).get(modelClass);
+}
+
+export function latestModelsByClass(
+  driver: ProviderDriverKind,
+  models: ReadonlyArray<ServerProviderModel>,
+): ReadonlyMap<string, ServerProviderModel> {
+  const latest = new Map<
+    string,
+    { model: ServerProviderModel; version: number[]; decorated: boolean }
+  >();
+  const pattern =
+    driver === "claudeAgent"
+      ? /^claude-(?<modelClass>[a-z]+)-(?<version>\d+(?:[.-]\d+)*)$/
+      : driver === "codex"
+        ? /^gpt-(?<version>\d+(?:\.\d+)*)-(?<modelClass>[a-z]+)$/
+        : null;
+  if (!pattern) return new Map();
+  for (const model of models) {
+    if (model.isCustom || model.isLegacy) continue;
+    const slug =
+      driver === "codex"
+        ? codexModelFamily(model.slug)
+        : stripClaudeContextWindowSuffix(model.slug).replace(/-\d{8}$/, "");
+    const groups = pattern.exec(slug)?.groups;
+    if (!groups) continue;
+    const version = groups.version!.split(/[.-]/).map(Number);
+    const current = latest.get(groups.modelClass!);
+    const decorated = slug !== model.slug;
+    const order =
+      current &&
+      (compareVersions(version, current.version) ||
+        Number(current.decorated) - Number(decorated) ||
+        current.model.slug.localeCompare(model.slug));
+    if (order === undefined || order > 0) {
+      latest.set(groups.modelClass!, { model, version, decorated });
+    }
+  }
+  return new Map(Array.from(latest, ([modelClass, entry]) => [modelClass, entry.model]));
+}
+
+function compareVersions(a: ReadonlyArray<number>, b: ReadonlyArray<number>): number {
+  for (let index = 0; index < Math.max(a.length, b.length); index++) {
+    const difference = (a[index] ?? 0) - (b[index] ?? 0);
+    if (difference !== 0) return difference;
+  }
+  return 0;
 }
 
 export function formatModelSlugName(slug: string): string {

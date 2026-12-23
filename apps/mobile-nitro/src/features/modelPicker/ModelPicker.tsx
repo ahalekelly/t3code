@@ -1,6 +1,8 @@
+import { latestModelLabel } from "@t3tools/client-runtime/contract-labels";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { rankModelPickerSearch } from "@t3tools/client-runtime/model-search";
 import { isReasoningSelect } from "@t3tools/client-runtime/model-traits";
+import { resolveProvidersForCwd } from "@t3tools/client-runtime/providerSkills";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { resolveUnstartedThreadModelSelection } from "@t3tools/client-runtime/state/unstarted-thread-model";
 import {
@@ -16,6 +18,7 @@ import {
 import {
   getProviderOptionCurrentLabel,
   getProviderOptionCurrentValue,
+  latestModelClassName,
 } from "@t3tools/shared/model";
 import { themeColorWithAlpha } from "@t3tools/shared/mobileTheme";
 import {
@@ -119,7 +122,7 @@ const railAtom = Atom.make<Rail | null>(null).pipe(Atom.keepAlive);
 export function useThreadPicks(ref: ThreadRef | null) {
   const shell = useAtomValue(ref ? environmentThreadShells.threadShellAtom(ref) : NO_SHELL);
   const settings = useAtomValue(ref ? composerSettingsAtom(ref) : NO_SETTINGS);
-  const config = useAtomValue(serverEnvironment.configValueAtom(ref?.environmentId ?? null));
+  const serverConfig = useAtomValue(serverEnvironment.configValueAtom(ref?.environmentId ?? null));
   // A new-thread draft has no shell yet: its project and defaults stand in.
   const draft = useAtomValue(newChatDraftAtom);
   const draftProjectId =
@@ -130,6 +133,13 @@ export function useThreadPicks(ref: ThreadRef | null) {
       ? environmentProjects.projectAtom({ environmentId: ref.environmentId, projectId })
       : NO_PROJECT,
   );
+  const providers =
+    serverConfig &&
+    resolveProvidersForCwd(serverConfig.providers, shell?.worktreePath ?? project?.workspaceRoot);
+  const config =
+    serverConfig && providers && providers !== serverConfig.providers
+      ? { ...serverConfig, providers }
+      : serverConfig;
   const selection: ModelSelection | null =
     settings.modelSelection ??
     (shell
@@ -163,7 +173,11 @@ export function useModelSummary(ref: ThreadRef) {
   const effort = optionDescriptors(current, selection).find(isReasoningSelect);
   return {
     driver: current?.driver ?? null,
-    label: current?.shortName ?? selection?.model ?? m(msg("Model")),
+    label:
+      latestModelClassName(selection?.model) ??
+      current?.shortName ??
+      selection?.model ??
+      m(msg("Model")),
     effortLabel: getProviderOptionCurrentLabel(effort, selection),
   };
 }
@@ -324,7 +338,7 @@ function ModelRowView(props: MainRowMap["model"]) {
             ellipsizeMode="tail"
             layout={{ flexShrink: 1 }}
           >
-            {props.option.label}
+            {latestModelLabel(props.option.selection.model, m) ?? props.option.label}
           </Text>
           {props.option.isDefault ? (
             <View
@@ -825,7 +839,8 @@ function ModelPickerContent() {
     selection,
     runtimeMode,
     runtimeModes,
-    currentModelLabel: current?.shortName ?? selection?.model ?? null,
+    currentModelLabel:
+      latestModelLabel(selection?.model, m) ?? current?.shortName ?? selection?.model ?? null,
     showModelSubtitle: !currentInVisibleRail,
   };
 

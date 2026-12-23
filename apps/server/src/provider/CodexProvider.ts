@@ -31,13 +31,13 @@ import type {
   ServerProviderModel,
   ServerProviderSkill,
 } from "@t3tools/contracts";
-import {
-  PREFERRED_DEFAULT_CODEX_MODELS,
-  RuntimeMode,
-  ServerSettingsError,
-} from "@t3tools/contracts";
+import { ProviderDriverKind, RuntimeMode, ServerSettingsError } from "@t3tools/contracts";
 
-import { codexModelFamily, createModelCapabilities } from "@t3tools/shared/model";
+import {
+  codexModelFamily,
+  createModelCapabilities,
+  latestModelsByClass,
+} from "@t3tools/shared/model";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
 import {
   codexAppServerArgs,
@@ -386,9 +386,8 @@ function parseCodexModelListResponse(
 export function applyPreferredCodexDefaultModel(
   models: ReadonlyArray<ServerProviderModel>,
 ): ReadonlyArray<ServerProviderModel> {
-  const preferredSlug = PREFERRED_DEFAULT_CODEX_MODELS.flatMap((slug) =>
-    models.filter((model) => !model.isCustom && codexModelFamily(model.slug) === slug),
-  )[0]?.slug;
+  const latest = latestModelsByClass(ProviderDriverKind.make("codex"), models);
+  const preferredSlug = (latest.get("astra") ?? latest.get("sol") ?? latest.get("terra"))?.slug;
   if (!preferredSlug) {
     return models;
   }
