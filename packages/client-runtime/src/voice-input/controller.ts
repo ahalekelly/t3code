@@ -212,11 +212,6 @@ export function resolveTranscriptCommit(
     return { kind: "stale" };
   }
 
-  const replacement = transcript.trim();
-  if (replacement.length === 0) {
-    return { kind: "empty" };
-  }
-
   const { text, selection } = current;
   // An edit made while recording (a citation, a paste) is never replaced. The edit's position is
   // ambiguous over repeated text, so insert after the selection under both extreme alignments.
@@ -228,6 +223,12 @@ export function resolveTranscriptCommit(
         mapPosition(captured.text, text, captured.selection.end, true),
       );
   const start = unchanged ? captured.selection.start : end;
+  const replacement = /^en(?:[-_]|$)/i.test(locale)
+    ? capitalizeSentences(transcript, text.slice(0, start))
+    : transcript.trim();
+  if (replacement.length === 0) {
+    return { kind: "empty" };
+  }
   const pasteSpansStart = edit === "paste" && selection.start < start && selection.end > start;
   const isEmptySelection = start === end;
   const language = locale.split(/[-_]/)[0]!.toLowerCase();
@@ -763,10 +764,6 @@ export class VoiceInputController {
         return;
       }
       if (!this.isCurrent(operationToken)) return;
-      if (/^en(?:[-_]|$)/i.test(transcription.locale)) {
-        transcript = capitalizeSentences(transcript);
-      }
-
       const postProcessingAbortController = new AbortController();
       const cleanup =
         transcript.trim().length > 0
