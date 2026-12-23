@@ -7,6 +7,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as PlatformError from "effect/PlatformError";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as HttpClient from "effect/http/HttpClient";
 
 import * as DesktopBackendPool from "../backend/DesktopBackendPool.ts";
 import * as DesktopConfig from "../app/DesktopConfig.ts";
@@ -37,6 +38,8 @@ export interface UpdatesHarnessOptions {
   readonly startBackend?: Effect.Effect<void>;
   readonly backendDesiredRunning?: boolean;
   readonly backendInstances?: ReadonlyArray<DesktopBackendPool.DesktopBackendInstance>;
+  readonly httpClient?: HttpClient.HttpClient;
+  readonly systemIdleTime?: Effect.Effect<number>;
   readonly env?: Record<string, string | undefined>;
   readonly platform?: NodeJS.Platform;
   readonly packageType?: string | undefined;
@@ -125,6 +128,7 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
   } satisfies ElectronUpdater.ElectronUpdater["Service"]);
 
   const layerPowerMonitor = Layer.mock(ElectronPowerMonitor.ElectronPowerMonitor, {
+    getSystemIdleTime: options.systemIdleTime ?? Effect.succeed(0),
     onSimpleEvent: (eventName, listener) =>
       Effect.acquireRelease(
         Effect.sync(() => addListener(eventName, listener)),
@@ -324,6 +328,12 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
   });
 
   const layer = DesktopUpdates.layer.pipe(
+    Layer.provide(
+      Layer.succeed(
+        HttpClient.HttpClient,
+        options.httpClient ?? HttpClient.make(() => Effect.die("Unexpected backend request")),
+      ),
+    ),
     Layer.provide(Layer.succeed(HostProcess.UserId, 1000)),
     Layer.provide(layerFileSystem),
     Layer.provide(DesktopUpdatePolicy.layerTest(options.policy)),
