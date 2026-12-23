@@ -4,10 +4,15 @@ const ABBREVIATION =
 // iPhone, claude.ai, me@example.com
 const KEEPS_CASE = /\p{L}.*\p{Lu}|[@/]|\.\p{L}/u;
 
-/** MAI-Transcribe often leaves the first word of a sentence lowercase. */
-export function capitalizeSentences(transcript: string): string {
-  // Words sit at even indexes, the whitespace between them at odd ones.
-  const parts = transcript.split(/(\s+)/);
+/**
+ * MAI-Transcribe often leaves the first word of a sentence lowercase, the recording's first word
+ * included. `before` is the draft's text before the transcript.
+ */
+export function capitalizeSentences(transcript: string, before: string): string {
+  // Words sit at even indexes, the whitespace between them at odd ones. The draft's last word
+  // leads, and an empty draft ends a sentence.
+  const lastWord = before.trimEnd().split(/\s/).at(-1) || ".";
+  const parts = [lastWord, " ", ...transcript.trim().split(/(\s+)/)];
   for (let index = 2; index < parts.length; index += 2) {
     const previous = parts[index - 2]!;
     const word = parts[index]!;
@@ -15,5 +20,5 @@ export function capitalizeSentences(transcript: string): string {
     if (!ENDS_SENTENCE.test(previous) || ABBREVIATION.test(previous)) continue;
     parts[index] = word[0]!.toUpperCase() + word.slice(1);
   }
-  return parts.join("");
+  return parts.slice(2).join("");
 }

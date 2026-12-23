@@ -238,7 +238,7 @@ describe("global voice input", () => {
         rebase({ ownerKey: "first", text: "typed!", selection: { start: 1, end: 6 } }),
       ).toEqual({
         kind: "commit",
-        text: "typed! spoken text",
+        text: "typed! Spoken text",
         selection: { start: 1, end: 6 },
       });
     }
@@ -270,7 +270,7 @@ describe("global voice input", () => {
     const edit = { value: "typed!", selection: { start: 6, end: 6 }, dictationId: 0 };
     expect(session.dictationEditFor("other").rebase(edit)).toBeUndefined();
     const merged = editor.rebase(edit);
-    expect(merged?.value).toBe("typed! spoken text");
+    expect(merged?.value).toBe("typed! Spoken text");
     text = merged!.value;
     expect(editor.idFor(text)).toBe(id);
     expect(editor.rebase({ ...edit, value: text + "!", dictationId: id! })).toBeUndefined();
