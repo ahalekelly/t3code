@@ -3089,14 +3089,13 @@ it.each([false, true])(
     // Each run's last reply stays, even under a long final answer.
     expect(ids).toContain("launched");
     expect(ids).toContain("ack-a");
-    for (const hidden of ["launch-tools", "wake-a", "read-a"]) {
+    for (const hidden of ["launch-tools", "read-a"]) {
       expect(ids).not.toContain(hidden);
     }
-    if (isWorking) {
-      // The wake still answering stays itemized.
-      expect(ids).toContain("wake-b");
-    } else {
-      expect(ids).not.toContain("wake-b");
+    // Each wake's notice separates its replies from the ones above.
+    expect(ids).toContain("wake-a");
+    expect(ids).toContain("wake-b");
+    if (!isWorking) {
       expect(ids).toContain("summary");
       expect(rows.find((row) => row.id === "turn-fold:initial")).toMatchObject({
         label: "Worked for 14s",
