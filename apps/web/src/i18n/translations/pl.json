@@ -25606,5 +25606,10 @@
   "0e523f2dbfc00b64": ["Akcje dla ", ["key"]],
   "bc550634eccd415f": "Obserwowanie: agent budzi się, gdy ktoś inny skomentuje albo zgłoszenie zostanie zamknięte lub ponownie otwarte",
   "7aaa92e74a236df9": "Obserwacja: agent budzi się, gdy ktoś inny skomentuje albo zgłoszenie zostanie zamknięte lub ponownie otwarte. Kliknij, aby zatrzymać.",
-  "b85675e2a7539063": "Zatrzymaj wszystko"
+  "b85675e2a7539063": "Zatrzymaj wszystko",
+  "c2f419e97dd5f5c6": "Always show message buttons",
+  "84173d68900b5a55": "Messages",
+  "6bf89c446eb86228": "Show each message's time and buttons, such as copy and fork, without hovering over it.",
+  "d6a98cdb9e0ba4f3": "Reset always show message buttons to default",
+  "13947010f2a6ae17": "hover actions copy fork reply read aloud revert timestamp"
 }
