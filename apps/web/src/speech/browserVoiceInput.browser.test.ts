@@ -186,7 +186,7 @@ it("retains all PCM until stop, retries batch audio, and captures preferences be
   await controller.start();
   expect(controller.currentState.phase).toBe("idle");
   expect(commitDraft).toHaveBeenCalledExactlyOnceWith(
-    "bonjour",
+    "Bonjour",
     { start: 7, end: 7 },
     expect.any(Function),
   );

@@ -384,7 +384,7 @@ it.each([true])(
     expect(mocks.recordingOptions[0]?.speechSilenceFiltering).toBe(speechSilenceFiltering);
     // Cleanup is a separate opt-in and stays off by default.
     expect(mocks.cleanupCalls).toEqual([]);
-    expect(mocks.committed).toHaveBeenCalledExactlyOnceWith("dictated", expect.anything());
+    expect(mocks.committed).toHaveBeenCalledExactlyOnceWith("Dictated", expect.anything());
   },
 );
 
@@ -439,7 +439,7 @@ it.each([true])(
       new Set(["apple-speech"]),
     );
     expect(mocks.statusRequests).toEqual([]);
-    expect(mocks.committed).toHaveBeenCalledExactlyOnceWith("dictated", expect.anything());
+    expect(mocks.committed).toHaveBeenCalledExactlyOnceWith("Dictated", expect.anything());
   },
 );
 
@@ -761,7 +761,7 @@ it("retries the saved dictation after switching to an audio model", async () => 
     await screen.rerender(<Probe acceptsAudio />);
     await act(() => mocks.voice.start());
     expect(mocks.microphoneRequests).toHaveLength(1);
-    expect(mocks.committed).toHaveBeenCalledExactlyOnceWith("recovered", expect.anything());
+    expect(mocks.committed).toHaveBeenCalledExactlyOnceWith("Recovered", expect.anything());
     expect(mocks.voice.rawAudio).toBe(true);
   } finally {
     localStorage.removeItem(key);
@@ -780,9 +780,9 @@ it("delivers a queued submission for a persistent draft after switching owners",
     mocks.voice.submitAfterDictation(submit);
     await screen.rerender(<Probe ownerKey="thread-b" persistent />);
   });
-  await vi.waitFor(() => expect(submit).toHaveBeenCalledExactlyOnceWith("dictated"));
+  await vi.waitFor(() => expect(submit).toHaveBeenCalledExactlyOnceWith("Dictated"));
   expect(staleSubmit).not.toHaveBeenCalled();
-  expect(mocks.storedDraft).toBe("dictated");
+  expect(mocks.storedDraft).toBe("Dictated");
 });
 
 it("cancels a persistent recording immediately on owner switch when the stored draft is gone", async () => {
