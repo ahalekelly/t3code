@@ -13727,6 +13727,7 @@
       "v": "v"
     }
   ],
+  "bf64c9b7cbbb3df9": "Loading project...",
   "bfa67bf6b0dd1bdf": "Przełączanie gałęzi...",
   "2bc2042ad0d9099f": "Dołączony wątek niedostępny",
   "e0739762afd0b0ff": [
@@ -13971,6 +13972,11 @@
   "f174b5d3c91658f9": "Wątek przenosi się z rozmową i kodem, łącznie z niewypchniętymi commitami i niezatwierdzonymi zmianami. Ta kopia staje się tylko do odczytu.",
   "a87c05459518cd4a": "Wiadomość z tego urządzenia nadal czeka na wysłanie. Najpierw ją wyślij lub odrzuć.",
   "7fa8a4d836b4d075": "Ten komputer nie ma powiązanych komputerów. Powiąż jeden w Ustawieniach w aplikacji na komputer lub w przeglądarce.",
+  "2391e88bb680f5f8": "Przestań mnie powiadamiać",
+  "0c59ed9d7549eefc": "Powiadamiaj mnie",
+  "d6aee71612212df6": "Powiadomienia są wyłączone",
+  "ff116772a2d08f63": "Zezwól tej aplikacji na powiadomienia w Ustawieniach iOS, a potem spróbuj ponownie.",
+  "7ebe434f8bac0da4": "Nie udało się zmienić powiadomień",
   "195408eb265c7db4": "Zamknij pliki",
   "895fa5806e9d7771": ["Audio · ", ["size"]],
   "b25c8e5689b78802": "Audio",

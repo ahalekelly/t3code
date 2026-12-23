@@ -23,6 +23,7 @@ import type { doctorCommand } from "./cli/doctor.ts";
 import type { environmentCommand } from "./cli/environment.ts";
 import type { feedbackCommand } from "./cli/feedback.ts";
 import type { installCommand } from "./cli/install.ts";
+import type { notifyCommand } from "./cli/notify.ts";
 import type { pairCommand } from "./cli/pair.ts";
 import type { policyCommand } from "./cli/policy.ts";
 import type { projectCommand } from "./cli/project.ts";
@@ -137,6 +138,7 @@ type LoadedCliSubcommand =
   | typeof speechWorkerCommand
   | typeof sshHelperCommand
   | typeof servicePreflightCommand
+  | typeof notifyCommand
   | typeof themeCommand
   | typeof traceCommand
   | typeof doctorCommand
@@ -291,6 +293,12 @@ function makeSubcommandEntries(
       name: "__service-preflight",
       unlisted: true,
       load: () => import("./cli/servicePreflight.ts").then((m) => m.servicePreflightCommand),
+    },
+    {
+      name: "notify",
+      description:
+        "Send a notification to your phone. Prints `sent`, or `silenced` when you are using the desktop app.",
+      load: () => import("./cli/notify.ts").then((m) => m.notifyCommand),
     },
     {
       name: "theme",
