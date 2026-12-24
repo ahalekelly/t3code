@@ -1500,6 +1500,10 @@ export function createServerEnvironmentAtoms<R, E>(
   return {
     configValueAtom,
     skillMentionsAtom,
+    registerPhone: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:register-phone",
+      tag: WS_METHODS.serverRegisterPhone,
+    }),
     runStorageCleanup: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:run-storage-cleanup",
       tag: WS_METHODS.serverRunStorageCleanup,

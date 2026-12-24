@@ -12508,6 +12508,7 @@
       "v": "v"
     }
   ],
+  "bf64c9b7cbbb3df9": "Loading project...",
   "bfa67bf6b0dd1bdf": "Switching branch...",
   "2bc2042ad0d9099f": "Attached thread unavailable",
   "e0739762afd0b0ff": [
@@ -12733,6 +12734,11 @@
   "f174b5d3c91658f9": "The thread moves with its conversation and its code, including commits you have not pushed and uncommitted changes. This copy becomes read-only.",
   "a87c05459518cd4a": "A message is still waiting to send from this device. Send or discard it first.",
   "7fa8a4d836b4d075": "This machine has no linked machines. Link one in Settings on desktop or web.",
+  "2391e88bb680f5f8": "Stop notifying me",
+  "0c59ed9d7549eefc": "Notify me",
+  "d6aee71612212df6": "Notifications are off",
+  "ff116772a2d08f63": "Allow notifications for this app in iOS Settings, then try again.",
+  "7ebe434f8bac0da4": "Could not change notifications",
   "195408eb265c7db4": "Close files",
   "895fa5806e9d7771": ["Audio · ", ["size"]],
   "b25c8e5689b78802": "Audio",
