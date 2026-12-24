@@ -489,7 +489,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
       });
 
       assert.equal(next.textGenerationModelSelection.instanceId, "claudeAgent");
-      assert.equal(next.textGenerationModelSelection.model, "claude-haiku-5-5");
+      assert.equal(next.textGenerationModelSelection.model, "latest:haiku");
     }).pipe(Effect.provide(layerServerSettings())),
   );
 

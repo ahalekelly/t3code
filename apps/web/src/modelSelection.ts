@@ -11,6 +11,7 @@ import {
 } from "@t3tools/contracts";
 import {
   type CustomModelDefinition,
+  LATEST_MODEL_PREFIX,
   createModelSelection,
   normalizeCustomModelSlug,
   readCustomModelEntries,
@@ -81,9 +82,9 @@ function appendUnavailableDynamicModelSelection(
   selectedModel: string | null | undefined,
   hiddenModels: ReadonlyArray<string>,
 ): AppModelOption[] {
-  if (!hasRuntimeModelCatalog(provider)) return options;
   const slug = normalizeCustomModelSlug(selectedModel);
-  if (!slug) return options;
+  if (!slug || (!hasRuntimeModelCatalog(provider) && !slug.startsWith(LATEST_MODEL_PREFIX)))
+    return options;
   if (isRuntimeModelDefaultAlias(provider, slug)) return options;
 
   if (resolveSelectableModel(provider, slug, rawModels) !== null) return options;
@@ -280,6 +281,12 @@ export function resolveAppModelSelectionForInstance(
     (candidate) => candidate.instanceId === instanceId,
   );
   if (!entry) return null;
+  if (
+    selectedModel?.startsWith(LATEST_MODEL_PREFIX) &&
+    !entry.models.some((model) => model.slug === selectedModel)
+  ) {
+    selectedModel = null;
+  }
   const options = getAppModelOptionsForInstance(
     settings,
     entry,
