@@ -343,7 +343,7 @@ describe("providerMaintenanceRunner", () => {
     );
   });
 
-  it.effect("auto-updates a day-old release when idle and retries a failure once", () => {
+  it.effect("persists the 20-hour auto-update wait and the single retry between sweeps", () => {
     const installed: string[] = [];
     return Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
@@ -383,15 +383,23 @@ describe("providerMaintenanceRunner", () => {
         Ref.getAndUpdate(eligibilityReads, (reads) => reads + 1),
         Ref.get(busyFromRead),
       ]).pipe(Effect.map(([busy, read, busyFrom]) => busy || read >= busyFrom));
-      const sweep = ProviderAutoUpdate.sweep(machineBusy, new Map()).pipe(
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const directory = yield* fs.makeTempDirectoryScoped({ prefix: "t3-auto-update-" });
+      const sweep = ProviderAutoUpdate.sweep(
+        machineBusy,
+        path.join(directory, "releases.json"),
+      ).pipe(
         Effect.provideService(ProviderRegistry.ProviderRegistry, registry),
         Effect.provideService(ProviderMaintenanceRunner.ProviderMaintenanceRunner, runner),
       );
       yield* sweep;
       yield* settings.updateSettings({ autoUpdateProviders: true });
-      // Seeing the release starts its one-day wait.
       yield* sweep;
-      yield* TestClock.adjust("1 day");
+      yield* TestClock.adjust("19 hours");
+      yield* sweep;
+      assert.deepStrictEqual(installed, []);
+      yield* TestClock.adjust("1 hour");
       yield* sql`INSERT INTO orchestration_v2_projection_runs
         (run_id, thread_id, ordinal, provider, status, requested_at, payload_json)
         VALUES ('run-1', 'thread-1', 1, 'codex', 'waiting', '2026-12-01', '{}')`;
@@ -410,7 +418,10 @@ describe("providerMaintenanceRunner", () => {
       assert.deepStrictEqual(installed, ["native-agent"]);
       assert.strictEqual((yield* registry.getProviders)[1]?.updateState?.status, "failed");
 
-      yield* TestClock.adjust("1 day");
+      yield* TestClock.adjust("20 hours");
+      yield* sweep;
+      assert.deepStrictEqual(installed, ["native-agent"]);
+      yield* TestClock.adjust("4 hours");
       // Work starts elsewhere once the retry has taken its lock, after this server's work drains
       // (the fourth read): the retry is not spent.
       yield* Ref.set(eligibilityReads, 0);
@@ -455,6 +466,13 @@ describe("providerMaintenanceRunner", () => {
       yield* TestClock.adjust("1 day");
       yield* sweep;
       assert.strictEqual(installed.length, 4);
+      // A rollback to the installed version clears the withdrawn release's wait.
+      yield* advise("0.0.0");
+      yield* sweep;
+      yield* TestClock.adjust("1 day");
+      yield* advise("1.0.0");
+      yield* sweep;
+      assert.strictEqual(installed.length, 4);
 
       const target = { provider: NATIVE_CLI_DRIVER, instanceId: candidate.instanceId };
       // The installer's version reaches `canStart`, which can refuse a newer release.
@@ -477,9 +495,11 @@ describe("providerMaintenanceRunner", () => {
       assert.strictEqual(installed.length, 4);
       assert.strictEqual((yield* registry.getProviders)[0]?.updateState?.status, "failed");
     }).pipe(
+      Effect.scoped,
       Effect.provide(
         Layer.mergeAll(
           SqlitePersistence.layerMemory,
+          NodeServices.layer,
           Settings.ServerSettingsService.layerTest(),
           ProviderInstallationGate.layer,
           layerNonWindowsPlatform,
