@@ -1709,7 +1709,7 @@ describe("sidebar thread group rows", () => {
   it("hides the project icon on a grouped row when the layout hides it", async () => {
     const previousSettings = getClientSettings();
     __setClientSettingsForTests({
-      ...DEFAULT_CLIENT_SETTINGS,
+      ...FLAT_SIDEBAR,
       sidebarRowLayout: { hidden: ["projectIcon"] },
     });
     await using _restore = {

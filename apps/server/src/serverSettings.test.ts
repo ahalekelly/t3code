@@ -2810,11 +2810,11 @@ it.effect(
         rawLongProjectOverride,
       );
 
-      yield* service.updateSettings({ defaultAutoPull: true });
+      yield* service.updateSettings({ defaultAutoPull: false });
       const afterSave = JSON.parse(
         yield* fs.readFileString(config.settingsPath),
       ) as RawSettingsJson;
-      assert.isTrue(afterSave.defaultAutoPull);
+      assert.isFalse(afterSave.defaultAutoPull);
       assert.deepEqual(afterSave.providerInstances?.[longId], rawLongInstance);
       assert.deepEqual(afterSave.providerModelPreferences?.[badPrefId], rawBadPref);
       assert.deepEqual(afterSave.textGenerators?.[badGenId], rawBadGen);

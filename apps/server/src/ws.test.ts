@@ -4664,7 +4664,7 @@ it.effect(
         id: RpcMessage.RequestId("update-after-unchanged"),
         tag: WS_METHODS.serverUpdateSettings,
         payload: {
-          patch: { defaultAutoPull: true },
+          patch: { defaultAutoPull: false },
           sparseResult: true,
           settingsDefaultsDigest: SERVER_SETTINGS_DEFAULTS_DIGEST,
         },
@@ -4674,7 +4674,7 @@ it.effect(
       const liveSettingsEvent = yield* Queue.take(unchangedEvents);
       assert.equal(liveSettingsEvent.type, "settingsPatched");
       if (liveSettingsEvent.type === "settingsPatched") {
-        assert.isTrue(
+        assert.isFalse(
           applyServerSettingsWirePatch(heldConfig.settings, liveSettingsEvent.payload)
             .defaultAutoPull,
         );
@@ -4685,7 +4685,7 @@ it.effect(
       const changedBootstrap = yield* Queue.take(changedEvents);
       assert.equal(changedBootstrap.type, "compactSnapshot");
       if (changedBootstrap.type !== "compactSnapshot") return;
-      assert.isTrue(expandCompactServerConfig(changedBootstrap.config).settings.defaultAutoPull);
+      assert.isFalse(expandCompactServerConfig(changedBootstrap.config).settings.defaultAutoPull);
       yield* server.write(0, { _tag: "Interrupt", requestId: changedId, interruptors: [] });
     }).pipe(Effect.provide(Layer.fresh(layerConfigSources)), Effect.scoped),
 );
