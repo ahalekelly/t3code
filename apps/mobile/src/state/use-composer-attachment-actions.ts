@@ -122,7 +122,7 @@ export function useComposerAttachmentActions(props: {
         changeComposerPendingMedia(key, count - pending);
         pending = count;
       };
-      signal.addEventListener("abort", () => setPending(0));
+      operation.signal.addEventListener("abort", () => setPending(0));
       await pickComposerMedia({
         acceptSelection: importOnSelection(operation),
         existingCount: countAfterSelection(key, insertion),
@@ -130,7 +130,7 @@ export function useComposerAttachmentActions(props: {
         maxVideoBytes: capabilities?.fileAttachments?.maxUploadBytes,
         resizeImages: await loadResizeImageAttachments(),
         onPending: (count) => {
-          if (!signal.aborted) setPending(count);
+          if (!operation.signal.aborted) setPending(count);
         },
       })
         .then(async (result) =>
