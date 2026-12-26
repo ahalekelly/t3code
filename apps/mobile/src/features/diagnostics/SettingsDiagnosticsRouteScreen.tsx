@@ -169,7 +169,7 @@ function CrashReportsSetting() {
   const ready = AsyncResult.isSuccess(preferences) && !preferences.waiting;
   const enabled = AsyncResult.isSuccess(preferences)
     ? preferences.value.crashReportsEnabled === true
-    : true;
+    : false;
 
   const change = (value: boolean) => {
     setSaving(true);
