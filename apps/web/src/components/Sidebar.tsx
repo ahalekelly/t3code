@@ -1673,7 +1673,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     });
   };
   const highlightHoveredSearchResult = useStableCallback((index: number) => {
-    if (readActiveSearchResultIndex() !== index) highlightSearchResult(index, false);
+    // Hovering the default first result picks it too, so late matches do not move rows under the pointer.
+    if (searchHighlight.getState().key === null || readActiveSearchResultIndex() !== index) {
+      highlightSearchResult(index, false);
+    }
   });
 
   const orderedThreadKeysRef = useRef(orderedThreadKeys);
