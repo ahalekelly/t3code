@@ -97,6 +97,8 @@ import {
   getProviderOptionCurrentValue,
   selectableProviderOptionChoices,
   withLegacyUltracodeEffort,
+  latestModelClass,
+  resolveLatestModel,
 } from "@t3tools/shared/model";
 import { foldSearchText } from "@t3tools/shared/path";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
@@ -607,10 +609,18 @@ function knownOptions(
   return options.filter((option) => descriptors.some((descriptor) => descriptor.id === option.id));
 }
 
+function concreteModel(provider: ServerProvider, model: string) {
+  const modelClass = latestModelClass(model);
+  const target =
+    modelClass === undefined
+      ? advertisedModel(provider, model)
+      : resolveLatestModel(provider.driver, provider.models, modelClass);
+  return target?.slug ?? model;
+}
+
 const selectsModel = (selection: ModelSelection, provider: ServerProvider, model: string) =>
   selection.instanceId === provider.instanceId &&
-  (advertisedModel(provider, selection.model)?.slug ?? selection.model) ===
-    (advertisedModel(provider, model)?.slug ?? model);
+  concreteModel(provider, selection.model) === concreteModel(provider, model);
 
 /**
  * The options the user saved with their default or fallback model, when a delegated task runs that

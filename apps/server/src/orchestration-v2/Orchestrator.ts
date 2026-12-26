@@ -2093,6 +2093,36 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     }
     return { ...selection, model: selected.slug };
   });
+  /** What `selection` would run in the folder of the thread's live conversation. */
+  const resolveThreadModelSelection = (
+    command: OrchestrationV2Command,
+    selection: ModelSelection,
+    projection: Pick<
+      OrchestrationV2ThreadProjection,
+      "thread" | "providerThreads" | "providerSessions"
+    >,
+  ) => {
+    const sessionId = projection.providerThreads.find(
+      (candidate) => candidate.id === projection.thread.activeProviderThreadId,
+    )?.providerSessionId;
+    const session = projection.providerSessions.find((candidate) => candidate.id === sessionId);
+    return resolveLiveModelSelection(command, selection, session?.cwd ?? null);
+  };
+  // A class with no model right now would refuse the message; queued, it can still run later.
+  const joinsTurnUnattended = (
+    command: OrchestrationV2Command,
+    projection: Parameters<typeof resolveThreadModelSelection>[2] &
+      Parameters<typeof unattendedSteerAllowed>[0],
+    targetRunId: RunId,
+    selection: ModelSelection,
+    hasAttachments: boolean,
+  ) =>
+    resolveThreadModelSelection(command, selection, projection).pipe(
+      Effect.map((resolved) =>
+        unattendedSteerAllowed(projection, targetRunId, resolved, hasAttachments),
+      ),
+      Effect.orElseSucceed(() => false),
+    );
   const continuationRequests = yield* ProviderContinuationRequests.ProviderContinuationRequests;
   const providerSessions = yield* ProviderSessionManagerV2;
   const backgroundCompactions = yield* BackgroundCompactions;
@@ -9053,6 +9083,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     if (
       command.idleCompaction === "beforeCacheExpires" &&
       (idleCompactionWindow(projection, DateTime.toEpochMillis(yield* DateTime.now)) === null ||
+        latestExecutedRun(projection.runs)?.modelSelection.model !==
+          (yield* resolveThreadModelSelection(
+            command,
+            projection.thread.modelSelection,
+            projection,
+          )).model ||
         conversationProviderThread(projection)?.id !== projection.thread.activeProviderThreadId ||
         projection.runs.some(
           (run) =>
@@ -9360,12 +9396,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     if (
       unattended &&
       (dispatchMode.type === "steer_active" || dispatchMode.type === "restart_active") &&
-      !unattendedSteerAllowed(
+      !(yield* joinsTurnUnattended(
+        command,
         projection,
         dispatchMode.targetRunId,
         modelSelection,
         command.attachments.length > 0,
-      )
+      ))
     ) {
       dispatchMode = { type: "queue_after_active" };
     }
@@ -14567,12 +14604,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       command.unattended === true &&
       (parsedGoalCommand !== null ||
         isSlashCommand(queuedMessage) ||
-        !unattendedSteerAllowed(
+        !(yield* joinsTurnUnattended(
+          command,
           projection,
           command.targetRunId,
           modelSelection,
           queuedMessage.attachments.length > 0,
-        ))
+        )))
     ) {
       return yield* unattendedRefusal;
     }

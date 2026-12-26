@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import { TurnItemId } from "@t3tools/contracts/baseSchemas";
+import { ScheduledTaskId, TurnItemId } from "@t3tools/contracts/baseSchemas";
 import { ProviderInstanceId, ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { ProviderAdapterProtocolError } from "@t3tools/provider-core/server/ProviderAdapter";
 import { ChatAttachmentId, ChatFileAttachment } from "@t3tools/contracts/chatAttachment";
@@ -241,6 +241,41 @@ describe("Spec: Selection Restart & Account Switches", () => {
       ).pipe(Effect.provide(catalog));
     },
   );
+
+  it.effect("a scheduled steer joins a turn that runs the thread's class", () => {
+    const story = Story.make({
+      name: "scheduled-steer-model-class",
+      defaultModel: { instanceId: primaryId, model: "latest:sol" },
+      providers: { codex_primary: { driver: "codex" } },
+    });
+    const t1 = Thread.ref("scheduled-class");
+    let models = ["gpt-8.2-sol"];
+    const scheduled = {
+      scheduledTaskId: ScheduledTaskId.make("task:watchdog"),
+      deliveryIntent: "auto",
+      creationSource: "mcp",
+    } as const;
+    return story(
+      Story.runningTurn(t1, "coordinate"),
+      Story.when(Thread.steer(t1, "check on the subagents", scheduled)),
+      Story.call(Provider.steerTurn, { threadId: t1, text: /check on the subagents/ }),
+      Story.succeed(Provider.steerTurn),
+
+      // The class has moved on, so joining would switch the running turn's model.
+      Story.projection(t1, () => {
+        models = ["gpt-8.2-sol", "gpt-8.3-sol"];
+      }),
+      Story.when(Thread.steer(t1, "check again", scheduled)),
+      Story.runs(t1, ["running", "queued"]),
+    ).pipe(
+      Effect.provide(
+        modelCatalog(
+          () => models,
+          () => [],
+        ),
+      ),
+    );
+  });
 
   it.effect("sends concrete models for live changes while keeping the thread's class", () => {
     const sol = { instanceId: primaryId, model: "latest:sol" };

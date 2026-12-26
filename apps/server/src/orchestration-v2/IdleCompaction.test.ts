@@ -20,6 +20,7 @@ import {
   type OrchestrationV2DomainEvent,
 } from "@t3tools/contracts/orchestrationV2";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import type { ScheduledTask } from "@t3tools/contracts/scheduledTask";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -31,6 +32,7 @@ import * as Tracer from "effect/Tracer";
 
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
+import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as BackgroundCompactionService from "./BackgroundCompactionService.ts";
@@ -892,6 +894,11 @@ describe("IdleCompactionService", () => {
   // A Snooze or Settle that commits after the service's snapshot must not be undone by the stale
   // /compact. After a fresh-session schedule run, the /compact would hand the other provider's
   // conversation to an empty session, where it fails and marks the thread failed.
+  const followingOpus = (input: Parameters<typeof records>[0]): IdleCompactionRecords => {
+    const data = records(input);
+    const following = { instanceId, model: "latest:opus" };
+    return { ...data, thread: { ...data.thread, modelSelection: following } };
+  };
   it.effect.each([
     {
       label: "the user snoozed",
@@ -909,6 +916,18 @@ describe("IdleCompactionService", () => {
       label: "the user un-settled",
       seed: records,
       command: { type: "thread.unsettle", reason: "user" },
+    },
+    {
+      label: "following a class that still runs the cached model",
+      seed: followingOpus,
+      command: undefined,
+      compacts: true,
+    },
+    {
+      label: "following a class that moved to a newer model",
+      seed: followingOpus,
+      command: undefined,
+      models: [modelSelection.model, "claude-opus-5-6"],
     },
   ] as const)("does not undo the state of a thread $label with an idle compaction", (test) =>
     Effect.gen(function* () {
@@ -931,6 +950,27 @@ describe("IdleCompactionService", () => {
           { databaseLayer: SqlitePersistence.layerMemory, runEffectWorker: false, settings },
         ),
         ServerSettings.layerTest(settings),
+      ).pipe(
+        Layer.provide(
+          Layer.effect(
+            ProviderRegistry.ProviderRegistry,
+            Effect.map(ProviderRegistry.ProviderRegistry, (empty) => ({
+              ...empty,
+              getProviders: Effect.succeed([
+                {
+                  instanceId,
+                  driver: ProviderDriverKind.make("claudeAgent"),
+                  models: ("models" in test ? test.models : [modelSelection.model]).map((slug) => ({
+                    slug,
+                    name: slug,
+                    isCustom: false,
+                    capabilities: null,
+                  })),
+                } as unknown as ServerProvider,
+              ]),
+            })),
+          ).pipe(Layer.provide(ProviderRegistry.layerEmpty)),
+        ),
       );
       yield* Effect.gen(function* () {
         const sink = yield* EventSink.EventSinkV2;
@@ -962,6 +1002,10 @@ describe("IdleCompactionService", () => {
         if (test.command?.type === "thread.unsettle") {
           expect(after.runs).toHaveLength(data.runs.length + 1);
           expect(after.thread.settledOverride).toBe("active");
+          return;
+        }
+        if ("compacts" in test) {
+          expect(after.runs).toHaveLength(data.runs.length + 1);
           return;
         }
         expect(after.runs.map((run) => run.id)).toEqual(data.runs.map((run) => run.id));

@@ -8,7 +8,7 @@ import type {
   OrchestrationV2ThreadProjection,
 } from "@t3tools/contracts/orchestrationV2";
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import { modelSelectionsEqual } from "@t3tools/shared/model";
+import { latestModelClass, modelSelectionsEqual } from "@t3tools/shared/model";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 
 // Codex starts its own background compaction at 65% of its compaction point
@@ -57,6 +57,15 @@ export function shouldPrepareBackgroundCompaction(
   );
 }
 
+/** A model class resolves when its run starts, where `backgroundCompactionMatches` compares the model. */
+const mayKeepSelection = (selection: ModelSelection, source: BackgroundCompactionSource) =>
+  modelSelectionsEqual(
+    latestModelClass(selection.model) === undefined
+      ? selection
+      : { ...selection, model: source.modelSelection.model },
+    source.modelSelection,
+  );
+
 /** The domain event shows the session moved on from what the compaction was made from. */
 export function invalidatesBackgroundCompaction(
   source: BackgroundCompactionSource | BackgroundCompactionStart,
@@ -82,7 +91,7 @@ export function invalidatesBackgroundCompaction(
         event.threadId === source.appThreadId &&
         (starting ||
           event.payload.providerThreadId !== source.providerThreadId ||
-          !modelSelectionsEqual(event.payload.modelSelection, source.modelSelection))
+          !mayKeepSelection(event.payload.modelSelection, source))
       );
     case "thread.model-selection-updated":
       return (
