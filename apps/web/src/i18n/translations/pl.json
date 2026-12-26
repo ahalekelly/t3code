@@ -9982,7 +9982,6 @@
   "5c38d73cf458df9c": "Utrzymuje domyślną gałąź tego projektu w aktualnym stanie, gdy checkout nie ma lokalnych zmian ani commitów.",
   "46184b754fe5b194": "Utrzymuje domyślną gałąź w aktualnym stanie, gdy checkout nie ma lokalnych zmian ani commitów. Projekty mogą to nadpisać.",
   "f3615838d74a4416": "Resetuj domyślny automatyczny pull do wartości domyślnej",
-  "0cea10482d460bc6": "Resetuj automatyczny pull do wyłączenia",
   "4151c479194b4590": "Domyślny automatyczny pull",
   "afcc7d5b90debb54": "Usuwa rozpoznane linie wkładu agenta z wiadomości merge i squash na hostach, które to obsługują, zachowując ludzkich współautorów. Obejmuje auto-merge. Nie obejmuje kolejek merge, stack merge ani istniejących commitów.",
   "ad503706e1739f5f": "Resetuj usuwanie wkładu agentów do wartości domyślnej",
