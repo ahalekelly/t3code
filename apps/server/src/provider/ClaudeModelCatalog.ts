@@ -1,3 +1,4 @@
+import { stripClaudeContextWindowSuffix } from "@t3tools/shared/model";
 import type { CustomModelSetting, ModelCapabilities } from "@t3tools/contracts/model";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
@@ -169,10 +170,6 @@ const CLAUDE_EFFORT_LABELS: Readonly<Record<string, string>> = {
   xhigh: "Extra High",
   max: "Max",
 };
-
-function stripClaudeContextWindowSuffix(value: string): string {
-  return value.replace(/\[[^\]]*\]$/, "").trim();
-}
 
 export function claudeReportedModels(
   catalog: ClaudeModelCatalog,
