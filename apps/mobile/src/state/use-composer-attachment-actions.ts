@@ -136,7 +136,9 @@ export function useComposerAttachmentActions(props: {
       })
         .then(async (result) => {
           const rejected = await append(key, operation, result.attachments, insertion);
-          const draftIds = getComposerDraftSnapshot(operation.draftKey()).attachments.map(({ id }) => id);
+          const draftIds = getComposerDraftSnapshot(operation.draftKey()).attachments.map(
+            ({ id }) => id,
+          );
           traceComposerPickLanded(
             result.attachments.map(({ id }) => id),
             result.attachments.flatMap(({ id }) => (draftIds.includes(id) ? [id] : [])),
