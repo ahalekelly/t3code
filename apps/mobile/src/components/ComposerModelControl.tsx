@@ -1,5 +1,7 @@
+import { latestModelLabel } from "@t3tools/client-runtime/contract-labels";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import { latestModelClassName } from "@t3tools/shared/model";
 import { useGT, useMessages } from "gt-react-native";
 import {
   buildTraitsTriggerDisplay,
@@ -43,7 +45,11 @@ export function ComposerModelControl(props: {
       ).label
     : "";
   const badge = props.modelOption?.providerBadge;
-  const label = props.modelOption?.label ?? props.selection?.model ?? gt`Choose model`;
+  const label =
+    latestModelLabel(props.selection?.model, m) ??
+    props.modelOption?.label ??
+    props.selection?.model ??
+    gt`Choose model`;
   const providerNameLabel = badge
     ? providerInstanceNameLabel({
         provider: props.modelOption?.providerDriver,
@@ -52,7 +58,8 @@ export function ComposerModelControl(props: {
         showBadge: badge.showBadge,
       })
     : null;
-  const shortLabel = props.modelOption?.shortName ?? label;
+  const shortLabel =
+    latestModelClassName(props.selection?.model) ?? props.modelOption?.shortName ?? label;
   return (
     <ComposerInlineControl
       accessibilityLabel={[

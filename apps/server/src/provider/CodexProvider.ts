@@ -26,7 +26,6 @@ import {
   type CustomModelSetting,
   type ModelCapabilities,
   type ProviderOptionDescriptor,
-  PREFERRED_DEFAULT_CODEX_MODELS,
 } from "@t3tools/contracts/model";
 import { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import type {
@@ -35,9 +34,14 @@ import type {
   ServerProviderModel,
   ServerProviderSkill,
 } from "@t3tools/contracts/server";
-import { type CodexSettings, ServerSettingsError } from "@t3tools/contracts/settings";
+import { CodexSettings, ServerSettingsError } from "@t3tools/contracts/settings";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 
-import { codexModelFamily, createModelCapabilities } from "@t3tools/shared/model";
+import {
+  codexModelFamily,
+  createModelCapabilities,
+  latestModelsByClass,
+} from "@t3tools/shared/model";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
 import {
   codexAppServerArgs,
@@ -387,9 +391,8 @@ function parseCodexModelListResponse(
 export function applyPreferredCodexDefaultModel(
   models: ReadonlyArray<ServerProviderModel>,
 ): ReadonlyArray<ServerProviderModel> {
-  const preferredSlug = PREFERRED_DEFAULT_CODEX_MODELS.flatMap((slug) =>
-    models.filter((model) => !model.isCustom && codexModelFamily(model.slug) === slug),
-  )[0]?.slug;
+  const latest = latestModelsByClass(ProviderDriverKind.make("codex"), models);
+  const preferredSlug = (latest.get("astra") ?? latest.get("sol") ?? latest.get("terra"))?.slug;
   if (!preferredSlug) {
     return models;
   }

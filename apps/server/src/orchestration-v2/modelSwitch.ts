@@ -4,7 +4,7 @@ import {
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2TurnItem,
 } from "@t3tools/contracts/orchestrationV2";
-import { modelSelectionsEqual } from "@t3tools/shared/model";
+import { latestModelClass, modelSelectionsEqual } from "@t3tools/shared/model";
 import { runRanAfter } from "@t3tools/shared/orchestrationV2ThreadError";
 
 /**
@@ -46,7 +46,8 @@ export function modelSwitchSince(
   let previous: ModelSwitchRun | undefined;
   for (const run of projection.runs) {
     // A wake shows as a notification, but its context handoff row still shows the swap.
-    if (!anchorsModelSwitch(run, shown)) continue;
+    if (!anchorsModelSwitch(run, shown) || latestModelClass(run.modelSelection.model) !== undefined)
+      continue;
     if (previous === undefined || runRanAfter(run, previous)) previous = run;
   }
   const from = previous?.modelSelection ?? baseline;
