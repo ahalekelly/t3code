@@ -2,9 +2,10 @@ import { useAtomValue } from "@effect/atom-react";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import type { ChildThreadApproval } from "@t3tools/client-runtime/state/thread-requests";
 import {
+  type ChildThreadApproval,
   fullAccessOverrideExplanation,
+  messageApproval,
   PUSH_HOOKS_APPROVAL_QUESTION,
 } from "@t3tools/client-runtime/state/thread-requests";
 import {
@@ -18,6 +19,7 @@ import { childThreadApprovalsAtom, threadEnvironment } from "../../state/threads
 import { useAtomCommand } from "../../state/use-atom-command";
 import { ApprovalText } from "./ApprovalText";
 import { InlineButton } from "../ui/button";
+import { MessageApprovalDetails } from "./MessageApprovalDetails";
 import { ComposerPendingApprovalActions } from "./ComposerPendingApprovalActions";
 import { PushHooksApprovalDetails } from "./PushHooksApprovalDetails";
 
@@ -40,6 +42,9 @@ function ChildApproval({
       {entry.title}
     </InlineButton>
   );
+  const message = approval.pushHooks ? null : messageApproval(approval, messages);
+  const appName =
+    approval.appName ?? (!message && approval.toolName !== "Bash" ? approval.toolName : undefined);
   return (
     <section
       aria-label={gt`Approval from ${{ title: entry.title }}`}
@@ -55,10 +60,15 @@ function ChildApproval({
           <p className="mb-1">{messages(PUSH_HOOKS_APPROVAL_QUESTION)}</p>
           <PushHooksApprovalDetails pushHooks={approval.pushHooks} />
         </>
+      ) : message ? (
+        <div className="flex min-w-0 flex-col gap-2">
+          <p className="font-medium whitespace-pre-wrap wrap-anywhere">{message.title}</p>
+          <MessageApprovalDetails message={message} />
+        </div>
       ) : (
         <ApprovalText text={approval.detail || approval.requestKind} />
       )}
-      {approval.appName ? <p className="mt-2 text-muted-foreground">{approval.appName}</p> : null}
+      {appName ? <p className="mt-2 text-muted-foreground wrap-anywhere">{appName}</p> : null}
       {approval.responseCapability !== "live" ? (
         <p className="mt-2 text-warning">
           <T>Provider process is gone. Interrupt or restart the child thread to respond.</T>
