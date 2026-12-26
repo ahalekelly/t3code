@@ -2145,6 +2145,7 @@ const decodeCodexChildThread = Schema.decodeUnknownEffect(
   Schema.Struct({
     thread: Schema.Struct({
       id: Schema.String,
+      agentRole: Schema.optional(Schema.NullOr(Schema.String)),
       model: Schema.optional(Schema.NullOr(Schema.String)),
       reasoningEffort: Schema.optional(Schema.NullOr(Schema.String)),
     }),
@@ -4544,6 +4545,18 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
           });
         });
 
+        const setSubagentAgentType = Effect.fnUntraced(function* (
+          subagent: CodexSubagentThreadContext,
+          agentType: string,
+        ) {
+          subagent.task = { ...subagent.task, agentType, updatedAt: yield* DateTime.now };
+          yield* emitProviderEvent({
+            type: "subagent.updated",
+            driver: CODEX_PROVIDER,
+            subagent: subagent.task,
+          });
+        });
+
         const registerSubagentThread =
           /* Provider events include streaming deltas; avoid a span for each update. */
           Effect.fnUntraced(function* (input: {
@@ -4811,6 +4824,11 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 .request("thread/read", { threadId: input.nativeThreadId, includeTurns: false })
                 .pipe(
                   Effect.flatMap(decodeCodexChildThread),
+                  Effect.tap(({ thread }) =>
+                    thread.id === input.nativeThreadId && thread.agentRole
+                      ? setSubagentAgentType(subagent, thread.agentRole)
+                      : Effect.void,
+                  ),
                   Effect.map((response): typeof CodexChildSelection.Type | null =>
                     response.thread.id === input.nativeThreadId && response.thread.model?.trim()
                       ? {

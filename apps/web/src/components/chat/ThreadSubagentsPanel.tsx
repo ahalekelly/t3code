@@ -10,6 +10,7 @@ import { threadKey } from "@t3tools/client-runtime/state/entities";
 import {
   formatSubagentDisplayTitle,
   resolveSubagentMetadata,
+  subagentTypeLabel,
   subagentCardDetail,
   subagentDetailPreview,
   summarizeSubagentStatuses,
@@ -497,7 +498,13 @@ function SubagentRowItem(props: {
     },
     m,
   );
-  const modelLabel = metadata.modelSlug !== null ? metadata.modelLabel : null;
+  const agentLabel =
+    [
+      subagentTypeLabel(subagent?.agentType),
+      metadata.modelSlug !== null ? metadata.modelLabel : null,
+    ]
+      .filter((label) => label !== null)
+      .join(" · ") || null;
   const branchLabel =
     childShell?.branch && childShell.branch !== ctx.currentThread?.branch
       ? childShell.branch
@@ -679,9 +686,9 @@ function SubagentRowItem(props: {
           />
         }
         meta={
-          modelLabel || branchLabel || preview ? (
+          agentLabel || branchLabel || preview ? (
             <>
-              {modelLabel ? <span className="shrink-0">{modelLabel}</span> : null}
+              {agentLabel ? <span className="shrink-0">{agentLabel}</span> : null}
               {branchLabel ? (
                 <span className="inline-flex min-w-0 max-w-28 shrink-0 items-center gap-0.5 font-mono">
                   <GitBranchIcon aria-hidden className="size-2.5 shrink-0" />
@@ -695,7 +702,7 @@ function SubagentRowItem(props: {
                     failed ? "text-destructive/90" : "text-muted-foreground/85",
                   )}
                 >
-                  {modelLabel || branchLabel ? `· ${preview}` : preview}
+                  {agentLabel || branchLabel ? `· ${preview}` : preview}
                 </span>
               ) : null}
             </>
