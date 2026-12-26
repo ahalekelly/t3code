@@ -68,6 +68,7 @@ import {
   insertComposerDraftText,
   getComposerDraftSnapshot,
   rememberComposerDraftSelection,
+  markComposerDraftDictated,
   setComposerDraftText,
   composerContextImportsAtom,
   getComposerDraftAfterSelection,
@@ -86,7 +87,7 @@ import { useProject, useProjects, useVisibleThreadShells } from "../../state/ent
 import { useMentionableEnvironments } from "../../state/environments";
 import { useLinkedEnvironments } from "../../state/peerLinks";
 import { useEnvironmentScopeDenied } from "../../state/session";
-import { scopeProjectRef } from "@t3tools/client-runtime/environment";
+import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
@@ -588,6 +589,9 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
             })
         : null,
     label: props.selectedThread.title || gt`Untitled thread`,
+    project:
+      project && props.serverConfig ? { ...project, settings: props.serverConfig.settings } : null,
+    threadRef: props.isDraft ? null : scopeThreadRef(props.environmentId, props.selectedThread.id),
     readDraftMessage: () => getComposerDraftSnapshot(composerDraftKey).text,
     waitForDraft: (signal) => waitForComposerContextImport(composerDraftKey, signal),
     readResetGeneration,
@@ -597,6 +601,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     onChangeDraftMessage: (text, selection) => {
       setComposerDraftText(composerDraftKey, text);
       rememberComposerDraftSelection(composerDraftKey, text, selection);
+      markComposerDraftDictated(composerDraftKey);
     },
     onChangeSelection: composerMenu.onSelectionChange,
   });
@@ -679,6 +684,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         error={voiceInput.state.error}
         code={voiceInput.state.errorCode}
         onDismiss={voiceInput.cancel}
+        onTranscribeAgain={voiceInput.canTranscribeAgain ? voiceInput.transcribeAgain : null}
       />
     ) : null;
   const [compactRowWidth, setCompactRowWidth] = useState(0);

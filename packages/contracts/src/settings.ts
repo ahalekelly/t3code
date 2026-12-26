@@ -68,6 +68,7 @@ import {
   CloudSpeechModelId,
   SpeechAcceleration,
   SpeechCorrectionCue,
+  DEFAULT_SPEECH_CUSTOM_WORDS,
   SpeechCustomWords,
   SpeechLanguage,
   SpeechModelUnloadTimeout,
@@ -1526,6 +1527,8 @@ export const CloudSpeechCredentials = Schema.Struct({
   xai: CloudSpeechCredential,
   openrouter: CloudSpeechCredential,
   elevenlabs: CloudSpeechCredential,
+  microsoftFree: CloudSpeechCredential,
+  microsoft: CloudSpeechCredential,
 });
 
 export const CodexMcpToolApproval = Schema.Struct({
@@ -1588,7 +1591,14 @@ export const ServerSettings = Schema.Struct({
   enablePreviewTunnel: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   cloudSpeechCredentials: CloudSpeechCredentials.pipe(
     Schema.withDecodingDefault(
-      Effect.succeed({ openai: "", xai: "", openrouter: "", elevenlabs: "" }),
+      Effect.succeed({
+        openai: "",
+        xai: "",
+        openrouter: "",
+        elevenlabs: "",
+        microsoftFree: "",
+        microsoft: "",
+      }),
     ),
   ),
   speechModelId: Schema.String.pipe(
@@ -1599,7 +1609,9 @@ export const ServerSettings = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed("min_15")),
   ),
   // Vocabulary shared by everyone who dictates in a project; it lives with the project's environment.
-  speechProjectCustomWords: SpeechCustomWords.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
+  speechProjectCustomWords: SpeechCustomWords.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_SPEECH_CUSTOM_WORDS)),
+  ),
   // Null follows textGenerationModelSelection; a selection pins transcript cleanup to its own model.
   speechPostProcessingModelSelection: Schema.NullOr(ModelSelection).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
@@ -2404,6 +2416,8 @@ export const ServerSettingsPatch = Schema.Struct({
       xai: Schema.optionalKey(SettingsSecretValue),
       openrouter: Schema.optionalKey(SettingsSecretValue),
       elevenlabs: Schema.optionalKey(SettingsSecretValue),
+      microsoftFree: Schema.optionalKey(SettingsSecretValue),
+      microsoft: Schema.optionalKey(SettingsSecretValue),
     }),
   ),
   speechModelId: Schema.optionalKey(Schema.String),

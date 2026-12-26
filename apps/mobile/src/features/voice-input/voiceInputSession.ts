@@ -8,6 +8,11 @@ import {
   type VoiceInputState,
 } from "@t3tools/client-runtime/voice-input";
 
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ServerSettings } from "@t3tools/contracts/settings";
+import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+import { resolveSpeechVocabulary } from "@t3tools/shared/speech";
+
 import { normalizeVoiceInputDecibels, VOICE_WAVEFORM_SAMPLE_COUNT } from "./voiceInputMetering";
 import { resolvePendingDictationSend } from "./voiceInputPresentation";
 
@@ -16,11 +21,32 @@ const NO_SPEECH_NOTE_MS = 2_500;
 const IDLE_STATE: VoiceInputState = { phase: "idle", error: null, errorAction: null };
 const SILENT_LEVELS: ReadonlyArray<number> = Array<number>(VOICE_WAVEFORM_SAMPLE_COUNT).fill(0);
 
+export type SpeechVocabulary = ReturnType<typeof resolveSpeechVocabulary>;
+
+/** A project's dictionary, with its name as a hint. Mobile has no personal dictionary. */
+export function projectSpeechVocabulary(
+  project: {
+    readonly settings: ServerSettings;
+    readonly id: ProjectId;
+    readonly title: string;
+  },
+  threadTerms: readonly string[],
+): SpeechVocabulary {
+  return resolveSpeechVocabulary({
+    personal: [],
+    project: resolveProjectSettings(project.settings, project.id).settings.speechProjectCustomWords,
+    hints: [project.title],
+    threadTerms,
+  });
+}
+
 export type VoiceInputTarget = {
   readonly ownerKey: string;
   readonly label?: string;
   /** Brings the draft being dictated into back on screen. */
   readonly open?: () => void;
+  /** Recognition hints from the draft's project; a draft without one has none. */
+  readonly vocabulary?: SpeechVocabulary;
   readonly readDraft: () => VoiceDraftSnapshot | null;
   readonly waitForDraft?: VoiceInputControllerDependencies["waitForDraft"];
   /** Editable drafts can change text during dictation, but a reset still invalidates the recording. */
@@ -40,6 +66,8 @@ export type VoiceInputSnapshot = {
   /** The draft already held text when this recording began, so its meter must not cover it. */
   readonly draftHadText: boolean;
   readonly rawAudio: boolean;
+  /** The failed recording is kept, so `retry()` transcribes it again. */
+  readonly canTranscribeAgain: boolean;
 };
 
 export type VoiceRecordingSample = {
@@ -116,6 +144,7 @@ export class VoiceInputSession {
     pendingSendOwnerKey: null,
     draftHadText: false,
     rawAudio: false,
+    canTranscribeAgain: false,
   };
   private readonly listeners = new Set<() => void>();
   private audioLevels = SILENT_LEVELS;
@@ -130,6 +159,11 @@ export class VoiceInputSession {
       retryFailedRecording: true,
       canStart: () => dependencies.canStart(this.snapshot.rawAudio),
       getRecordingHandler: () => this.target?.recordingHandler ?? null,
+      onRecordingInterrupted: () => {
+        // What was captured lands in the draft for review instead of being sent.
+        this.pendingSend = null;
+        dependencies.onRecordingInterrupted?.();
+      },
       onStateChange: (state) => this.handleStateChange(state),
       waitForDraft: (signal) => this.target?.waitForDraft?.(signal),
       readDraft: () => {
@@ -200,6 +234,10 @@ export class VoiceInputSession {
     this.target?.open?.();
   }
 
+  get vocabulary(): SpeechVocabulary | undefined {
+    return this.target?.vocabulary;
+  }
+
   readonly subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
@@ -238,10 +276,10 @@ export class VoiceInputSession {
   }
 
   retry(): Promise<void> {
-    // A fresh recording needs the composer's current model and attachment limits.
+    // Raw audio needs the composer's current model and attachment limits, so it records afresh there.
     if (!this.target || this.target.recordingHandler || this.snapshot.state.phase !== "error")
       return Promise.resolve();
-    return this.start(this.target);
+    return this.begin(this.target);
   }
 
   /** Finish recording and send once the audio or transcript is in the owner's draft. */
@@ -260,7 +298,14 @@ export class VoiceInputSession {
     return true;
   }
 
+  /** A new recording replaces a failed one kept for `retry()`. */
   start(target: VoiceInputTarget): Promise<void> {
+    if (!this.dependencies.canStart(Boolean(target.recordingHandler))) return Promise.resolve();
+    if (this.controller.hasRetryRecording) this.controller.cancel();
+    return this.begin(target);
+  }
+
+  private begin(target: VoiceInputTarget): Promise<void> {
     const rawAudio = Boolean(target.recordingHandler);
     if (!this.dependencies.canStart(rawAudio)) return Promise.resolve();
     if (voiceInputBlocksSubmission(this.controller.currentState)) return Promise.resolve();
@@ -317,6 +362,7 @@ export class VoiceInputSession {
       label: this.label,
       elapsedSeconds,
       pendingSendOwnerKey: this.pendingSend?.ownerKey ?? null,
+      canTranscribeAgain: this.controller.hasRetryRecording,
     });
     if (sendStep === "send") pendingSend?.send();
     if (state.phase === "recording" && previousPhase !== "recording") {

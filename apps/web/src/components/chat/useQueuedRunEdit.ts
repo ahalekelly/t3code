@@ -117,6 +117,7 @@ interface QueuedRunEditContent {
   readonly threadContexts: ReadonlyArray<ThreadContextRecord>;
   readonly environmentContexts: ReadonlyArray<EnvironmentContextRecord>;
   readonly replyTo?: ResponseContextRecord | null;
+  readonly dictated?: boolean;
 }
 
 const isDraftOwnedRecord = (record: ComposerContextRecord) =>
@@ -205,6 +206,7 @@ async function submitQueuedRunEdit(input: {
           attachments: uploads,
           context: {
             version: 1,
+            ...(content.dictated ? { dictated: true as const } : {}),
             records: [
               ...new Map(
                 [...keptRecords, ...newRecords].map(
@@ -374,6 +376,7 @@ export function useQueuedRunEdit(input: {
         ),
       );
       if (reply) store.setReplyTo(target, reply);
+      store.setDictated(target, context?.dictated === true);
     }
     // Only the prompt was saved. As in the composer, a file goes with its last chip; an image stays.
     const savedChipIds = resume ? new Set(collectInlineContextIds(savedDraft?.prompt ?? "")) : null;
