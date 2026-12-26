@@ -22,13 +22,16 @@ function useThreadHostPressureNote(environmentId: EnvironmentId, threadId: Threa
     (presentations) => presentations.get(environmentId)?.connection.phase === "connected",
   );
   if (agent === null || !connected) return null;
+  if (agent.ioWaitPercent !== undefined) {
+    return gt`Waiting on the disk ${{ percent: agent.ioWaitPercent }}% of the last minute. Stopping it may help the rest.`;
+  }
   const usage = hostPressureAgentUsage(gt, agent, rankedBy);
-  return rankedBy === "memory"
+  return rankedBy !== "cpu"
     ? gt`Using ${{ usage }} while this machine is low on memory. Stopping it helps the rest.`
     : gt`Using ${{ usage }} while this machine is overloaded. Stopping it helps the rest.`;
 }
 
-/** Marks a thread whose agent is among the heaviest on a machine short on memory or CPU. */
+/** Marks a thread whose agent is among the heaviest on a machine short on memory or CPU, or waiting on disk. */
 export function SidebarThreadHostPressureIcon(props: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
