@@ -1,5 +1,6 @@
 import { fileLinkLabel } from "@t3tools/shared/fileLinks";
 import { markdownMathRanges, mayContainMath } from "@t3tools/shared/markdownMath";
+import { fileBasename } from "@t3tools/shared/path";
 import { resolveMarkdownFileIcon } from "@t3tools/shared/markdownFileIcon";
 import {
   decodeMarkdownString,
@@ -289,7 +290,9 @@ function fileLinkEntryJson(url: string, fileColor: string): string {
     url,
     color: fileColor,
     icon: `file-icons/pierre_${resolveMarkdownFileIcon(target.path)}.png`,
-    pill: markdownLinkPill(fileLinkLabel(target, new Map())),
+    pill: markdownLinkPill(
+      fileLinkLabel({ ...target, path: fileBasename(target.path) }, undefined),
+    ),
   };
   return JSON.stringify(entry);
 }
