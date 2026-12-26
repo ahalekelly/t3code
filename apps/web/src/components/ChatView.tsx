@@ -522,6 +522,7 @@ import {
 const EMPTY_FEEDBACK_SUBMISSIONS: ReadonlyArray<CodexFeedbackSubmission> = [];
 const EMPTY_PROVIDER_SKILLS: ServerProvider["skills"] = [];
 const EMPTY_TURN_ITEMS: ThreadStructure["turnItems"] = [];
+const EMPTY_SUBAGENTS: ThreadStructure["subagents"] = [];
 const EMPTY_RUNS: ThreadStructure["runs"] = [];
 const EMPTY_AUTO_UPDATE_ENVIRONMENTS: ReadonlyArray<EnvironmentPresentation> = [];
 const EMPTY_COMPOSER_BANNER_ITEMS: ReadonlyArray<ComposerBannerStackItem> = [];
@@ -2950,7 +2951,8 @@ export default function ChatView(props: ChatViewProps) {
     acknowledgeActiveThreadWoke,
     activeBranchMismatchKey,
     attentionNow,
-    workNow,
+    backgroundNow,
+    stoppingNow,
     childInputNow,
     goalNow,
     handleSwitchCheckoutToThread,
@@ -2985,6 +2987,7 @@ export default function ChatView(props: ChatViewProps) {
     runIsLive: (isWorking && activeRuntime?.status !== "waiting") || phase === "connecting",
     pendingBackgroundTasks,
     turnItems: backgroundWorkTurnItems,
+    subagents: serverProjection?.subagents ?? EMPTY_SUBAGENTS,
     activePendingApproval,
     activePendingUserInput,
     localCheckoutBranchMismatch,
@@ -3941,7 +3944,8 @@ export default function ChatView(props: ChatViewProps) {
   ]);
 
   const shownThreadSyncPhase = activeEnvironmentUnavailable ? null : delayedThreadSyncPhase;
-  const hasThreadNow = attentionNow !== null || workNow !== null || goalNow !== null;
+  const hasThreadNow =
+    attentionNow !== null || stoppingNow !== null || goalNow !== null || backgroundNow !== null;
   const queuedRunCount = serverProjection ? getUserQueuedThreadRuns(serverProjection).length : 0;
   // The queue control is mounted for every server thread but joins the footer only while it shows
   // something, by its own rule: an optimistic message stops counting once the server has it.
@@ -3988,7 +3992,13 @@ export default function ChatView(props: ChatViewProps) {
             <PendingMergeBackRow />
           </div>
         ) : null}
-        <ThreadNow key={routeThreadKey} attention={attentionNow} work={workNow} goal={goalNow} />
+        <ThreadNow
+          key={routeThreadKey}
+          attention={attentionNow}
+          stopping={stoppingNow}
+          goal={goalNow}
+          background={backgroundNow}
+        />
         {threadStatusLine}
         {pendingGuestMessageCount > 0 && isServerThread && activeThread ? (
           <GuestPendingMessages
