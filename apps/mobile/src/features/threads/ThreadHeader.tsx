@@ -22,6 +22,10 @@ import {
   useEnvironmentScopeDenied,
 } from "../../state/session";
 import { useNowAfter } from "../../lib/clock";
+import {
+  setThreadNotifications,
+  supportsPhoneNotifications,
+} from "../agent-awareness/phoneNotifications";
 import { useThreadListActions } from "../home/useThreadListActions";
 import { CustomSnoozeSheet } from "./CustomSnoozeSheet";
 import { useThreadListNow } from "./use-thread-list-now";
@@ -67,6 +71,9 @@ export function ThreadHeader(props: {
   const denied = useEnvironmentScopeDenied(environmentId, AuthOrchestrationOperateScope);
   const thread = !denied && serverConfig ? props.thread : undefined;
   const triage = useThreadListActions();
+  const canChangeSettings = useAtomValue(
+    serverEnvironment.updateSettings.permissionAtom(environmentId),
+  );
   const [customFor, setCustomFor] = useState<string | null>(null);
   const listNow = useThreadListNow(thread ? [thread] : []);
   const gateNow = useNowAfter(threadTitleDeadline(thread ?? null));
@@ -84,6 +91,36 @@ export function ThreadHeader(props: {
         : { title: gt({ context: "verb, thread action" })`Unpin`, icon: "pin.slash" }),
       onPress: () => void triage[pin](thread),
     });
+    if (
+      supportsPhoneNotifications &&
+      canChangeSettings &&
+      serverConfig.environment.capabilities.phoneNotifications === true
+    ) {
+      const notifies = serverConfig.settings.phoneNotificationThreadIds.includes(thread.id);
+      titleMenu.push({
+        id: notifies ? "stopNotifying" : "notify",
+        title: notifies ? gt`Stop notifying me` : gt`Notify me`,
+        icon: notifies ? "bell.slash" : "bell",
+        onPress: async () => {
+          const result = await setThreadNotifications({
+            environmentId,
+            threadId: thread.id,
+            enabled: !notifies,
+          });
+          if (result === "denied") {
+            Dialog.alert(
+              gt`Notifications are off`,
+              gt`Allow notifications for this app in iOS Settings, then try again.`,
+            );
+          } else if (result === "failed") {
+            Dialog.alert(
+              gt`Could not change notifications`,
+              gt`Check the connection and try again.`,
+            );
+          }
+        },
+      });
+    }
     if (snoozeKey) {
       const date = new Date(now);
       const choices = threadTitleSnoozes(date, serverConfig.settings.snoozePresets, m);
