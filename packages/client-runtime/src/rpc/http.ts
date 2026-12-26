@@ -21,6 +21,7 @@ import * as Schema from "effect/Schema";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientError from "effect/http/HttpClientError";
+import type * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as HttpApiClient from "effect/http-api/HttpApiClient";
 
 const isEnvironmentHttpCommonError = Schema.is(EnvironmentHttpCommonError);
@@ -172,6 +173,48 @@ export const makeEnvironmentHttpApiGroupClient = <Group extends EnvironmentHttpA
       }),
     );
   });
+
+const decodeJsonText = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
+
+/**
+ * Decodes a snapshot response fetched with `responseMode: "response-only"`. A non-200 response
+ * goes through `decodeOther`, a typed client that replays it for its declared error decoding.
+ */
+export const decodeSnapshotResponse = <Group extends EnvironmentHttpApiGroup, A, B, E, R>(input: {
+  readonly response: HttpClientResponse.HttpClientResponse;
+  readonly decode: (json: unknown) => Effect.Effect<A, Schema.SchemaError>;
+  readonly counts: (value: A) => Record<string, number>;
+  readonly group: Group;
+  readonly decodeOther: (
+    client: Effect.Success<ReturnType<typeof makeEnvironmentHttpApiGroupClient<Group>>>,
+  ) => Effect.Effect<B, E, R>;
+}) =>
+  input.response.status === 200
+    ? Effect.gen(function* () {
+        const text = yield* input.response.arrayBuffer.pipe(
+          Effect.tap((body) => Effect.annotateCurrentSpan("snapshot.bytes", body.byteLength)),
+          Effect.map((body) => new TextDecoder().decode(body)),
+          Effect.withSpan("snapshot.body"),
+        );
+        const json = yield* decodeJsonText(text).pipe(Effect.withSpan("snapshot.parse"));
+        // Schema decode effects parse eagerly when created, so suspend to time the parse.
+        return yield* Effect.suspend(() => input.decode(json)).pipe(
+          Effect.tap((value) => Effect.annotateCurrentSpan(input.counts(value))),
+          Effect.withSpan("snapshot.decode"),
+        );
+      })
+    : makeEnvironmentHttpApiGroupClient(input.response.request.url, input.group).pipe(
+        Effect.provideService(
+          HttpClient.HttpClient,
+          HttpClient.makeWith<
+            HttpClientError.HttpClientError,
+            never,
+            HttpClientError.HttpClientError,
+            never
+          >(Effect.as(input.response), Effect.succeed),
+        ),
+        Effect.flatMap(input.decodeOther),
+      );
 
 export const makeEnvironmentHttpApiUrlBuilder = (httpBaseUrl: string) => {
   const baseUrl = remoteApiBaseUrl(httpBaseUrl);
