@@ -25,11 +25,9 @@ const COMMENT_HIGHLIGHT_MARKER = "data-citation-comment-highlights";
 export function observeAssistantCitationCommentSource({
   anchor,
   citation,
-  onUnavailable,
 }: {
   anchor: AssistantCitationSourceAnchor;
   citation: AssistantCitation;
-  onUnavailable: () => void;
 }): () => void {
   const { source, range, viewport } = anchor;
   const view = source.ownerDocument.defaultView;
@@ -53,14 +51,9 @@ export function observeAssistantCitationCommentSource({
       body.removeAttribute(COMMENT_HIGHLIGHT_MARKER);
     }
   };
-  const unavailable = () => {
-    if (stopped) return;
-    dispose();
-    onUnavailable();
-  };
   const validate = (sourceChanged: boolean): boolean => {
     if (!source.isConnected || !viewport.contains(source)) {
-      unavailable();
+      dispose();
       return false;
     }
     if (
@@ -71,7 +64,7 @@ export function observeAssistantCitationCommentSource({
     ) {
       const repaired = resolveAssistantCitationRange(source, citation);
       if (!repaired) {
-        unavailable();
+        dispose();
         return false;
       }
       range.setStart(repaired.startContainer, repaired.startOffset);
