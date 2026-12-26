@@ -16,7 +16,7 @@ it("never uploads a recording whose grant changed while the phone decoded it", a
     },
     upload,
   });
-  const options = { signal: new AbortController().signal };
+  const options = { signal: new AbortController().signal, audio: "live" as const };
   const recording = await transcriber.prepare(options);
   const transcription = recording.transcribe("file:///draft.m4a", options);
   await decoding.promise;
@@ -38,7 +38,7 @@ it("uploads the decoded 16-bit samples only after the recording is finished", as
     decode: async () => new Uint8Array([255, 0, 128, 0, 64, 255]).subarray(1, 5),
     upload,
   });
-  const options = { signal: new AbortController().signal };
+  const options = { signal: new AbortController().signal, audio: "live" as const };
   const recording = await transcriber.prepare(options);
   const starting = recording.start?.("file:///draft.m4a", options);
   expect(upload).not.toHaveBeenCalled();
@@ -63,7 +63,7 @@ it("uploads an odd-length M4A intact and rechecks the grant after reading it", a
     upload,
   });
   const options = { signal: new AbortController().signal };
-  const recording = await transcriber.prepare(options);
+  const recording = await transcriber.prepare({ ...options, audio: "kept" });
   await recording.transcribe("file:///voice.m4a", options);
   expect(upload).toHaveBeenCalledWith({ m4a: bytes }, options.signal);
   readM4a.mockImplementationOnce(async () => {
