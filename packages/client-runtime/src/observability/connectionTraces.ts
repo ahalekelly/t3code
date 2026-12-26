@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -9,8 +9,9 @@ import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as Tracer from "effect/Tracer";
-import { HttpClient } from "effect/http";
-import { OtlpResource, type OtlpTracer } from "effect/observability";
+import * as HttpClient from "effect/http/HttpClient";
+import * as OtlpResource from "effect/observability/OtlpResource";
+import type * as OtlpTracer from "effect/observability/OtlpTracer";
 
 import { RemoteEnvironmentAuthorization } from "../authorization/service.ts";
 import { connectionProjectionPhase, type PreparedConnection } from "../connection/model.ts";

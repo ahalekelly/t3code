@@ -6,7 +6,7 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as OtlpExporter from "effect/observability/OtlpExporter";
 import * as OtlpSerialization from "effect/observability/OtlpSerialization";
 
-import { ENVIRONMENT_OTLP_TRACES_PATH } from "@t3tools/contracts";
+import { ENVIRONMENT_OTLP_TRACES_PATH } from "@t3tools/contracts/environmentHttp";
 import { settleAsyncResult, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { safeErrorLogAttributes } from "@t3tools/client-runtime/errors";
 import { resolvePrimaryEnvironmentHttpUrl } from "../environments/primary";
