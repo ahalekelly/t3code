@@ -24,8 +24,10 @@ vi.mock("../../components/EnvironmentMachineSymbol", () => ({
   EnvironmentMachineSymbol: () => null,
 }));
 vi.mock("@effect/atom-react", () => ({
-  useAtomValue: () => AsyncResult.success({ readAloud: mocks.settings }),
+  useAtomValue: (atom: unknown) =>
+    AsyncResult.success(atom === "dictation-key" ? null : { readAloud: mocks.settings }),
 }));
+vi.mock("../../state/voiceApiKeys", () => ({ voiceApiKeyAtom: () => "dictation-key" }));
 // Its provider logo loads Expo's image module, which this test environment does not run.
 vi.mock("./OpenRouterSignIn", () => ({ OpenRouterSignIn: () => null }));
 vi.mock("../../state/preferences", () => ({
@@ -122,7 +124,6 @@ vi.mock("../voice-input/voiceDestination", () => ({
     if (operation === "catalog")
       return {
         ...EMPTY_SPEECH_SYNTHESIS_CATALOG,
-        apiKeyProvider: "xai",
         error: mocks.catalogError,
       };
     if (operation === "keys") return { openai: false, xai: true, elevenlabs: true };

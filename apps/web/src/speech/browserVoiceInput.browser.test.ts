@@ -113,6 +113,17 @@ it("retains all PCM until stop, retries batch audio, and captures preferences be
   const pendingStatus = new Promise<Response>((resolve) => {
     resolveStatus = resolve;
   });
+  const sockets: string[] = [];
+  using _socket = stubGlobal(
+    "WebSocket",
+    class extends EventTarget {
+      constructor(url: string) {
+        super();
+        sockets.push(url);
+      }
+      close() {}
+    },
+  );
   const fetch = globalThis.fetch;
   using _network = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const request = new Request(input, init);
@@ -175,7 +186,7 @@ it("retains all PCM until stop, retries batch audio, and captures preferences be
   await controller.start();
   expect(controller.currentState.phase).toBe("idle");
   expect(commitDraft).toHaveBeenCalledExactlyOnceWith(
-    "bonjour",
+    "Bonjour",
     { start: 7, end: 7 },
     expect.any(Function),
   );
@@ -186,8 +197,11 @@ it("retains all PCM until stop, retries batch audio, and captures preferences be
       Math.fround(0.2),
       Math.fround(0.3),
     ]);
-    expect(request.options.speechLanguage).toBe("fr");
   }
+  // The retry prepares again, so it takes the language chosen since the failure, and sends the
+  // kept recording as a file without opening the stream the new choice enables.
+  expect(requests.map((request) => request.options.speechLanguage)).toEqual(["fr", "en"]);
+  expect(sockets).toHaveLength(0);
   expect(platform.recorder.uri).toBeNull();
   expect(microphone.stopTrack).toHaveBeenCalledOnce();
   expect(onError).not.toHaveBeenCalled();
@@ -223,7 +237,7 @@ it("streams the opening audio in order when the destination becomes ready during
       platform.cancelRecording();
     },
   };
-  const transcription = await platform.transcriber.prepare({ signal: abort.signal });
+  const transcription = await platform.transcriber.prepare({ signal: abort.signal, audio: "live" });
   await platform.recorder.prepareToRecordAsync(abort.signal);
   platform.recorder.record();
   const opening = new Float32Array([0.1]);
@@ -296,7 +310,10 @@ it.each([
         platform.cancelRecording();
       },
     };
-    const transcription = await platform.transcriber.prepare({ signal: abort.signal });
+    const transcription = await platform.transcriber.prepare({
+      signal: abort.signal,
+      audio: "live",
+    });
     const preparing = platform.recorder.prepareToRecordAsync(abort.signal);
     await vi.waitFor(() => expect(onStatus).toHaveBeenCalledOnce());
     // An unanswered microphone prompt can outlast the environment's 15 second idle timeout.

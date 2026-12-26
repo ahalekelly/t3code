@@ -13,7 +13,9 @@ import {
   decodeSpeechPcmRequest,
   encodeSpeechPcm16,
   encodeSpeechPcmRequest,
+  latestMaiTranscribeVersion,
   resolveSpeechVocabulary,
+  speechThreadTerms,
 } from "./speech.ts";
 
 describe("speech PCM request framing", () => {
@@ -91,7 +93,9 @@ describe("resolveSpeechVocabulary", () => {
       personal,
       project: [{ term: "effect", aliases: ["a fact"] }],
       hints: ["  T3   Code ", "word1", "", "x".repeat(51), "t3 code"],
+      threadTerms: ["T3 Code", "Effect", "Keenable"],
     });
+    expect(resolved.speechThreadTerms).toEqual(["Keenable"]);
     expect(resolved.speechHints).toEqual(["T3 Code"]);
     expect(resolved.speechCustomWords).toHaveLength(100);
     expect(resolved.speechCustomWords.slice(0, 2)).toEqual([
@@ -99,6 +103,59 @@ describe("resolveSpeechVocabulary", () => {
       { term: "word0", aliases: [] },
     ]);
     expect(resolved.speechCustomWords.at(-1)?.term).toBe("word98");
+  });
+});
+
+it("picks the newest MAI-Transcribe by version, not spelling or list order", () => {
+  const ids = ["2", "10", "2.5", "10-preview"].map((v) => `microsoft/mai-transcribe-${v}`);
+  expect(latestMaiTranscribeVersion(ids)).toBe("10");
+  expect(latestMaiTranscribeVersion(ids.filter((id) => !id.includes("10")))).toBe("2.5");
+  expect(latestMaiTranscribeVersion(["openai/whisper-1"])).toBeUndefined();
+});
+
+describe("speechThreadTerms", () => {
+  const item = (type: "assistant_message" | "user_message", text: string, dictated = false) =>
+    ({
+      item: { type, text, ...(dictated ? { context: { version: 1, records: [], dictated } } : {}) },
+    }) as never;
+
+  it("collects jargon from replies and typed prompts but not dictated ones", () => {
+    const terms = speechThreadTerms([
+      item("user_message", "Try the Keenible search", true),
+      item("user_message", "Try the Keenable search on GitHub"),
+      item(
+        "assistant_message",
+        "The plan uses Tailscale, `vite-plus` and [gpt-4o](https://x.dev/SomePath). Run `rm -rf /tmp`.\n```ts\nconst hiddenCode = 1;\n```\nSee v0.1.16, 9d3229793e4 and /home/me/myFile.ts on T3.",
+      ),
+    ]);
+    expect(terms.toSorted()).toEqual([
+      "GitHub",
+      "Keenable",
+      "T3",
+      "Tailscale",
+      "gpt-4o",
+      "vite-plus",
+    ]);
+  });
+
+  it("finds formatted names and leaves out keys and commands", () => {
+    expect(
+      speechThreadTerms([
+        item(
+          "user_message",
+          'We use **Tailscale** with (Vercel) and "Exa", key AKIAIOSFODNN7EXAMPLE, ghp_16C7e42F292c6912E7, `git status`',
+        ),
+      ]),
+    ).toEqual(["Tailscale", "Vercel", "Exa"]);
+  });
+
+  it("ranks repeated and recent terms first", () => {
+    expect(
+      speechThreadTerms([
+        item("assistant_message", "We use OldTerm."),
+        item("assistant_message", "NewTerm, then BothTerm and BothTerm."),
+      ]),
+    ).toEqual(["BothTerm", "NewTerm", "OldTerm"]);
   });
 });
 

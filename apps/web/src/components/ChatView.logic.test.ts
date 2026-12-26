@@ -1066,6 +1066,7 @@ describe("snapshotComposerSend", () => {
     threadContexts: [],
     environmentContexts: [],
     replyTo: null,
+    dictated: false,
   });
 
   it("keeps the first line's indentation when sending a multi-line message or restoring a reply", () => {
