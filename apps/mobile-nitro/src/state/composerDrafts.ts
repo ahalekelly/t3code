@@ -10,6 +10,7 @@ import {
   COMPOSER_CONTEXT_MAX_RECORDS,
   OrchestrationMessageContext,
   type ComposerContextRecord,
+  withMessageDictation,
 } from "@t3tools/contracts/composerContext";
 import { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
 import { ModelSelection } from "@t3tools/contracts/modelSelection";
@@ -67,9 +68,11 @@ export interface ComposerDraft {
   readonly newChatPicks?: typeof NewChatPicks.Type;
   readonly text: string;
   readonly records: ReadonlyArray<ComposerContextRecord>;
+  /** Dictation wrote into this draft, so its message tells the agent the text may hold errors. */
+  readonly dictated: boolean;
 }
 
-const EMPTY_DRAFT: ComposerDraft = { text: "", records: [] };
+const EMPTY_DRAFT: ComposerDraft = { text: "", records: [], dictated: false };
 
 const QUEUED_EDIT_MARKER = "~queued-edit~";
 
@@ -119,6 +122,7 @@ const unsentMessages = new Set<{
   readonly key: string;
   readonly text: string;
   readonly records: ReadonlyArray<ComposerContextRecord>;
+  readonly dictated: boolean;
 }>();
 
 // Drafts no composer can show. They are written back as they were read.
@@ -150,12 +154,14 @@ function load() {
         const read = readSavedDrafts(document.value, decodeDraft);
         unreadableDrafts = read.unreadableDrafts;
         for (const [key, draft] of read.drafts) {
-          const records = draft.context?.records ?? [];
+          const { records = [], dictated } = draft.context ?? {};
           const existing = saved[key];
           const newChat = existing?.newChat ?? draft.newChat;
           const newChatPicks = mergeNewChatPicks(existing?.newChatPicks, draft.newChatPicks);
           saved[key] = {
-            ...(existing ? putAhead(existing, draft.text, records) : { text: draft.text, records }),
+            ...(existing
+              ? putAhead(existing, draft.text, records, dictated === true)
+              : { text: draft.text, records, dictated: dictated === true }),
             ...(newChat ? { newChat, newChatFromCache: true } : {}),
             ...(newChatPicks ? { newChatPicks } : {}),
           };
@@ -193,8 +199,8 @@ function save() {
     .then(() => {
       const current = { ...appAtomRegistry.get(state).drafts };
       // Newest first, because each goes on top of the one before.
-      for (const { key, text, records } of [...unsentMessages].reverse()) {
-        current[key] = putAhead(current[key] ?? EMPTY_DRAFT, text, records);
+      for (const { key, text, records, dictated } of [...unsentMessages].reverse()) {
+        current[key] = putAhead(current[key] ?? EMPTY_DRAFT, text, records, dictated);
       }
       const drafts = Object.fromEntries(
         Object.entries(current).flatMap(([key, draft]) =>
@@ -208,14 +214,10 @@ function save() {
                     ...(draft.newChat ? { newChat: draft.newChat } : {}),
                     ...(draft.newChatPicks ? { newChatPicks: draft.newChatPicks } : {}),
                     // One draft over the limit would stop the save of all of them.
-                    ...(draft.records.length > 0
-                      ? {
-                          context: {
-                            version: 1 as const,
-                            records: draft.records.slice(0, COMPOSER_CONTEXT_MAX_RECORDS),
-                          },
-                        }
-                      : {}),
+                    context: composerDraftMessageContext({
+                      ...draft,
+                      records: draft.records.slice(0, COMPOSER_CONTEXT_MAX_RECORDS),
+                    }),
                   },
                 ] as const,
               ],
@@ -288,12 +290,29 @@ export function setNewChatTarget(
 export function forgetNewChatTarget(key: string): void {
   const { newChat, newChatPicks } = readComposerDraft(key);
   if (newChat === undefined && newChatPicks === undefined) return;
-  update(key, ({ text, records }) => ({ text, records }));
+  update(
+    key,
+    ({ newChat: _newChat, newChatFromCache: _fromCache, newChatPicks: _picks, ...draft }) => draft,
+  );
 }
 
 export function setComposerDraftText(key: string, text: string): void {
   if (readComposerDraft(key).text === text) return;
-  update(key, (draft) => ({ ...draft, text }));
+  update(key, (draft) => ({ ...draft, text, dictated: text !== "" && draft.dictated }));
+}
+
+export function setComposerDraftDictated(key: string, dictated: boolean): void {
+  update(key, (draft) => ({ ...draft, dictated }));
+}
+
+/** The context a message sent from `draft` carries. */
+export function composerDraftMessageContext(
+  draft: Pick<ComposerDraft, "records" | "dictated">,
+): OrchestrationMessageContext | undefined {
+  return withMessageDictation(
+    draft.records.length > 0 ? { version: 1, records: draft.records } : undefined,
+    draft.dictated,
+  );
 }
 
 /**
@@ -327,7 +346,10 @@ export function composerDraftContext(
 export function clearComposerDraft(key: string): void {
   const draft = readComposerDraft(key);
   if (draft.text === "" && draft.records.length === 0) return;
-  update(key, ({ text: _text, records: _records, ...newChat }) => ({ ...EMPTY_DRAFT, ...newChat }));
+  update(key, ({ text: _text, records: _records, dictated: _dictated, ...newChat }) => ({
+    ...EMPTY_DRAFT,
+    ...newChat,
+  }));
 }
 
 /** Keeps a sent message in the file, though its composer is clear, until the returned call. */
@@ -335,8 +357,9 @@ export function keepUnsentMessage(
   key: string,
   text: string,
   records: ReadonlyArray<ComposerContextRecord>,
+  dictated: boolean,
 ): () => void {
-  const message = { key, text, records };
+  const message = { key, text, records, dictated };
   unsentMessages.add(message);
   scheduleSave();
   return () => {
@@ -379,6 +402,7 @@ function putAhead(
   draft: ComposerDraft,
   text: string,
   records: ReadonlyArray<ComposerContextRecord>,
+  dictated: boolean,
 ): ComposerDraft {
   return {
     ...draft,
@@ -388,6 +412,7 @@ function putAhead(
         : draft.text === ""
           ? text
           : `${text}\n\n${draft.text}`,
+    dictated: dictated || draft.dictated,
     records: [
       ...records,
       ...draft.records.filter(
@@ -397,13 +422,14 @@ function putAhead(
   };
 }
 
-/** Puts a failed send's text and records back ahead of any text and records added since. */
+/** Puts a failed send's text, records and dictated mark back ahead of any text and records added since. */
 export function restoreComposerDraft(
   key: string,
   text: string,
   records: ReadonlyArray<ComposerContextRecord>,
+  dictated: boolean,
 ): void {
-  update(key, (draft) => putAhead(draft, text, records));
+  update(key, (draft) => putAhead(draft, text, records, dictated));
 }
 
 const freshSessionFamily = Atom.family((_key: string) => Atom.make(false).pipe(Atom.keepAlive));

@@ -18,7 +18,7 @@ it("records from the chosen microphone, cancels an unanswered prompt, and stops 
     async () => ({ locale: "en", transcribe: async () => "" }),
   );
   const abort = new AbortController();
-  await capture.transcriber.prepare({ signal: abort.signal });
+  await capture.transcriber.prepare({ signal: abort.signal, audio: "live" });
   const rejected = vi.fn();
   const preparing = capture.recorder.prepareToRecordAsync(abort.signal).catch(rejected);
   await vi.waitFor(() =>
@@ -122,7 +122,7 @@ async function recordingMicrophone(
   );
   const abort = new AbortController();
   resources.use(fakeTimers());
-  await capture.transcriber.prepare({ signal: abort.signal });
+  await capture.transcriber.prepare({ signal: abort.signal, audio: "live" });
   await capture.recorder.prepareToRecordAsync(abort.signal);
   capture.recorder.record();
   resources.defer(() => capture.cancelRecording());
