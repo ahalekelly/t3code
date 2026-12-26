@@ -13,6 +13,7 @@ import {
   PROJECT_APPROVAL_LABEL,
   PUSH_HOOKS_APPROVAL_QUESTION,
   pushHooksApprovalRows,
+  messageApproval,
 } from "@t3tools/client-runtime/state/thread-requests";
 import { T, useGT, useMessages, plural, part as gtPart } from "gt-react-native";
 import { type ComponentRef, useRef, useState } from "react";
@@ -53,8 +54,12 @@ export function PendingApprovalCard(props: PendingApprovalCardProps) {
   const [explanationOpen, setExplanationOpen] = useState(false);
   // T3 Code's own question reads as the app asking: a plain sentence, then what it names.
   const { pushHooks } = props.approval;
+  const message = pushHooks ? null : messageApproval(props.approval, m);
+  const [rawOpen, setRawOpen] = useState(false);
   const detail =
-    !pushHooks && props.approval.detail ? approvalTextParts(props.approval.detail) : null;
+    !pushHooks && (!message || rawOpen) && props.approval.detail
+      ? approvalTextParts(props.approval.detail)
+      : null;
   return (
     <View className="gap-2.5 rounded-[20px] border border-border bg-card-alt p-4">
       <Text className="font-t3-bold text-2xs tracking-[1.1px] text-foreground-secondary">
@@ -63,7 +68,10 @@ export function PendingApprovalCard(props: PendingApprovalCardProps) {
       <Text className="font-t3-bold text-lg text-foreground">
         {pushHooks
           ? m(PUSH_HOOKS_APPROVAL_QUESTION)
-          : (props.approval.appName ?? props.approval.requestKind)}
+          : (message?.title ??
+            props.approval.appName ??
+            (props.approval.toolName === "Bash" ? undefined : props.approval.toolName) ??
+            props.approval.requestKind)}
       </Text>
       {pushHooks ? (
         <View className="gap-1.5">
@@ -78,7 +86,47 @@ export function PendingApprovalCard(props: PendingApprovalCardProps) {
             </View>
           ))}
         </View>
-      ) : detail ? (
+      ) : message ? (
+        <>
+          <ScrollView className="max-h-64 grow-0" nestedScrollEnabled alwaysBounceVertical={false}>
+            <View className="gap-2">
+              {message.rows.map(({ label, value }) => (
+                <View key={label} className="gap-0.5">
+                  <Text className="font-t3-bold text-xs text-foreground-muted">{label}</Text>
+                  <Text selectable className="font-sans text-sm text-foreground">
+                    {value}
+                  </Text>
+                </View>
+              ))}
+              {message.bodies.map(({ label, text }) => (
+                <View key={label ?? "body"} className="gap-1 border-t border-border pt-2">
+                  {label ? (
+                    <Text className="font-t3-bold text-xs text-foreground-muted">{label}</Text>
+                  ) : null}
+                  <Text selectable className="font-sans text-sm leading-5 text-foreground">
+                    {text}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          </ScrollView>
+          {message.notes.map((note) => (
+            <Text key={note} className="font-sans text-xs text-foreground-muted">
+              {note}
+            </Text>
+          ))}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: rawOpen }}
+            onPress={() => setRawOpen((open) => !open)}
+          >
+            <Text className="font-t3-bold text-xs text-foreground-secondary underline">
+              {rawOpen ? <T>Hide details</T> : message.rawLabel}
+            </Text>
+          </Pressable>
+        </>
+      ) : null}
+      {detail ? (
         <>
           <ApprovalTextScroll parts={detail.parts} />
           {detail.hiddenLength > 0 ? (
