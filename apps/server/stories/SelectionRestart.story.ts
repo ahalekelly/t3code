@@ -1,8 +1,12 @@
 import { assert, describe, it } from "@effect/vitest";
 import { TurnItemId } from "@t3tools/contracts/baseSchemas";
-import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { ProviderInstanceId, ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { ProviderAdapterProtocolError } from "@t3tools/provider-core/server/ProviderAdapter";
+import { ChatAttachmentId, ChatFileAttachment } from "@t3tools/contracts/chatAttachment";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as ProviderRegistry from "../src/provider/ProviderRegistry.ts";
 import { Provider, Story, Thread } from "../testkit/story/Story.ts";
 import { checkpointWorkspace } from "@t3tools/provider-testing/replayWorkspace";
 
@@ -79,6 +83,201 @@ describe("Spec: Selection Restart & Account Switches", () => {
         assert.notEqual(p.providerSessions[0]?.id, replacement.id);
       }),
     );
+  });
+
+  const modelCatalog = (
+    readMachine: () => ReadonlyArray<string>,
+    readWorkspace: () => ReadonlyArray<string>,
+    refreshInstance = Effect.void,
+  ) => {
+    const model = (slug: string) => ({ slug, name: slug, capabilities: null, isCustom: false });
+    return Layer.effect(
+      ProviderRegistry.ProviderRegistry,
+      Effect.map(ProviderRegistry.ProviderRegistry, (empty) => ({
+        ...empty,
+        refreshInstance: () => refreshInstance.pipe(Effect.as([])),
+        refreshWorkspaceSnapshot: ({ cwd }) =>
+          Effect.sync(() => [
+            {
+              instanceId: primaryId,
+              driver: ProviderDriverKind.make("codex"),
+              enabled: true,
+              installed: true,
+              status: "ready",
+              auth: { status: "authenticated" },
+              checkedAt: "1970-01-01T00:00:00.000Z",
+              version: null,
+              models: readMachine().map(model),
+              slashCommands: [],
+              skills: [],
+              workspaceSnapshots: [
+                {
+                  cwd,
+                  checkedAt: "1970-01-01T00:00:00.000Z",
+                  slashCommands: [],
+                  skills: [],
+                  models: readWorkspace().map(model),
+                },
+              ],
+            } satisfies ServerProvider,
+          ]),
+      })),
+    ).pipe(Layer.provide(ProviderRegistry.layerEmpty));
+  };
+
+  it.effect("follows the workspace catalog across turns and records each concrete model", () => {
+    const selection = { instanceId: primaryId, model: "latest:sol" };
+    const original = { instanceId: primaryId, model: "gpt-8.2-sol" };
+    const upgraded = { instanceId: primaryId, model: "gpt-8.3-sol" };
+    const story = Story.make({
+      name: "follow-model-class",
+      defaultModel: selection,
+      providers: { codex_primary: { driver: "codex" } },
+    });
+    const t1 = Thread.ref("following");
+    let reads = 0;
+    const catalog = modelCatalog(
+      () => ["gpt-9-sol"],
+      () => (reads++ === 0 ? [original.model] : [original.model, upgraded.model]),
+    );
+    return story(
+      Story.when(Thread.create(t1)),
+      Story.when(Thread.send(t1, "first")),
+      Story.turnStarts(t1, "first", { model: original.model }),
+      Story.emit(Provider.turnCompleted(t1)),
+      Story.when(Thread.send(t1, "second")),
+      Story.turnStarts(t1, "second", { model: upgraded.model }),
+      Story.emit(Provider.turnCompleted(t1)),
+      Story.when(Thread.send(t1, "third")),
+      Story.turnStarts(t1, "third", { model: upgraded.model }),
+      Story.emit(Provider.turnCompleted(t1)),
+      Story.runs(t1, ["completed", "completed", "completed"]),
+      Story.projection(t1, (projection) => {
+        assert.deepEqual(projection.thread.modelSelection, selection);
+        assert.deepEqual(
+          projection.runs.map((run) => run.modelSelection),
+          [original, upgraded, upgraded],
+        );
+        assert.deepEqual(
+          projection.turnItems.flatMap((item) =>
+            item.type === "user_message" && item.modelSwitch !== undefined
+              ? [item.modelSwitch]
+              : [],
+          ),
+          [{ from: original, to: upgraded }],
+        );
+        assert.lengthOf(projection.providerSessions, 1);
+      }),
+    ).pipe(Effect.provide(catalog));
+  });
+
+  it.effect(
+    "keeps following its model class when background messages steer or restart a turn",
+    () => {
+      const selection = { instanceId: primaryId, model: "latest:sol" };
+      const model = "gpt-8.2-sol";
+      const story = Story.make({
+        name: "background-steer-model-class",
+        defaultModel: selection,
+        providers: {
+          codex_primary: {
+            driver: "codex",
+            capabilities: {
+              turns: {
+                activeSteeringAcceptsAttachments: false,
+                supportsSteeringByInterruptRestart: true,
+              },
+            },
+          },
+        },
+      });
+      const parent = Thread.ref("class-parent");
+      const child = Thread.ref("class-child");
+      let catalogReady = false;
+      const catalog = modelCatalog(
+        () => (catalogReady ? [model] : []),
+        () => [],
+        Effect.sync(() => {
+          catalogReady = true;
+        }),
+      );
+      return story(
+        Story.runningTurn(parent, "Delegate a review"),
+        Story.when(
+          Thread.delegate(parent, "Review the change", { as: child, completionWake: "always" }),
+        ),
+        Story.turnStarts(child, /Review the change/, { model }),
+        Story.emit(Provider.assistantMessage(child, "REVIEW_RESULT")),
+        Story.emit(Provider.turnCompleted(child)),
+        Story.call(Provider.steerTurn, { threadId: parent, text: /REVIEW_RESULT/ }),
+        Story.succeed(Provider.steerTurn),
+        Story.when(
+          Thread.queue(parent, "Read the review notes", {
+            createdBy: "agent",
+            creationSource: "server",
+            notification: {
+              source: { kind: "delegated_task", taskIds: [] },
+              outcome: "updated",
+              summary: "Review notes",
+            },
+            attachments: [
+              ChatFileAttachment.make({
+                type: "file",
+                id: ChatAttachmentId.make("review-notes-12345678-1234-1234-1234-123456789abc"),
+                name: "review.txt",
+                mimeType: "text/plain",
+                sizeBytes: 1,
+              }),
+            ],
+          }),
+        ),
+        Story.turnInterrupts(parent),
+        Story.turnStarts(parent, "Read the review notes", { model }),
+        Story.projection(parent, (projection) => {
+          assert.deepEqual(projection.thread.modelSelection, selection);
+          assert.equal(projection.runs[0]?.modelSelection.model, model);
+        }),
+        Story.emit(Provider.turnCompleted(parent)),
+      ).pipe(Effect.provide(catalog));
+    },
+  );
+
+  it.effect("sends concrete models for live changes while keeping the thread's class", () => {
+    const sol = { instanceId: primaryId, model: "latest:sol" };
+    const astra = { instanceId: primaryId, model: "latest:astra" };
+    const story = Story.make({
+      name: "live-model-class-selection",
+      defaultModel: modelA,
+      providers: { codex_primary: { driver: "codex" } },
+    });
+    const t1 = Thread.ref("live-selection");
+    const catalog = modelCatalog(
+      () => ["gpt-8.2-sol", "gpt-8.3-astra"],
+      () => [],
+    );
+    return story(
+      Story.runningTurn(t1, "First prompt"),
+      Story.when(Thread.setModel(t1, sol)),
+      Story.call(Provider.applyModelSelection, { threadId: t1, model: "gpt-8.2-sol" }),
+      Story.succeed(Provider.applyModelSelection),
+      Story.projection(t1, (projection) => assert.deepEqual(projection.thread.modelSelection, sol)),
+      Story.when(Thread.steer(t1, "Change direction", { modelSelection: astra })),
+      Story.call(Provider.steerTurn, { threadId: t1, text: "Change direction" }),
+      Story.fail(Provider.steerTurn, (call) => {
+        assert.equal(call.raw.modelSelection?.model, "gpt-8.3-astra");
+        return Provider.steerDeclined()(call);
+      }),
+      Story.projection(t1, (projection) => {
+        assert.deepEqual(projection.thread.modelSelection, astra);
+        assert.deepEqual(
+          projection.runs.find((run) => run.status === "queued")?.modelSelection,
+          astra,
+        );
+      }),
+      Story.emit(Provider.turnCompleted(t1)),
+      Story.turnStarts(t1, "Change direction", { model: "gpt-8.3-astra" }),
+      Story.emit(Provider.turnCompleted(t1)),
+    ).pipe(Effect.provide(catalog));
   });
 
   const accountSwitchModes = ["active", "pooled", "active-pooled", "separate-home"] as const;
