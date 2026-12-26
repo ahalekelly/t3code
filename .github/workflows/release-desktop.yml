@@ -299,7 +299,8 @@ jobs:
             let giveUpAt = Date.now() + 2 * 60_000;
             while (Date.now() < giveUpAt) {
               try {
-                const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRunAttempt, { ...run, attempt_number });
+                // Without a bundle job, the bundle is another run's, whose attempts are numbered separately.
+                const jobs = bundleJob ? await github.paginate(github.rest.actions.listJobsForWorkflowRunAttempt, { ...run, attempt_number }) : [];
                 const job = jobs.find(({ name }) => name === bundleJob);
                 if (job?.conclusion && job.conclusion !== 'success') {
                   return core.setFailed(`${bundleJob} ended (${job.conclusion}), so js-bundle will not arrive.`);
