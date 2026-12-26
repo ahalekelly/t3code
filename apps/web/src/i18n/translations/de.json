@@ -13242,46 +13242,10 @@
   "4b0d04596075e4c8": "Jedes Repository verwendet das Standardkonto. Füge eine Überschreibung hinzu, um für einen Besitzer oder ein Repository eine andere Anmeldung zu verwenden.",
   "1c62629150f90c20": "Alle Repositorys dieses Besitzers",
   "d474542c17ada902": "Überschreibung hinzufügen",
-  "ff4c1da4cf227222": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Beobachtet ", ["count"], " Issue"],
-        "other": ["Beobachtet ", ["count"], " Issues"]
-      }
-    ]
-  ],
-  "00dd01c2ec860a42": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Versucht, ", ["count"], " Issue zu beobachten"],
-        "other": ["Versucht, ", ["count"], " Issues zu beobachten"]
-      }
-    ]
-  ],
-  "48abbcd13b8d050f": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Beobachtung von ", ["count"], " Issue beendet"],
-        "other": ["Beobachtung von ", ["count"], " Issues beendet"]
-      }
-    ]
-  ],
-  "a4e00b56524d5e44": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Versucht, das Beobachten von ", ["count"], " Issue zu beenden"],
-        "other": ["Versucht, das Beobachten von ", ["count"], " Issues zu beenden"]
-      }
-    ]
-  ],
+  "ff4c1da4cf227222": [["count", "plural", { "one": ["Beobachtet ", ["count"], " Issue"], "other": ["Beobachtet ", ["count"], " Issues"] }]],
+  "00dd01c2ec860a42": [["count", "plural", { "one": ["Versucht, ", ["count"], " Issue zu beobachten"], "other": ["Versucht, ", ["count"], " Issues zu beobachten"] }]],
+  "48abbcd13b8d050f": [["count", "plural", { "one": ["Beobachtung von ", ["count"], " Issue beendet"], "other": ["Beobachtung von ", ["count"], " Issues beendet"] }]],
+  "a4e00b56524d5e44": [["count", "plural", { "one": ["Versucht, das Beobachten von ", ["count"], " Issue zu beenden"], "other": ["Versucht, das Beobachten von ", ["count"], " Issues zu beenden"] }]],
   "d59c97f2a236ec11": ["Beobachtung von ", ["key"], " beenden"],
   "0e523f2dbfc00b64": ["Aktionen für ", ["key"]],
   "bc550634eccd415f": "Beobachtet: Der Agent wird geweckt, wenn jemand anderes kommentiert oder das Issue geschlossen oder wieder geöffnet wird",

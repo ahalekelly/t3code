@@ -4,17 +4,15 @@
  *
  * @module orchestration-v2/IssueWatchReactor
  */
+import { CommandId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  CommandId,
+  ThreadIssueLink,
+  threadIssueKeyOf,
   type IssueActor,
   type IssueDetail,
-  MessageId,
-  type OrchestrationV2Notification,
-  ThreadId,
-  ThreadIssueLink,
   type ThreadIssueWatch,
-  threadIssueKeyOf,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/issue";
+import type { OrchestrationV2Notification } from "@t3tools/contracts/orchestrationV2";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";

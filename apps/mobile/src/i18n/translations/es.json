@@ -7799,46 +7799,10 @@
   "35191466396e93e0": ["+", ["percent"], " % ahora"],
   "eb1790e015a8b351": ["+", ["percent"], " % Se restablece en un momento"],
   "8e371011c030c973": ["+", ["percent"], " % en ", ["duration"]],
-  "ff4c1da4cf227222": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Siguiendo ", ["count"], " issue"],
-        "other": ["Siguiendo ", ["count"], " issues"]
-      }
-    ]
-  ],
-  "00dd01c2ec860a42": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Intentó seguir ", ["count"], " issue"],
-        "other": ["Intentó seguir ", ["count"], " issues"]
-      }
-    ]
-  ],
-  "48abbcd13b8d050f": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Se dejó de seguir ", ["count"], " issue"],
-        "other": ["Se dejaron de seguir ", ["count"], " issues"]
-      }
-    ]
-  ],
-  "a4e00b56524d5e44": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Intentó dejar de seguir ", ["count"], " issue"],
-        "other": ["Intentó dejar de seguir ", ["count"], " issues"]
-      }
-    ]
-  ],
+  "ff4c1da4cf227222": [["count", "plural", { "one": ["Siguiendo ", ["count"], " issue"], "other": ["Siguiendo ", ["count"], " issues"] }]],
+  "00dd01c2ec860a42": [["count", "plural", { "one": ["Intentó seguir ", ["count"], " issue"], "other": ["Intentó seguir ", ["count"], " issues"] }]],
+  "48abbcd13b8d050f": [["count", "plural", { "one": ["Se dejó de seguir ", ["count"], " issue"], "other": ["Se dejaron de seguir ", ["count"], " issues"] }]],
+  "a4e00b56524d5e44": [["count", "plural", { "one": ["Intentó dejar de seguir ", ["count"], " issue"], "other": ["Intentó dejar de seguir ", ["count"], " issues"] }]],
   "76d971e4bb0bb02c": "El inicio de sesión de T3 Connect no se cargó.",
   "55253b2649fa3c7a": "El inicio de sesión de T3 Connect de este dispositivo no se cargó",
   "c2ab471c74abf17c": "Recarga o reinicia T3 Code en este dispositivo.",

@@ -7815,42 +7815,10 @@
   "35191466396e93e0": ["今すぐ +", ["percent"], "%"],
   "eb1790e015a8b351": ["+", ["percent"], "% まもなくリセット"],
   "8e371011c030c973": [["duration"], "後に +", ["percent"], "%"],
-  "ff4c1da4cf227222": [
-    [
-      "count",
-      "plural",
-      {
-        "other": [["count"], " 件の Issue を監視中"]
-      }
-    ]
-  ],
-  "00dd01c2ec860a42": [
-    [
-      "count",
-      "plural",
-      {
-        "other": [["count"], " 件の Issue をウォッチしようとしました"]
-      }
-    ]
-  ],
-  "48abbcd13b8d050f": [
-    [
-      "count",
-      "plural",
-      {
-        "other": [["count"], " 件の Issue の監視を停止しました"]
-      }
-    ]
-  ],
-  "a4e00b56524d5e44": [
-    [
-      "count",
-      "plural",
-      {
-        "other": [["count"], " 件の Issue のウォッチを解除しようとしました"]
-      }
-    ]
-  ],
+  "ff4c1da4cf227222": [["count", "plural", { "other": [["count"], " 件の Issue を監視中"] }]],
+  "00dd01c2ec860a42": [["count", "plural", { "other": [["count"], " 件の Issue をウォッチしようとしました"] }]],
+  "48abbcd13b8d050f": [["count", "plural", { "other": [["count"], " 件の Issue の監視を停止しました"] }]],
+  "a4e00b56524d5e44": [["count", "plural", { "other": [["count"], " 件の Issue のウォッチを解除しようとしました"] }]],
   "76d971e4bb0bb02c": "T3 Connect のサインイン情報を読み込めませんでした。",
   "55253b2649fa3c7a": "このデバイスの T3 Connect のサインイン情報を読み込めませんでした",
   "c2ab471c74abf17c": "このデバイスで T3 Code を再読み込みまたは再起動してください。",

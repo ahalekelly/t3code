@@ -7959,46 +7959,10 @@
   "35191466396e93e0": ["+", ["percent"], " % jetzt"],
   "eb1790e015a8b351": ["+", ["percent"], " % Wird gleich zurückgesetzt"],
   "8e371011c030c973": ["+", ["percent"], " % in ", ["duration"]],
-  "ff4c1da4cf227222": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Beobachtet ", ["count"], " Issue"],
-        "other": ["Beobachtet ", ["count"], " Issues"]
-      }
-    ]
-  ],
-  "00dd01c2ec860a42": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Versucht, ", ["count"], " Issue zu beobachten"],
-        "other": ["Versucht, ", ["count"], " Issues zu beobachten"]
-      }
-    ]
-  ],
-  "48abbcd13b8d050f": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Beobachtung von ", ["count"], " Issue beendet"],
-        "other": ["Beobachtung von ", ["count"], " Issues beendet"]
-      }
-    ]
-  ],
-  "a4e00b56524d5e44": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Versucht, das Beobachten von ", ["count"], " Issue zu beenden"],
-        "other": ["Versucht, das Beobachten von ", ["count"], " Issues zu beenden"]
-      }
-    ]
-  ],
+  "ff4c1da4cf227222": [["count", "plural", { "one": ["Beobachtet ", ["count"], " Issue"], "other": ["Beobachtet ", ["count"], " Issues"] }]],
+  "00dd01c2ec860a42": [["count", "plural", { "one": ["Versucht, ", ["count"], " Issue zu beobachten"], "other": ["Versucht, ", ["count"], " Issues zu beobachten"] }]],
+  "48abbcd13b8d050f": [["count", "plural", { "one": ["Beobachtung von ", ["count"], " Issue beendet"], "other": ["Beobachtung von ", ["count"], " Issues beendet"] }]],
+  "a4e00b56524d5e44": [["count", "plural", { "one": ["Versucht, das Beobachten von ", ["count"], " Issue zu beenden"], "other": ["Versucht, das Beobachten von ", ["count"], " Issues zu beenden"] }]],
   "76d971e4bb0bb02c": "Die T3-Connect-Anmeldung wurde nicht geladen.",
   "55253b2649fa3c7a": "Die T3-Connect-Anmeldung dieses Geräts wurde nicht geladen",
   "c2ab471c74abf17c": "Lade T3 Code auf diesem Gerät neu oder starte es neu.",
