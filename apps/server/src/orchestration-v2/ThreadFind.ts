@@ -121,14 +121,9 @@ function parseText(
   windowsDrivePaths: boolean,
   homeDirectory: string,
 ): readonly string[] {
+  const paths = { cwd: key.cwd, homeDirectory, windowsDrivePaths };
   return key.role === "plan"
-    ? threadFindText.searchablePlanSegments(
-        key.text,
-        key.cwd,
-        key.theme,
-        windowsDrivePaths,
-        homeDirectory,
-      )
+    ? threadFindText.searchablePlanSegments(key.text, paths, key.theme)
     : (threadFindText.searchableMessageSegments(
         {
           role: key.role,
@@ -136,11 +131,9 @@ function parseText(
           streaming: key.streaming,
           context: key.hasContext ? { version: 1, records: [] } : undefined,
         },
-        key.cwd,
+        paths,
         key.skills,
         key.theme,
-        windowsDrivePaths,
-        homeDirectory,
       ) ?? []);
 }
 

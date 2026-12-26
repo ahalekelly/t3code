@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { LegendList, type LegendListRef } from "@legendapp/list/react";
-import { buildFileLinkParentSuffixByPath, fileLinkLabel } from "@t3tools/shared/fileLinks";
+import { fileLinkLabel } from "@t3tools/shared/fileLinks";
 import { isMarkdownFileLinkLabel } from "@t3tools/shared/markdownLinks";
 import { THREAD_FIND_BLOCK_TAGS } from "@t3tools/shared/threadFindBlockTags";
 import type { Nodes, Root } from "hast";
@@ -29,9 +29,6 @@ const ESTIMATED_LINE_PX = 24;
  */
 export function renderedMarkdownText(tree: Root, base: MarkdownLinkBase): string {
   const chips = markdownFileChips(tree, base);
-  const parentSuffixByPath = buildFileLinkParentSuffixByPath(
-    [...chips.values()].map((meta) => meta.filePath),
-  );
   const chipLabel = (meta: MarkdownFileLinkMeta) =>
     fileLinkLabel(
       {
@@ -40,7 +37,7 @@ export function renderedMarkdownText(tree: Root, base: MarkdownLinkBase): string
         ...(meta.column !== undefined ? { column: meta.column } : {}),
         ...(meta.endLine !== undefined ? { endLine: meta.endLine } : {}),
       },
-      parentSuffixByPath,
+      base.homeDirectory,
     );
 
   const blocks: string[] = [];
@@ -237,10 +234,11 @@ export function ChunkedMarkdown(props: {
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
   const selectedRows = useSelectedRowIndices(container);
   const listRef = useRef<LegendListRef | null>(null);
-  const configAtom = serverEnvironment.configValueAtom(props.threadRef.environmentId);
-  const homeDirectory = useAtomValue(configAtom, (config) => config?.homeDirectory);
+  const homeDirectory = useAtomValue(
+    serverEnvironment.homeDirectoryAtom(props.threadRef.environmentId),
+  );
   const windowsDrivePaths = useAtomValue(
-    configAtom,
+    serverEnvironment.configValueAtom(props.threadRef.environmentId),
     (config) => config?.environment.capabilities.windowsDrivePaths,
   );
   const positionKey = previewPositionKey(
