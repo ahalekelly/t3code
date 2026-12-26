@@ -1398,9 +1398,14 @@ export const make = Effect.gen(function* () {
     }
     // Pollers download only on an always-on machine, so elsewhere a mature release downloads here.
     if (
+      (state.status === "available" || (yield* downloadedFileMissing)) &&
+      (yield* networkCost.isMetered())
+    ) {
+      return;
+    }
+    if (
       state.status === "available" &&
-      ((yield* networkCost.isMetered()) ||
-        !(yield* downloadAvailableUpdate("background", version)).completed)
+      !(yield* downloadAvailableUpdate("background", version)).completed
     ) {
       return;
     }
@@ -1409,12 +1414,14 @@ export const make = Effect.gen(function* () {
     yield* installWithExpectedVersion(
       version,
       Effect.gen(function* () {
-        return (
+        const install =
           (yield* releaseIsEligible(version)) &&
           (yield* backendsAreIdle) &&
           (yield* inputIsIdle) &&
-          !(yield* Ref.get(desktopState.quitting))
-        );
+          !(yield* Ref.get(desktopState.quitting));
+        // Each attempt restarts the backends, so a release that fails waits for the user or a restart.
+        if (install) previousInstallTarget = version;
+        return install;
       }),
     );
   });

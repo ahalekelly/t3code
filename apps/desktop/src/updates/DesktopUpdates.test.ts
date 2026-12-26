@@ -110,6 +110,14 @@ describe("DesktopUpdates", () => {
         if (harness.checkCount() === 3) inputIdleSeconds = 0;
       }),
       downloadUpdate: Effect.sync(() => harness.emit("update-downloaded", info)),
+      quitAndInstall: Effect.fail(
+        new ElectronUpdater.ElectronUpdaterQuitAndInstallError({
+          channel: "latest",
+          isSilent: true,
+          isForceRunAfter: true,
+          cause: new Error("spawn failed"),
+        }),
+      ),
     });
 
     return Effect.scoped(
@@ -135,6 +143,11 @@ describe("DesktopUpdates", () => {
 
         yield* TestClock.adjust("5 minutes");
         assert.equal(harness.checkCount(), 4);
+        assert.equal(harness.quitAndInstalls(), 1);
+
+        // A failed install stays offered but is not tried again unattended.
+        yield* TestClock.adjust("15 minutes");
+        assert.equal((yield* updates.getState).status, "downloaded");
         assert.equal(harness.quitAndInstalls(), 1);
       }),
     ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
