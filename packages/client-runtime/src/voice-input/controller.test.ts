@@ -395,7 +395,7 @@ describe("resolveTranscriptCommit", () => {
     const result = resolveTranscriptCommit(captured, captured, "third dictation", "en-US");
     expect(result).toMatchObject({ kind: "commit" });
     expect(result.kind === "commit" && result.text).toContain(text);
-    expect(result.kind === "commit" && result.text).toContain("third dictation");
+    expect(result.kind === "commit" && result.text).toContain("Third dictation");
   });
 });
 

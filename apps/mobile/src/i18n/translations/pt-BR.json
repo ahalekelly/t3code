@@ -7774,11 +7774,7 @@
   "06fd2393dc9c225c": ["Remover a chave de API de ", ["label"], "?"],
   "35522abd50d2f4ba": "Copie-a antes se você não a tiver salva em outro lugar.",
   "d312be5557672592": "Remover",
-  "f65f505771ee2ad2": [
-    "As gravações são enviadas para a ",
-    ["company"],
-    " com a chave de API abaixo."
-  ],
+  "f65f505771ee2ad2": ["As gravações são enviadas para a ", ["company"], " com a chave de API abaixo."],
   "0a9da88de55937b9": "Chaves de API",
   "0a83947662ffaa9e": "As chaves ficam no armazenamento seguro deste dispositivo. As chaves do Azure vêm de recursos do Speech no West US 2; a chave gratuita F0 é usada até a cota mensal acabar e, depois, a chave paga S0 até a cota ser renovada.",
   "4147e2b727ce84bb": ["Chave de API de ", ["label"]],
@@ -7788,13 +7784,7 @@
   "7128577d087935ba": "Ditado",
   "0a00fa18d854f371": "Transcrever a gravação novamente",
   "55bbd402830cec51": "Transcrever novamente",
-  "1ab99e26ac33b4ae": [
-    "As respostas que você reproduz são enviadas para a ",
-    ["company"],
-    " por meio de ",
-    ["environment"],
-    ", que cobra da chave de API dele."
-  ],
+  "1ab99e26ac33b4ae": ["As respostas que você reproduz são enviadas para a ", ["company"], " por meio de ", ["environment"], ", que cobra da chave de API dele."],
   "76d971e4bb0bb02c": "O login do T3 Connect não carregou.",
   "55253b2649fa3c7a": "O login do T3 Connect deste dispositivo não carregou",
   "c2ab471c74abf17c": "Recarregue ou reinicie o T3 Code neste dispositivo.",

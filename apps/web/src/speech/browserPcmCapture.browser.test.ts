@@ -122,7 +122,7 @@ async function recordingMicrophone(
   );
   const abort = new AbortController();
   resources.use(fakeTimers());
-  await capture.transcriber.prepare({ signal: abort.signal });
+  await capture.transcriber.prepare({ signal: abort.signal, audio: "live" });
   await capture.recorder.prepareToRecordAsync(abort.signal);
   capture.recorder.record();
   resources.defer(() => capture.cancelRecording());

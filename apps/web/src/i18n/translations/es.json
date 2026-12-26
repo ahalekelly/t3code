@@ -11354,11 +11354,7 @@
   "82c26c1590469b7f": ["Quitar ", ["term"]],
   "49db3568f5951da3": "Diccionario del proyecto",
   "4cc78a4b83d91915": "Diccionario compartido",
-  "b81b816041263097": [
-    "Se añade al diccionario compartido para todos los que dictan en ",
-    ["label"],
-    "."
-  ],
+  "b81b816041263097": ["Se añade al diccionario compartido para todos los que dictan en ", ["label"], "."],
   "7fe127faedc0decb": "Lo usan todos los que dictan en este entorno.",
   "f7f02a74c7e47854": "diccionario del proyecto",
   "d2ab60edcbe5bf62": "diccionario compartido",
@@ -11473,13 +11469,7 @@
   "1119a2b45988a069": "En este Mac",
   "23196cabaa71f1da": "En un entorno",
   "0380a55af2abd035": ["En la nube con ", { "i": 1, "v": "v" }],
-  "299c9dc2b1cf077f": [
-    "Gestionar la clave de ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
+  "299c9dc2b1cf077f": ["Gestionar la clave de ", { "i": 1, "v": "v" }],
   "625f25278bc683ba": "Entorno elegido (no disponible)",
   "e69e34d4f44d4136": "Integrado",
   "cddc988a3dec56bf": "Usa el último commit de la rama remota a la que sigue la rama base, aunque su nombre sea distinto. Si no, usa la rama con el mismo nombre en origin. Usa tu rama local si falta esa rama remota.",
@@ -12733,40 +12723,8 @@
   "394673f8222519ae": "o pega una clave de API",
   "06b1ecea7b15828d": ["¿Leer las respuestas en voz alta con ", ["name"], "?"],
   "bee4ec4cd3cfddf7": "Actualizar la clave mantiene activada la lectura en voz alta.",
-  "2c1ae478fe97e3fa": [
-    "Todas las personas que usan ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " para lectura en voz alta en ",
-    {
-      "c": {
-        "i": 3,
-        "v": "v"
-      },
-      "i": 2,
-      "t": "strong"
-    },
-    " perderán el acceso."
-  ],
-  "66d2133afce0f47a": [
-    "Las respuestas que reproduces se envían a ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " a través de ",
-    {
-      "c": {
-        "i": 3,
-        "v": "v"
-      },
-      "i": 2,
-      "t": "strong"
-    },
-    ", que paga con su clave de API."
-  ],
+  "2c1ae478fe97e3fa": ["Todas las personas que usan ", { "i": 1, "v": "v" }, " para lectura en voz alta en ", { "c": { "i": 3, "v": "v" }, "i": 2, "t": "strong" }, " perderán el acceso."],
+  "66d2133afce0f47a": ["Las respuestas que reproduces se envían a ", { "i": 1, "v": "v" }, " a través de ", { "c": { "i": 3, "v": "v" }, "i": 2, "t": "strong" }, ", que paga con su clave de API."],
   "d714166664a03cf0": ["Todas las personas que usan ", { "i": 1, "v": "v" }, " para dictado o lectura en voz alta en ", { "c": { "i": 3, "v": "v" }, "i": 2, "t": "strong" }, " perderán el acceso."],
   "6a2aa7285096e11d": ["Las respuestas que reproduces se envían a ", { "i": 1, "v": "v" }, " a través de ", { "c": { "i": 3, "v": "v" }, "i": 2, "t": "strong" }, ", que paga con su clave de API. La clave se comparte con el dictado."],
   "82c3fa468dc6423c": ["Conéctate a ", { "i": 1, "v": "v" }, " para continuar."],

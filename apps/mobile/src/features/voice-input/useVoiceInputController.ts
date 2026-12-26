@@ -1,7 +1,9 @@
 import { StackActions, useFocusEffect, useRoute } from "@react-navigation/native";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { useCallback, useContext, useEffect, useRef } from "react";
-import type { ProjectId, ScopedThreadRef, ServerSettings } from "@t3tools/contracts";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ServerSettings } from "@t3tools/contracts/settings";
 import {
   voiceInputBlocksSubmission,
   type VoiceInputState,

@@ -11417,11 +11417,7 @@
   "82c26c1590469b7f": ["Supprimer ", ["term"]],
   "49db3568f5951da3": "Dictionnaire du projet",
   "4cc78a4b83d91915": "Dictionnaire partagé",
-  "b81b816041263097": [
-    "S'ajoute au dictionnaire partagé pour tous ceux qui dictent dans ",
-    ["label"],
-    "."
-  ],
+  "b81b816041263097": ["S'ajoute au dictionnaire partagé pour tous ceux qui dictent dans ", ["label"], "."],
   "7fe127faedc0decb": "Utilisé par tous ceux qui dictent dans cet environnement.",
   "f7f02a74c7e47854": "dictionnaire du projet",
   "d2ab60edcbe5bf62": "dictionnaire partagé",
@@ -11536,13 +11532,7 @@
   "1119a2b45988a069": "Sur ce Mac",
   "23196cabaa71f1da": "Dans un environnement",
   "0380a55af2abd035": ["Cloud via ", { "i": 1, "v": "v" }],
-  "299c9dc2b1cf077f": [
-    "Gérer la clé ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
+  "299c9dc2b1cf077f": ["Gérer la clé ", { "i": 1, "v": "v" }],
   "625f25278bc683ba": "Environnement choisi (indisponible)",
   "e69e34d4f44d4136": "Intégrées",
   "cddc988a3dec56bf": "Utilise le dernier commit de la branche distante suivie par la branche de base, même si son nom diffère. Sinon, utilise la branche du même nom sur origin. Utilise votre branche locale si cette branche distante n’existe pas.",
@@ -12796,40 +12786,8 @@
   "394673f8222519ae": "ou collez une clé d’API",
   "06b1ecea7b15828d": ["Lire les réponses à voix haute avec ", ["name"], " ?"],
   "bee4ec4cd3cfddf7": "La mise à jour de la clé garde la lecture à voix haute activée.",
-  "2c1ae478fe97e3fa": [
-    "Toutes les personnes qui utilisent ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " pour la lecture à voix haute sur ",
-    {
-      "c": {
-        "i": 3,
-        "v": "v"
-      },
-      "i": 2,
-      "t": "strong"
-    },
-    " perdront l’accès."
-  ],
-  "66d2133afce0f47a": [
-    "Les réponses que vous lisez sont envoyées à ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " via ",
-    {
-      "c": {
-        "i": 3,
-        "v": "v"
-      },
-      "i": 2,
-      "t": "strong"
-    },
-    ", qui facture sa clé d’API."
-  ],
+  "2c1ae478fe97e3fa": ["Toutes les personnes qui utilisent ", { "i": 1, "v": "v" }, " pour la lecture à voix haute sur ", { "c": { "i": 3, "v": "v" }, "i": 2, "t": "strong" }, " perdront l’accès."],
+  "66d2133afce0f47a": ["Les réponses que vous lisez sont envoyées à ", { "i": 1, "v": "v" }, " via ", { "c": { "i": 3, "v": "v" }, "i": 2, "t": "strong" }, ", qui facture sa clé d’API."],
   "d714166664a03cf0": ["Toutes les personnes qui utilisent ", { "i": 1, "v": "v" }, " pour la dictée ou la lecture à voix haute sur ", { "c": { "i": 3, "v": "v" }, "i": 2, "t": "strong" }, " perdront l’accès."],
   "6a2aa7285096e11d": ["Les réponses que vous lisez sont envoyées à ", { "i": 1, "v": "v" }, " via ", { "c": { "i": 3, "v": "v" }, "i": 2, "t": "strong" }, ", qui facture sa clé d’API. La clé est partagée avec la dictée."],
   "82c3fa468dc6423c": ["Connectez-vous à ", { "i": 1, "v": "v" }, " pour continuer."],

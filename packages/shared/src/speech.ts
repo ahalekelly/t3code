@@ -1,5 +1,5 @@
+import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
 import {
-  type OrchestrationV2ProjectedTurnItem,
   SPEECH_MAX_OPTIONS_BYTES,
   SpeechTranscriptionOptions,
   type SpeechCustomWords,

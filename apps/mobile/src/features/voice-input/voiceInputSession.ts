@@ -8,7 +8,8 @@ import {
   type VoiceInputState,
 } from "@t3tools/client-runtime/voice-input";
 
-import type { ProjectId, ServerSettings } from "@t3tools/contracts";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ServerSettings } from "@t3tools/contracts/settings";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { resolveSpeechVocabulary } from "@t3tools/shared/speech";
 
@@ -158,7 +159,6 @@ export class VoiceInputSession {
       retryFailedRecording: true,
       canStart: () => dependencies.canStart(this.snapshot.rawAudio),
       getRecordingHandler: () => this.target?.recordingHandler ?? null,
-      retryFailedRecording: true,
       onRecordingInterrupted: () => {
         // What was captured lands in the draft for review instead of being sent.
         this.pendingSend = null;

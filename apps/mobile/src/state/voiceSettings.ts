@@ -1,4 +1,5 @@
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 
 import { resolveVoiceTranscriptionSource } from "../lib/voiceTranscriptionSources";
 import { mobilePreferencesAtom } from "./preferences";

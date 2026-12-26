@@ -1351,13 +1351,7 @@ export const Composer = memo(function Composer(props: {
     }
     if (queuedEdit !== null) {
       if (!isCurrentQueuedRunEdit(props.threadRef, queuedEdit)) return;
-      const failure = await saveQueuedRunEdit(
-        props.threadRef,
-        text,
-        dictated,
-        sending,
-        records,
-      );
+      const failure = await saveQueuedRunEdit(props.threadRef, text, dictated, sending, records);
       if (failure !== null) setError(failure);
       return;
     }
@@ -1836,6 +1830,7 @@ export const Composer = memo(function Composer(props: {
       {dictating ? (
         <RoundButton
           icon="xmark"
+          title={m(msg("Cancel dictation"))}
           onPress={dictation.cancel}
           filled
           tone="muted"

@@ -7580,13 +7580,7 @@
   "7128577d087935ba": "Dikterat",
   "0a00fa18d854f371": "Transkribera inspelningen igen",
   "55bbd402830cec51": "Transkribera igen",
-  "1ab99e26ac33b4ae": [
-    "Svar som du spelar upp skickas till ",
-    ["company"],
-    " via ",
-    ["environment"],
-    ", som debiterar dess API-nyckel."
-  ],
+  "1ab99e26ac33b4ae": ["Svar som du spelar upp skickas till ", ["company"], " via ", ["environment"], ", som debiterar dess API-nyckel."],
   "76d971e4bb0bb02c": "T3 Connect-inloggningen lästes inte in.",
   "55253b2649fa3c7a": "Den här enhetens T3 Connect-inloggning lästes inte in",
   "c2ab471c74abf17c": "Läs in igen eller starta om T3 Code på den här enheten.",

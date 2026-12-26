@@ -12037,11 +12037,7 @@
   "82c26c1590469b7f": ["Usuń ", ["term"]],
   "49db3568f5951da3": "Słownik projektu",
   "4cc78a4b83d91915": "Słownik współdzielony",
-  "b81b816041263097": [
-    "Uzupełnia słownik współdzielony dla wszystkich, którzy dyktują w ",
-    ["label"],
-    "."
-  ],
+  "b81b816041263097": ["Uzupełnia słownik współdzielony dla wszystkich, którzy dyktują w ", ["label"], "."],
   "7fe127faedc0decb": "Używany przez wszystkich, którzy dyktują w tym środowisku.",
   "f7f02a74c7e47854": "słownik projektu",
   "d2ab60edcbe5bf62": "słownik współdzielony",
@@ -12156,13 +12152,7 @@
   "1119a2b45988a069": "Na tym Macu",
   "23196cabaa71f1da": "Na środowisku",
   "0380a55af2abd035": ["Chmura przez ", { "i": 1, "v": "v" }],
-  "299c9dc2b1cf077f": [
-    "Zarządzaj kluczem ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
+  "299c9dc2b1cf077f": ["Zarządzaj kluczem ", { "i": 1, "v": "v" }],
   "625f25278bc683ba": "Wybrane środowisko (niedostępne)",
   "e69e34d4f44d4136": "Wbudowane",
   "cddc988a3dec56bf": "Używa najnowszego commita gałęzi zdalnej śledzonej przez gałąź bazową, nawet gdy jej nazwa się różni. W przeciwnym razie używa gałęzi o tej samej nazwie na origin. Jeśli takiej gałęzi zdalnej nie ma, używa Twojej gałęzi lokalnej.",
@@ -13501,40 +13491,8 @@
   "394673f8222519ae": "lub wklej klucz API",
   "06b1ecea7b15828d": ["Czytać odpowiedzi na głos za pomocą ", ["name"], "?"],
   "bee4ec4cd3cfddf7": "Po zaktualizowaniu klucza czytanie na głos pozostanie włączone.",
-  "2c1ae478fe97e3fa": [
-    "Wszyscy, którzy używają ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " do czytania na głos w ",
-    {
-      "c": {
-        "i": 3,
-        "v": "v"
-      },
-      "i": 2,
-      "t": "strong"
-    },
-    ", stracą dostęp."
-  ],
-  "66d2133afce0f47a": [
-    "Odtwarzane odpowiedzi są wysyłane do ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " przez ",
-    {
-      "c": {
-        "i": 3,
-        "v": "v"
-      },
-      "i": 2,
-      "t": "strong"
-    },
-    ", które płaci za nie swoim kluczem API."
-  ],
+  "2c1ae478fe97e3fa": ["Wszyscy, którzy używają ", { "i": 1, "v": "v" }, " do czytania na głos w ", { "c": { "i": 3, "v": "v" }, "i": 2, "t": "strong" }, ", stracą dostęp."],
+  "66d2133afce0f47a": ["Odtwarzane odpowiedzi są wysyłane do ", { "i": 1, "v": "v" }, " przez ", { "c": { "i": 3, "v": "v" }, "i": 2, "t": "strong" }, ", które płaci za nie swoim kluczem API."],
   "d714166664a03cf0": ["Wszyscy, którzy używają ", { "i": 1, "v": "v" }, " do dyktowania lub czytania na głos w ", { "c": { "i": 3, "v": "v" }, "i": 2, "t": "strong" }, ", stracą dostęp."],
   "6a2aa7285096e11d": ["Odtwarzane odpowiedzi są wysyłane do ", { "i": 1, "v": "v" }, " przez ", { "c": { "i": 3, "v": "v" }, "i": 2, "t": "strong" }, ", które płaci za nie swoim kluczem API. Klucz jest współdzielony z dyktowaniem."],
   "82c3fa468dc6423c": ["Połącz się z ", { "i": 1, "v": "v" }, ", aby kontynuować."],

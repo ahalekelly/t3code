@@ -7328,13 +7328,7 @@
   "7128577d087935ba": "Dictated",
   "0a00fa18d854f371": "Transcribe the recording again",
   "55bbd402830cec51": "Transcribe again",
-  "1ab99e26ac33b4ae": [
-    "Replies you play are sent to ",
-    ["company"],
-    " through ",
-    ["environment"],
-    ", which bills its API key."
-  ],
+  "1ab99e26ac33b4ae": ["Replies you play are sent to ", ["company"], " through ", ["environment"], ", which bills its API key."],
   "76d971e4bb0bb02c": "The T3 Connect sign-in did not load.",
   "55253b2649fa3c7a": "This device's T3 Connect sign-in did not load",
   "c2ab471c74abf17c": "Reload or restart T3 Code on this device.",

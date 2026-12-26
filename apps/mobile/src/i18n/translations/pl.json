@@ -8427,13 +8427,7 @@
   "7128577d087935ba": "Podyktowane",
   "0a00fa18d854f371": "Przetranskrybuj nagranie ponownie",
   "55bbd402830cec51": "Transkrybuj ponownie",
-  "1ab99e26ac33b4ae": [
-    "Odtwarzane odpowiedzi są wysyłane do ",
-    ["company"],
-    " przez ",
-    ["environment"],
-    ", które płaci za nie swoim kluczem API."
-  ],
+  "1ab99e26ac33b4ae": ["Odtwarzane odpowiedzi są wysyłane do ", ["company"], " przez ", ["environment"], ", które płaci za nie swoim kluczem API."],
   "76d971e4bb0bb02c": "Nie udało się załadować logowania T3 Connect.",
   "55253b2649fa3c7a": "Nie udało się załadować logowania T3 Connect na tym urządzeniu",
   "c2ab471c74abf17c": "Odśwież lub uruchom ponownie T3 Code na tym urządzeniu.",

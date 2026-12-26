@@ -7810,11 +7810,7 @@
   "06fd2393dc9c225c": ["¿Quitar la clave de API de ", ["label"], "?"],
   "35522abd50d2f4ba": "Cópiala antes si no la tienes guardada en otro sitio.",
   "d312be5557672592": "Quitar",
-  "f65f505771ee2ad2": [
-    "Las grabaciones se suben a ",
-    ["company"],
-    " con su clave de API de abajo."
-  ],
+  "f65f505771ee2ad2": ["Las grabaciones se suben a ", ["company"], " con su clave de API de abajo."],
   "0a9da88de55937b9": "Claves de API",
   "0a83947662ffaa9e": "Las claves se guardan en el almacenamiento seguro de este dispositivo. Las claves de Azure provienen de recursos de Speech en West US 2; se usa la clave gratuita F0 hasta agotar su cuota mensual y, después, la clave de pago S0 hasta que se renueve.",
   "4147e2b727ce84bb": ["Clave de API de ", ["label"]],
@@ -7824,13 +7820,7 @@
   "7128577d087935ba": "Dictado",
   "0a00fa18d854f371": "Volver a transcribir la grabación",
   "55bbd402830cec51": "Volver a transcribir",
-  "1ab99e26ac33b4ae": [
-    "Las respuestas que reproduces se envían a ",
-    ["company"],
-    " a través de ",
-    ["environment"],
-    ", que factura a su clave de API."
-  ],
+  "1ab99e26ac33b4ae": ["Las respuestas que reproduces se envían a ", ["company"], " a través de ", ["environment"], ", que factura a su clave de API."],
   "76d971e4bb0bb02c": "El inicio de sesión de T3 Connect no se cargó.",
   "55253b2649fa3c7a": "El inicio de sesión de T3 Connect de este dispositivo no se cargó",
   "c2ab471c74abf17c": "Recarga o reinicia T3 Code en este dispositivo.",

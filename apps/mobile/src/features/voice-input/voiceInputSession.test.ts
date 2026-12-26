@@ -311,7 +311,7 @@ describe("global voice input", () => {
       const transcribe = vi
         .fn<PreparedVoiceTranscription["transcribe"]>()
         .mockRejectedValue(new Error("Transcription failed"));
-      prepare.mockResolvedValueOnce({ locale: "en-US", transcribe });
+      prepare.mockResolvedValue({ locale: "en-US", transcribe });
       const target = {
         ...createVoiceInputTarget("first", () => "", vi.fn(), { start: 0, end: 0 }),
         recordingHandler: rawAudio

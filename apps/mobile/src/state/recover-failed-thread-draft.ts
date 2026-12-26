@@ -1,4 +1,4 @@
-import { withMessageDictation } from "@t3tools/contracts";
+import { withMessageDictation } from "@t3tools/contracts/composerContext";
 import type { QueuedThreadMessage } from "./thread-outbox-model";
 import type { DraftComposerAttachment } from "../lib/composerImages";
 import { scopedThreadKey } from "../lib/scopedEntities";

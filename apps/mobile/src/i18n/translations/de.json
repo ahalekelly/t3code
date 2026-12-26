@@ -7970,11 +7970,7 @@
   "06fd2393dc9c225c": [["label"], "-API-Schlüssel entfernen?"],
   "35522abd50d2f4ba": "Kopiere ihn vorher, falls du ihn nicht anderswo gespeichert hast.",
   "d312be5557672592": "Entfernen",
-  "f65f505771ee2ad2": [
-    "Aufnahmen werden mit dem API-Schlüssel unten zu ",
-    ["company"],
-    " hochgeladen."
-  ],
+  "f65f505771ee2ad2": ["Aufnahmen werden mit dem API-Schlüssel unten zu ", ["company"], " hochgeladen."],
   "0a9da88de55937b9": "API-Schlüssel",
   "0a83947662ffaa9e": "Schlüssel bleiben im sicheren Speicher dieses Geräts. Azure-Schlüssel stammen aus Speech-Ressourcen in West US 2; der kostenlose F0-Schlüssel wird verwendet, bis sein Monatskontingent aufgebraucht ist, danach der kostenpflichtige S0-Schlüssel, bis es sich wieder auffüllt.",
   "4147e2b727ce84bb": [["label"], "-API-Schlüssel"],
@@ -7984,13 +7980,7 @@
   "7128577d087935ba": "Diktiert",
   "0a00fa18d854f371": "Aufnahme erneut transkribieren",
   "55bbd402830cec51": "Erneut transkribieren",
-  "1ab99e26ac33b4ae": [
-    "Antworten, die Sie abspielen, werden über ",
-    ["environment"],
-    " an ",
-    ["company"],
-    " gesendet, abgerechnet über dessen API-Schlüssel."
-  ],
+  "1ab99e26ac33b4ae": ["Antworten, die Sie abspielen, werden über ", ["environment"], " an ", ["company"], " gesendet, abgerechnet über dessen API-Schlüssel."],
   "76d971e4bb0bb02c": "Die T3-Connect-Anmeldung wurde nicht geladen.",
   "55253b2649fa3c7a": "Die T3-Connect-Anmeldung dieses Geräts wurde nicht geladen",
   "c2ab471c74abf17c": "Lade T3 Code auf diesem Gerät neu oder starte es neu.",
