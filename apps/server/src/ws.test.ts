@@ -1895,9 +1895,9 @@ it.effect.each([
       if (discovery === "direct-settled") {
         assert.equal(resolveAvailableCalls, 0);
       }
-      assert.isFalse(snapshot.config.settings.defaultAutoPull);
+      assert.isTrue(snapshot.config.settings.defaultAutoPull);
       assert.deepEqual(snapshot.config.keybindings, omitKeybindings ? [] : initialKeybindings);
-      const duringDiscovery = yield* settings.updateSettings({ defaultAutoPull: true });
+      const duringDiscovery = yield* settings.updateSettings({ defaultAutoPull: false });
       const duringAck = yield* keybindings.upsertKeybindingRule({
         key: "mod+alt+y",
         command: "terminal.toggle",
@@ -1968,7 +1968,7 @@ it.effect.each([
         } else if (discovery === "direct-failed") {
           yield* Deferred.succeed(finishDirect, undefined);
           yield* Deferred.await(directStopped);
-          yield* settings.updateSettings({ defaultAutoPull: false });
+          yield* settings.updateSettings({ defaultAutoPull: true });
           const event = yield* Queue.take(responses);
           assert.equal(event.type, "settingsUpdated");
           yield* acknowledge;
@@ -4184,7 +4184,10 @@ it.effect(
         3,
       );
       assert.isDefined(decodedCompactBootstrap.config.sparseSettings);
-      assert.equal(decodedCompactBootstrap.config.sparseSettings?.idleCompaction, "onReturn");
+      assert.equal(
+        decodedCompactBootstrap.config.sparseSettings?.idleCompaction,
+        "beforeCacheExpires",
+      );
       assert.isAtMost(Object.keys(decodedCompactBootstrap.config.sparseSettings ?? {}).length, 3);
 
       const expandedBootstrap = {
@@ -4206,7 +4209,7 @@ it.effect(
         _tag: "Request",
         id: RpcMessage.RequestId("update-legacy"),
         tag: WS_METHODS.serverUpdateSettings,
-        payload: { patch: { defaultAutoPull: true } },
+        payload: { patch: { defaultAutoPull: false } },
         headers: Headers.empty,
       });
       const legacyReplyValue = yield* takeSettingsUpdateReply(unaryReplies);
@@ -4491,7 +4494,7 @@ it.effect(
         _tag: "Request",
         id: RpcMessage.RequestId("update-missing-digest"),
         tag: WS_METHODS.serverUpdateSettings,
-        payload: { patch: { defaultAutoPull: true }, sparseResult: true },
+        payload: { patch: { defaultAutoPull: false }, sparseResult: true },
         headers: Headers.empty,
       });
       const missingUpdateReply = yield* takeSettingsUpdateReply(unaryReplies);
@@ -4530,7 +4533,7 @@ it.effect(
       ) as Record<string, unknown>;
       assert.isUndefined(missingReplyWire._tag);
       assert.isUndefined(mismatchedReplyWire._tag);
-      assert.equal(missingReplyWire.defaultAutoPull, true);
+      assert.equal(missingReplyWire.defaultAutoPull, false);
       assert.equal(mismatchedReplyWire.enableProviderUpdateChecks, false);
 
       yield* server.write(0, {
@@ -4661,7 +4664,7 @@ it.effect(
         id: RpcMessage.RequestId("update-after-unchanged"),
         tag: WS_METHODS.serverUpdateSettings,
         payload: {
-          patch: { defaultAutoPull: true },
+          patch: { defaultAutoPull: false },
           sparseResult: true,
           settingsDefaultsDigest: SERVER_SETTINGS_DEFAULTS_DIGEST,
         },
@@ -4671,7 +4674,7 @@ it.effect(
       const liveSettingsEvent = yield* Queue.take(unchangedEvents);
       assert.equal(liveSettingsEvent.type, "settingsPatched");
       if (liveSettingsEvent.type === "settingsPatched") {
-        assert.isTrue(
+        assert.isFalse(
           applyServerSettingsWirePatch(heldConfig.settings, liveSettingsEvent.payload)
             .defaultAutoPull,
         );
@@ -4682,7 +4685,7 @@ it.effect(
       const changedBootstrap = yield* Queue.take(changedEvents);
       assert.equal(changedBootstrap.type, "compactSnapshot");
       if (changedBootstrap.type !== "compactSnapshot") return;
-      assert.isTrue(expandCompactServerConfig(changedBootstrap.config).settings.defaultAutoPull);
+      assert.isFalse(expandCompactServerConfig(changedBootstrap.config).settings.defaultAutoPull);
       yield* server.write(0, { _tag: "Interrupt", requestId: changedId, interruptors: [] });
     }).pipe(Effect.provide(Layer.fresh(layerConfigSources)), Effect.scoped),
 );

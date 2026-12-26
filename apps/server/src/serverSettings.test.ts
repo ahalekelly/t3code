@@ -2067,7 +2067,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
         });
 
         const rejected = yield* service
-          .updateSettings({ enableAgentDeviceAccess: true, defaultAutoPull: true })
+          .updateSettings({ enableAgentDeviceAccess: true, defaultAutoPull: false })
           .pipe(Effect.flip);
         assert.equal(rejected.operation, "write-managed-setting");
         assert.equal(rejected.managedSetting, "enableAgentDeviceAccess");
@@ -2075,7 +2075,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
           rejected.message,
           "enableAgentDeviceAccess is managed by Example Corp and cannot be changed.",
         );
-        assert.isFalse((yield* service.getSettings).defaultAutoPull);
+        assert.isTrue((yield* service.getSettings).defaultAutoPull);
 
         const projectRejected = yield* service
           .updateSettings({
@@ -2085,8 +2085,8 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
         assert.equal(projectRejected.managedSetting, "enableAgentDeviceAccess");
 
         // Unrelated writes, and writes that keep the locked value, go through.
-        yield* service.updateSettings({ enableAgentDeviceAccess: false, defaultAutoPull: true });
-        assert.isTrue((yield* service.getSettings).defaultAutoPull);
+        yield* service.updateSettings({ enableAgentDeviceAccess: false, defaultAutoPull: false });
+        assert.isFalse((yield* service.getSettings).defaultAutoPull);
 
         // The user's own value stays on disk, ready for when the policy is removed.
         const stored = JSON.parse(yield* fs.readFileString(config.settingsPath));
@@ -2184,7 +2184,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
         yield* fs.writeFileString(
           config.settingsPath,
           JSON.stringify({
-            defaultRuntimeMode: "auto",
+            defaultRuntimeMode: "full-access",
             projectSettingsOverrides: {
               [raised]: { defaultRuntimeMode: "full-access" },
               [supervised]: { defaultRuntimeMode: "approval-required" },
@@ -2205,7 +2205,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
 
         yield* service.updateSettings({ defaultAutoPull: true });
         const stored = JSON.parse(yield* fs.readFileString(config.settingsPath));
-        assert.equal(stored.defaultRuntimeMode, "auto");
+        assert.equal(stored.defaultRuntimeMode, "full-access");
         assert.equal(stored.projectSettingsOverrides[raised].defaultRuntimeMode, "full-access");
       }).pipe(
         Effect.provide(
@@ -2818,11 +2818,11 @@ it.effect(
         rawLongProjectOverride,
       );
 
-      yield* service.updateSettings({ defaultAutoPull: true });
+      yield* service.updateSettings({ defaultAutoPull: false });
       const afterSave = JSON.parse(
         yield* fs.readFileString(config.settingsPath),
       ) as RawSettingsJson;
-      assert.isTrue(afterSave.defaultAutoPull);
+      assert.isFalse(afterSave.defaultAutoPull);
       assert.deepEqual(afterSave.providerInstances?.[longId], rawLongInstance);
       assert.deepEqual(afterSave.providerModelPreferences?.[badPrefId], rawBadPref);
       assert.deepEqual(afterSave.textGenerators?.[badGenId], rawBadGen);
