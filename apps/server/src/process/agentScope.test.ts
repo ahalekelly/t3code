@@ -342,12 +342,14 @@ describe("AgentScope service", () => {
         forced.observe(1, [200]);
         yield* scope.stop(forced.unit, { sigkill: true });
         expect(yield* scope.oomKilled("forced")).toBe(false);
+        expect(yield* scope.forceKilled("forced")).toBe(true);
 
         // Someone's kill -9 of the agent, with nothing OOM-killed.
         const single = yield* launch("single");
         single.observe(0, [200]);
         yield* stopUnexplained(scope, single.unit);
         expect(yield* scope.oomKilled("single")).toBe(false);
+        expect(yield* scope.forceKilled("single")).toBe(false);
       }),
     ),
   );

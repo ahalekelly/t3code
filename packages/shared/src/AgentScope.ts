@@ -60,6 +60,8 @@ export interface AgentScopeShape {
    * killed here. Succeeds with whether a scope was killed.
    */
   readonly kill: (threadId: string) => Effect.Effect<boolean>;
+  /** Whether `kill` ended the thread's current scope. */
+  readonly forceKilled: (threadId: string) => Effect.Effect<boolean>;
   /**
    * Where agents' memory can be read: the cgroup of the agents slice and of each
    * live agent scope, with the thread that owns it. Undefined without scopes.
@@ -161,6 +163,7 @@ export const AgentScope = Context.Reference<AgentScopeShape>("@t3tools/shared/Ag
     stop: () => Effect.void,
     hold: () => Effect.void,
     kill: () => Effect.succeed(false),
+    forceKilled: () => Effect.succeed(false),
     controlGroups: Effect.undefined,
     clear: () => Effect.void,
     toolShellEnv: undefined,

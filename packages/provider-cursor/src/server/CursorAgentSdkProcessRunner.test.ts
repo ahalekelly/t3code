@@ -302,6 +302,7 @@ describe("CursorAgentSdkProcessRunner", () => {
                 }),
               hold: () => Effect.void,
               kill: () => Effect.succeed(false),
+              forceKilled: () => Effect.succeed(false),
               controlGroups: Effect.undefined,
               clear: () => Effect.void,
               toolShellEnv: undefined,

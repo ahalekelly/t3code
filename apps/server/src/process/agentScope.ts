@@ -765,6 +765,7 @@ export const make = Effect.gen(function* () {
         if (owner !== undefined) owner[1].pid = pid;
       }),
     kill,
+    forceKilled: (threadId) => Effect.sync(() => scopeByThread.get(threadId)?.forceKilled === true),
     controlGroups,
     clear,
     toolShellEnv,

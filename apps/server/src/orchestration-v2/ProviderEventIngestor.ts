@@ -21,6 +21,7 @@ import {
   type OrchestrationV2Subagent,
   type OrchestrationV2ThreadProjection,
   PROVIDER_PROCESS_OOM_KILLED,
+  PROVIDER_PROCESS_SIGKILLED,
 } from "@t3tools/contracts/orchestrationV2";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as Context from "effect/Context";
@@ -963,7 +964,11 @@ export const layer: Layer.Layer<
                     message: "Killed: out of memory.",
                     code: PROVIDER_PROCESS_OOM_KILLED,
                   }
-                : input.event.failure;
+                : // The server continues a turn with this code, but not one the user force stopped.
+                  input.event.failure.code === PROVIDER_PROCESS_SIGKILLED &&
+                    (yield* agentScope.forceKilled(input.threadId))
+                  ? { ...input.event.failure, code: null }
+                  : input.event.failure;
               // A proxied CLI can drop the reset time; the hub still knows when its pool refills.
               const endpoint =
                 reported.class === "usage_limit" && reported.resetAt == null
