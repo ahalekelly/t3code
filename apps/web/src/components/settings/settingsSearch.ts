@@ -611,6 +611,12 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "always-show-message-actions",
+    title: msg("Always show message buttons"),
+    to: "/settings/chat",
+    searchTerms: [msg("hover actions copy fork reply read aloud revert timestamp")],
+  },
+  {
     id: "tool-call-visibility",
     title: msg("Tool calls in chat"),
     to: "/settings/chat",

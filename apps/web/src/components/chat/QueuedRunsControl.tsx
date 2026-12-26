@@ -59,7 +59,7 @@ import type { TimestampFormat } from "@t3tools/contracts/settings";
 import { AssistantCitationChip } from "./AssistantCitationChip";
 import { GuestMessageName } from "./guestMessageStyle";
 import { ModelMentionChip } from "./ModelMentionChip";
-import { TimelineRowTimestamp } from "./TimelineRowParts";
+import { TimelineRowTimestamp, useMessageActionsRevealClassName } from "./TimelineRowParts";
 import { FoldedMessageHeader, useScheduledTaskTitle } from "./TimelineUserMessageRow";
 import { buildExpandedImagePreview, type ExpandedImagePreview } from "./ExpandedImagePreview";
 
@@ -115,6 +115,7 @@ export function QueuedRunsControl({
   readonly onImageExpand: (preview: ExpandedImagePreview) => void;
 }) {
   const gt = useGT();
+  const actionsRevealClassName = useMessageActionsRevealClassName("group-hover/queued:opacity-100");
   const messages = useMessages();
   const steerShortcutLabel = props.steerShortcut ? formatShortcutLabel(props.steerShortcut) : null;
   const steerShortcutKeyParts = props.steerShortcut
@@ -360,7 +361,7 @@ export function QueuedRunsControl({
                 item.serverIndex !== null &&
                 queued.length > 1 &&
                 !isEditing ? (
-                  <span className="flex opacity-0 transition-opacity duration-200 pointer-coarse:opacity-100 focus-within:opacity-100 group-hover/queued:opacity-100">
+                  <span className={cn("flex", actionsRevealClassName)}>
                     {queuedRunMoves(queued, item.serverIndex, messages).map(
                       ({ id, title, beforeRunId }) => (
                         <SharedTooltipTrigger
@@ -613,6 +614,7 @@ function QueuedMessage(props: {
   readonly onImageExpand: (preview: ExpandedImagePreview) => void;
 }) {
   const gt = useGT();
+  const actionsRevealClassName = useMessageActionsRevealClassName("group-hover/queued:opacity-100");
   const presentation = props.message ? resolveUserMessagePresentation(props.message) : null;
   const attribution = presentation?.attribution ?? null;
   const scheduledTaskId = presentation?.scheduledTaskId;
@@ -728,7 +730,7 @@ function QueuedMessage(props: {
       </div>
       <div className="flex items-center gap-0.5 pe-1 text-xs text-muted-foreground">
         {props.message ? (
-          <span className="me-1 flex items-center gap-2 px-1 opacity-0 transition-opacity duration-200 pointer-coarse:opacity-100 focus-within:opacity-100 group-hover/queued:opacity-100">
+          <span className={cn("me-1 flex items-center gap-2 px-1", actionsRevealClassName)}>
             {scheduledTaskId ? (
               <InlineButton
                 tone="muted"
