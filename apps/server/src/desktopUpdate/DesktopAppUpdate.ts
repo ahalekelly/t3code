@@ -1,3 +1,4 @@
+import { DESKTOP_PROVIDER_WORK_PATH } from "@t3tools/contracts/desktopBootstrap";
 import type { DesktopUpdateState } from "@t3tools/contracts/ipc";
 import type { DesktopUpdateStatusReport } from "@t3tools/contracts/resourceTelemetry";
 import {
@@ -5,6 +6,8 @@ import {
   type ServerSelfUpdateProgressStage,
   type ServerSelfUpdateResult,
 } from "@t3tools/contracts/server";
+import { isValidDesktopBootstrapToken } from "@t3tools/shared/desktopBootstrapToken";
+import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Duration from "effect/Duration";
@@ -14,12 +17,40 @@ import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Result from "effect/Result";
 import * as Stream from "effect/Stream";
+import * as HttpRouter from "effect/http/HttpRouter";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
+import * as KeepAwake from "../background/KeepAwake.ts";
 import * as ServerConfig from "../config.ts";
 import * as DesktopTelemetryReceiver from "../resourceTelemetry/DesktopTelemetryReceiver.ts";
 
 const DESKTOP_UPDATE_TIMEOUT = Duration.minutes(20);
 const DESKTOP_INSTALL_TIMEOUT = Duration.minutes(2);
+
+// Exchanging the bootstrap credential for a bearer session would replace the renderer's session.
+export const layerProviderWorkRoute = HttpRouter.add(
+  "GET",
+  DESKTOP_PROVIDER_WORK_PATH,
+  Effect.gen(function* () {
+    const { desktopBootstrapSecret } = yield* ServerConfig.ServerConfig;
+    const request = yield* HttpServerRequest.HttpServerRequest;
+    const credential = request.headers.authorization?.match(/^Bearer (\S+)$/i)?.[1];
+    if (
+      desktopBootstrapSecret === undefined ||
+      credential === undefined ||
+      !(yield* isValidDesktopBootstrapToken(
+        desktopBootstrapSecret,
+        credential,
+        yield* Clock.currentTimeMillis,
+      ))
+    ) {
+      return HttpServerResponse.empty({ status: 401 });
+    }
+    const busy = yield* KeepAwake.hasProviderWork;
+    return HttpServerResponse.jsonUnsafe(busy, { headers: { "cache-control": "no-store" } });
+  }),
+);
 
 function desktopUpdateProgressStage(
   state: DesktopUpdateState,
