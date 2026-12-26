@@ -116,6 +116,25 @@ on:
       relay_url:
         required: true
         type: string
+      # A fixed URL serving this platform's update feed, for a build whose
+      # updater must not follow the repository's Latest release.
+      update_url:
+        required: false
+        default: ""
+        type: string
+      # Whether to build the newest main that passed Fork release once the job
+      # gets a runner, from that run's bundle, instead of `version` and `ref`.
+      newest_fork_release:
+        required: false
+        default: false
+        type: boolean
+    outputs:
+      version:
+        value: ${{ jobs.build.outputs.version }}
+      base:
+        value: ${{ jobs.build.outputs.base }}
+      sha:
+        value: ${{ jobs.build.outputs.sha }}
 
 # electron-builder leaves the default arch (x64) out of the unpacked app's
 # directory name.
@@ -135,12 +154,16 @@ jobs:
     # "Wait for Linux CLI archive"), so it gets that wait on top of the usual 30.
     timeout-minutes: ${{ inputs.platform == 'win' && 70 || 30 }}
     outputs:
+      version: ${{ steps.newest.outputs.version }}
+      base: ${{ steps.newest.outputs.base }}
+      sha: ${{ steps.newest.outputs.sha }}
       windows_signed: ${{ steps.build_desktop.outputs.windows_signed }}
     env:
       T3CODE_CLERK_PUBLISHABLE_KEY: ${{ inputs.clerk_publishable_key }}
       T3CODE_CLERK_JWT_TEMPLATE: ${{ inputs.clerk_jwt_template }}
       T3CODE_CLERK_CLI_OAUTH_CLIENT_ID: ${{ inputs.clerk_cli_oauth_client_id }}
       T3CODE_RELAY_URL: ${{ inputs.relay_url }}
+      T3CODE_DESKTOP_UPDATE_URL: ${{ inputs.update_url }}
     steps:
       # The launch check and the CLI archive smoke test both run the bundle.
       - name: Reject running an untrusted bundle
@@ -149,6 +172,20 @@ jobs:
         run: |
           echo "::error::untrusted_bundle cannot be combined with launch_check or cli_archive, which run the bundle."
           exit 1
+
+      - id: newest
+        name: Find the newest passing Fork release run
+        if: inputs.newest_fork_release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          read -r run_id sha < <(gh run list -R "$GITHUB_REPOSITORY" -w "Fork release" -b main -s success -L 1 \
+            --json databaseId,headSha --jq '.[0] | "\(.databaseId) \(.headSha)"')
+          gh run download "$run_id" -R "$GITHUB_REPOSITORY" -n release-plan -D "$RUNNER_TEMP/release-plan"
+          cat "$RUNNER_TEMP/release-plan/release-plan.env" >> "$GITHUB_OUTPUT"
+          printf 'sha=%s\nrun_id=%s\n' "$sha" "$run_id" >> "$GITHUB_OUTPUT"
 
       # This repository is public, so Git needs no credentials. checkout's
       # credential cleanup runs submodule foreach even with submodules disabled,
@@ -159,7 +196,7 @@ jobs:
       - name: Checkout
         shell: bash
         env:
-          CHECKOUT_REF: ${{ inputs.ref }}
+          CHECKOUT_REF: ${{ steps.newest.outputs.sha || inputs.ref }}
           GIT_TERMINAL_PROMPT: "0"
         run: |
           set -euo pipefail
@@ -253,15 +290,17 @@ jobs:
         uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8.0.0
         env:
           BUNDLE_JOB: ${{ inputs.bundle_job }}
+          BUNDLE_RUN_ID: ${{ steps.newest.outputs.run_id || github.run_id }}
         with:
           script: |
-            const run = { ...context.repo, run_id: context.runId, per_page: 100 };
+            const run = { ...context.repo, run_id: Number(process.env.BUNDLE_RUN_ID), per_page: 100 };
             const attempt_number = Number(process.env.GITHUB_RUN_ATTEMPT);
             const bundleJob = process.env.BUNDLE_JOB;
             let giveUpAt = Date.now() + 2 * 60_000;
             while (Date.now() < giveUpAt) {
               try {
-                const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRunAttempt, { ...run, attempt_number });
+                // Without a bundle job, the bundle is another run's, whose attempts are numbered separately.
+                const jobs = bundleJob ? await github.paginate(github.rest.actions.listJobsForWorkflowRunAttempt, { ...run, attempt_number }) : [];
                 const job = jobs.find(({ name }) => name === bundleJob);
                 if (job?.conclusion && job.conclusion !== 'success') {
                   return core.setFailed(`${bundleJob} ended (${job.conclusion}), so js-bundle will not arrive.`);
@@ -360,7 +399,7 @@ jobs:
           fi
 
       - name: Align package versions to release version
-        run: node scripts/update-release-package-versions.ts "${{ inputs.version }}"
+        run: node scripts/update-release-package-versions.ts "${{ steps.newest.outputs.version || inputs.version }}"
 
       # Off Windows, scripts/lib/windows-jsign.ts signs through jsign instead of
       # the TrustedSigning PowerShell module.
@@ -717,7 +756,7 @@ jobs:
             --platform "${{ inputs.platform }}"
             --target "${{ inputs.target }}"
             --arch "${{ inputs.arch }}"
-            --build-version "${{ inputs.version }}"
+            --build-version "${{ steps.newest.outputs.version || inputs.version }}"
             --skip-build
             --verbose
           )
@@ -736,20 +775,18 @@ jobs:
 
           if [[ "${{ inputs.platform }}" == "mac" ]]; then
             if has_all "$CSC_LINK" "$CSC_KEY_PASSWORD" "$APPLE_API_KEY" "$APPLE_API_KEY_ID" "$APPLE_API_ISSUER"; then
-              if ! has_all "$APPLE_TEAM_ID" "$MACOS_PROVISIONING_PROFILE"; then
-                echo "macOS signing is configured, but APPLE_TEAM_ID or MACOS_PROVISIONING_PROFILE is missing." >&2
-                exit 1
-              fi
-
               key_path="$RUNNER_TEMP/AuthKey_${APPLE_API_KEY_ID}.p8"
               printf '%s' "$APPLE_API_KEY" > "$key_path"
               export APPLE_API_KEY="$key_path"
 
-              profile_path="$RUNNER_TEMP/t3code.provisionprofile"
-              printf '%s' "$MACOS_PROVISIONING_PROFILE" | base64 -D > "$profile_path"
-              security cms -D -i "$profile_path" >/dev/null
+              # Passkeys need APPLE_TEAM_ID and MACOS_PROVISIONING_PROFILE; the packager rejects one without the other.
+              if [[ -n "$MACOS_PROVISIONING_PROFILE" ]]; then
+                profile_path="$RUNNER_TEMP/t3code.provisionprofile"
+                printf '%s' "$MACOS_PROVISIONING_PROFILE" | base64 -D > "$profile_path"
+                security cms -D -i "$profile_path" >/dev/null
+                export T3CODE_MACOS_PROVISIONING_PROFILE="$profile_path"
+              fi
               export T3CODE_APPLE_TEAM_ID="$APPLE_TEAM_ID"
-              export T3CODE_MACOS_PROVISIONING_PROFILE="$profile_path"
 
               echo "macOS signing enabled."
               args+=(--signed)
