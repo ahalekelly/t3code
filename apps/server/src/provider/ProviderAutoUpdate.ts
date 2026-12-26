@@ -10,6 +10,7 @@ import { machineHasWork, workLease } from "./providerMaintenanceCommandCoordinat
 import * as ProviderMaintenanceRunner from "./providerMaintenanceRunner.ts";
 import * as ProviderRegistry from "./ProviderRegistry.ts";
 
+const RELEASE_WAIT_MS = 20 * 60 * 60 * 1_000;
 const DAY_MS = 86_400_000;
 
 export const sweep = Effect.fn("ProviderAutoUpdate.sweep")(function* (
@@ -58,15 +59,15 @@ export const sweep = Effect.fn("ProviderAutoUpdate.sweep")(function* (
       continue;
     }
     if (skippedInstallations.has(installation)) continue;
-    // Compatibility ranges are open-ended, so a release must stay the latest for a day before it
+    // Compatibility ranges are open-ended, so a release must stay the latest for 20 hours before it
     // is installed: one pulled or marked broken in that time never is. Whenever the latest release
-    // changes, or comes back, its day starts again. A failed install is retried once, a day later.
+    // changes, or comes back, its wait starts again. A failed install is retried once, a day later.
     // Stored, because a server that is closed every day never runs for a whole day.
     let [release] = yield* sql<{ version: string; installAt: number; attempts: number }>`
       SELECT version, install_at AS "installAt", attempts
       FROM provider_auto_update_releases WHERE installation = ${installation}`;
     if (release?.version !== latest) {
-      release = { version: latest, installAt: now + DAY_MS, attempts: 0 };
+      release = { version: latest, installAt: now + RELEASE_WAIT_MS, attempts: 0 };
       yield* sql`
         INSERT OR REPLACE INTO provider_auto_update_releases
           (installation, version, install_at, attempts)
@@ -80,7 +81,7 @@ export const sweep = Effect.fn("ProviderAutoUpdate.sweep")(function* (
         provider: next.driver,
         instanceId,
         dropIfBusy: true,
-        // Only the release that waited out its day. An installer that names no version before
+        // Only the release that waited out its 20 hours. An installer that names no version before
         // installing is trusted with the one checked here.
         canStart: (version) =>
           version === null || version.replace(/^v/, "") === latest.replace(/^v/, "")
