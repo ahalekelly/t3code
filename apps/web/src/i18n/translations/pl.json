@@ -12583,11 +12583,7 @@
   "fb3e47fd490abb12": "Wyczyść wyszukiwanie wątków",
   "dc86c8aff6df73a3": ["Nowy wątek w bieżącym projekcie: Shift+klik (", ["shortcut"], ")"],
   "632c589328065f7f": "Nowy wątek w bieżącym projekcie: Shift+klik",
-  "40f93c101651cce3": [
-    "Oczekiwanie na dysk przez ",
-    ["percent"],
-    "% ostatniej minuty. Zatrzymanie może pomóc pozostałym."
-  ],
+  "40f93c101651cce3": ["Oczekiwanie na dysk przez ", ["percent"], "% ostatniej minuty. Zatrzymanie może pomóc pozostałym."],
   "0470729a34dd357e": ["Zajmuje ", ["usage"], ", gdy tej maszynie brakuje pamięci. Zatrzymanie go pomoże pozostałym."],
   "1b5ae1eb8c0df5a5": ["Zajmuje ", ["usage"], ", gdy ta maszyna jest przeciążona. Zatrzymanie go pomoże pozostałym."],
   "1e873c0ae926ec7a": [["count", "plural", { "few": [["count"], " uruchomione procesy terminala"], "many": [["count"], " uruchomionych procesów terminala"], "one": [["count"], " uruchomiony proces terminala"], "other": [["count"], " uruchomionych procesów terminala"] }]],

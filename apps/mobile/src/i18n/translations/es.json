@@ -420,11 +420,7 @@
   "73c1c19ec2b2398d": "Casi sin espacio en disco",
   "ac73cf5a2fe2e009": [["name"], " casi no tiene espacio en disco"],
   "761dcc4ab9495a43": "Esperas de E/S de disco",
-  "40f93c101651cce3": [
-    "Esperó al disco el ",
-    ["percent"],
-    " % del último minuto. Detenerlo puede ayudar al resto."
-  ],
+  "40f93c101651cce3": ["Esperó al disco el ", ["percent"], " % del último minuto. Detenerlo puede ayudar al resto."],
   "7a223883fd320bba": ["Esperas de E/S de disco en ", ["name"]],
   "d931ea4a823c5243": "Equipo sobrecargado",
   "20de429f218cecde": [["name"], " está sobrecargado"],

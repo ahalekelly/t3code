@@ -11633,11 +11633,7 @@
   "fb3e47fd490abb12": "Rensa trådsökningen",
   "dc86c8aff6df73a3": ["Ny tråd i aktuellt projekt: Shift+klick (", ["shortcut"], ")"],
   "632c589328065f7f": "Ny tråd i aktuellt projekt: Shift+klick",
-  "40f93c101651cce3": [
-    "Väntade på disken ",
-    ["percent"],
-    " % av den senaste minuten. Att stoppa den kan hjälpa resten."
-  ],
+  "40f93c101651cce3": ["Väntade på disken ", ["percent"], " % av den senaste minuten. Att stoppa den kan hjälpa resten."],
   "0470729a34dd357e": ["Använder ", ["usage"], " medan den här datorn har ont om minne. Att stoppa agenten hjälper resten."],
   "1b5ae1eb8c0df5a5": ["Använder ", ["usage"], " medan den här datorn är överbelastad. Att stoppa den hjälper resten."],
   "1e873c0ae926ec7a": [["count", "plural", { "one": [["count"], " terminalprocess körs"], "other": [["count"], " terminalprocesser körs"] }]],

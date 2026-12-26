@@ -420,11 +420,7 @@
   "73c1c19ec2b2398d": "Speicherplatz fast voll",
   "ac73cf5a2fe2e009": [["name"], ": Speicherplatz fast voll"],
   "761dcc4ab9495a43": "Wartezeiten bei Datenträgerzugriffen",
-  "40f93c101651cce3": [
-    "Wartete ",
-    ["percent"],
-    " % der letzten Minute auf den Datenträger. Das Beenden kann den übrigen helfen."
-  ],
+  "40f93c101651cce3": ["Wartete ", ["percent"], " % der letzten Minute auf den Datenträger. Das Beenden kann den übrigen helfen."],
   "7a223883fd320bba": ["Wartezeiten bei Datenträgerzugriffen auf ", ["name"]],
   "d931ea4a823c5243": "Rechner überlastet",
   "20de429f218cecde": [["name"], " ist überlastet"],

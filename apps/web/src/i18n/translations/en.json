@@ -11359,11 +11359,7 @@
   "fb3e47fd490abb12": "Clear thread search",
   "dc86c8aff6df73a3": ["New thread in current project: Shift+click (", ["shortcut"], ")"],
   "632c589328065f7f": "New thread in current project: Shift+click",
-  "40f93c101651cce3": [
-    "Waiting on the disk ",
-    ["percent"],
-    "% of the last minute. Stopping it may help the rest."
-  ],
+  "40f93c101651cce3": ["Waiting on the disk ", ["percent"], "% of the last minute. Stopping it may help the rest."],
   "0470729a34dd357e": ["Using ", ["usage"], " while this machine is low on memory. Stopping it helps the rest."],
   "1b5ae1eb8c0df5a5": ["Using ", ["usage"], " while this machine is overloaded. Stopping it helps the rest."],
   "1e873c0ae926ec7a": [["count", "plural", { "one": [["count"], " terminal process running"], "other": [["count"], " terminal processes running"] }]],

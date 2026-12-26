@@ -1146,37 +1146,35 @@ describe("HostResources pressure on Linux", () => {
     ),
   );
 
-  it.effect(
-    "clears severe memory pressure once host RAM recovers even while PSI decays",
-    () =>
-      Effect.gen(function* () {
-        const hostResources = yield* HostResources.HostResources;
-        const samples = yield* Stream.take(hostResources.pressure, 2).pipe(
-          Stream.runCollect,
-          Effect.forkScoped,
-        );
-        yield* TestClock.adjust("5 seconds");
-        const [first, second] = yield* Fiber.join(samples);
-        expect(first?.memory).toBe("severe");
-        expect(second?.memory).toBe("none");
-      }).pipe(
-        Effect.provide(
-          linuxHost({
-            "/proc/self/cgroup": ["0::/system.slice/t3code.service\n"],
-            "/proc/pressure/cpu": ["some avg10=0.00 avg60=0.00\nfull avg10=0.00 avg60=0.00\n"],
-            "/proc/pressure/io": ["some avg10=0.00 avg60=0.00\nfull avg10=0.00 avg60=0.00\n"],
-            "/proc/meminfo": [
-              "MemTotal: 62914560 kB\nMemAvailable: 3145728 kB\n",
-              "MemTotal: 62914560 kB\nMemAvailable: 37748736 kB\n",
-            ],
-            "/sys/fs/cgroup/system.slice/t3code.service/memory.pressure": [
-              "some avg10=14.00 avg60=14.00\nfull avg10=11.70 avg60=11.70\n",
-              "some avg10=8.00 avg60=8.00\nfull avg10=6.00 avg60=6.00\n",
-            ],
-            "/sys/fs/cgroup/system.slice/t3code.service/memory.max": ["max\n"],
-          }),
-        ),
+  it.effect("clears severe memory pressure once host RAM recovers even while PSI decays", () =>
+    Effect.gen(function* () {
+      const hostResources = yield* HostResources.HostResources;
+      const samples = yield* Stream.take(hostResources.pressure, 2).pipe(
+        Stream.runCollect,
+        Effect.forkScoped,
+      );
+      yield* TestClock.adjust("5 seconds");
+      const [first, second] = yield* Fiber.join(samples);
+      expect(first?.memory).toBe("severe");
+      expect(second?.memory).toBe("none");
+    }).pipe(
+      Effect.provide(
+        linuxHost({
+          "/proc/self/cgroup": ["0::/system.slice/t3code.service\n"],
+          "/proc/pressure/cpu": ["some avg10=0.00 avg60=0.00\nfull avg10=0.00 avg60=0.00\n"],
+          "/proc/pressure/io": ["some avg10=0.00 avg60=0.00\nfull avg10=0.00 avg60=0.00\n"],
+          "/proc/meminfo": [
+            "MemTotal: 62914560 kB\nMemAvailable: 3145728 kB\n",
+            "MemTotal: 62914560 kB\nMemAvailable: 37748736 kB\n",
+          ],
+          "/sys/fs/cgroup/system.slice/t3code.service/memory.pressure": [
+            "some avg10=14.00 avg60=14.00\nfull avg10=11.70 avg60=11.70\n",
+            "some avg10=8.00 avg60=8.00\nfull avg10=6.00 avg60=6.00\n",
+          ],
+          "/sys/fs/cgroup/system.slice/t3code.service/memory.max": ["max\n"],
+        }),
       ),
+    ),
   );
 
   // systemd's hybrid layout mounts cgroup v2, and so the slice's PSI, beside the v1 controllers.

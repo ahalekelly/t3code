@@ -420,11 +420,7 @@
   "73c1c19ec2b2398d": "Nästan slut på diskutrymme",
   "ac73cf5a2fe2e009": [["name"], " har nästan slut på diskutrymme"],
   "761dcc4ab9495a43": "Väntan på disk-I/O",
-  "40f93c101651cce3": [
-    "Väntade på disken ",
-    ["percent"],
-    " % av den senaste minuten. Att stoppa den kan hjälpa resten."
-  ],
+  "40f93c101651cce3": ["Väntade på disken ", ["percent"], " % av den senaste minuten. Att stoppa den kan hjälpa resten."],
   "7a223883fd320bba": ["Väntan på disk-I/O på ", ["name"]],
   "d931ea4a823c5243": "Datorn är överbelastad",
   "20de429f218cecde": [["name"], " är överbelastad"],
