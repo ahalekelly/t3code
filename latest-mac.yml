@@ -1,0 +1,11 @@
+version: 0.1.19-akelly-0283
+files:
+  - url: https://github.com/ahalekelly/t3code/releases/download/mac-0.1.19-akelly-0283/T3-Code-0.1.19-akelly-0283-arm64.zip
+    sha512: IcYMyyr1qnHcEotcTZTE437U0A99Mnk9PKwiZ9hP4MTW+iS3pBlmWfs1GJBqRk5fzp8jTaNopUmUZB/5aDm7pg==
+    size: 240407262
+  - url: https://github.com/ahalekelly/t3code/releases/download/mac-0.1.19-akelly-0283/T3-Code-0.1.19-akelly-0283-arm64.dmg
+    sha512: edB+WPnVtDJgMJ1sE0IogM0My8e20HQriN8DMIs31zYN37RDgQM2LD8nPzbXfesqjAj0ZqOU9Dt7Fq2L1KkIaQ==
+    size: 248301171
+path: https://github.com/ahalekelly/t3code/releases/download/mac-0.1.19-akelly-0283/T3-Code-0.1.19-akelly-0283-arm64.zip
+sha512: IcYMyyr1qnHcEotcTZTE437U0A99Mnk9PKwiZ9hP4MTW+iS3pBlmWfs1GJBqRk5fzp8jTaNopUmUZB/5aDm7pg==
+releaseDate: '2026-12-26T12:40:59.450Z'
