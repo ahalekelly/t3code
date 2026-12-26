@@ -9020,7 +9020,7 @@ describe("ClaudeAdapter background tasks, wakes, ScheduleWakeup, Monitor, Stop &
         taskIds: ["foreground-owned-shell"],
         awaited: true,
       });
-      const refused = { matched: [], unmatchedKind: "foreground_subagent" as const };
+      const refused = { matched: [], finished: [], unmatchedKind: "foreground_subagent" as const };
       assert.deepStrictEqual(yield* waitOnForegroundOwned, refused);
 
       // The mark stays, for a moved subagent that waits on the user after the main run ended.
@@ -9062,6 +9062,7 @@ describe("ClaudeAdapter background tasks, wakes, ScheduleWakeup, Monitor, Stop &
       );
       assert.deepStrictEqual(yield* waitOnForegroundOwned, {
         matched: ["foreground-owned-shell"],
+        finished: [],
       });
     }).pipe(Effect.provide(layerAdapterTest)),
   );
