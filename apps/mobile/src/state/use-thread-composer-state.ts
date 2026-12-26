@@ -101,7 +101,7 @@ import {
   clearComposerDraft,
   clearComposerDraftContent,
   flushComposerDrafts,
-  composerContextImportsAtom,
+  composerDraftBusy,
   getComposerDraftSnapshot,
   isFreshSessionPending,
   mergeComposerDraftContent,
@@ -730,7 +730,7 @@ export function useThreadComposerState(input: {
     if (startingSideChatRef.current) return null;
     const threadKey = scopedThreadKey(selectedThreadShell.environmentId, selectedThreadShell.id);
     const draft = getComposerDraftSnapshot(threadKey);
-    if (appAtomRegistry.get(composerContextImportsAtom)[threadKey]) return null;
+    if (composerDraftBusy(threadKey)) return null;
     const context = withMessageDictation(draft.context, draft.dictated === true);
     const thread = selectedThreadShell;
     const text = trimMessageText(draft.text);
@@ -943,7 +943,7 @@ export function useThreadComposerState(input: {
       if (!response) return null;
       // A context paste still landing, or any draft or settings change while approvals were
       // declined, means this snapshot is no longer what the user sent.
-      if (appAtomRegistry.get(composerContextImportsAtom)[threadKey]) return null;
+      if (composerDraftBusy(threadKey)) return null;
       const current = getComposerDraftSnapshot(threadKey);
       if (
         current.text !== draft.text ||
