@@ -74,7 +74,8 @@ export function resolveRelayClientTracingConfig(
   env: Readonly<Record<string, string | undefined>> = process.env,
   fallback = buildTimeRelayClientTracing,
 ) {
-  if (!isRelayTracingEnabled(env)) {
+  // Read once at startup, before the saved tier is known; `relayLayer` checks that per span.
+  if (!isRelayTracingEnabled(env, { configuredTier: "full" })) {
     return null;
   }
 
