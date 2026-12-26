@@ -794,9 +794,7 @@ const make = Effect.fn("MobilePreferencesStore.make")(function* () {
   });
 
   const loadUnlocked = Effect.suspend(() =>
-    clean === null
-      ? readUnlocked
-      : Effect.succeed({ preferences: clean, databaseReadable: true }),
+    clean === null ? readUnlocked : Effect.succeed({ preferences: clean, databaseReadable: true }),
   );
 
   const load = lock
