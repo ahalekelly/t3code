@@ -7,6 +7,7 @@ import {
   absoluteFilePathMatches,
   inlineCodeFileLinkRegexFor,
   isInlineCodeFileLink,
+  isMarkdownFileLinkLabel,
   parseMarkdownFileLink,
 } from "@t3tools/shared/markdownLinks";
 import {
@@ -849,6 +850,31 @@ export function markdownWithFileEmbeds(
   };
   visit(root);
   return { markdown: applyMarkdownEdits(markdown, edits), fileHrefs };
+}
+
+/** File links whose text is their own path show `text(href)` instead, as web's file chips do. */
+export function markdownWithFileLinkText(
+  markdown: string,
+  text: (href: string) => string | null,
+): string {
+  if (!markdown.includes("](")) return markdown;
+  const edits: MarkdownEdit[] = [];
+  const visit = (node: MarkdownNode) => {
+    if (node.type === "link") {
+      const start = node.children[0]?.position?.start.offset;
+      const end = node.children.at(-1)?.position?.end.offset;
+      const label = renderedText(node);
+      if (start === undefined || end === undefined || !label.trim()) return;
+      if (!isMarkdownFileLinkLabel(label, node.url)) return;
+      const replacement = text(node.url);
+      if (replacement === null) return;
+      edits.push({ start, end, content: replacement.replace(/[\\[\]`*_~|&<>$]/g, "\\$&") });
+      return;
+    }
+    if ("children" in node) node.children.forEach(visit);
+  };
+  visit(parse(markdown));
+  return applyMarkdownEdits(markdown, edits);
 }
 
 // Like web, an inline formula only counts when the prose around it gives no direction.
