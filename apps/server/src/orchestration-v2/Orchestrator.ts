@@ -212,7 +212,6 @@ import {
   delegatedTaskAwaitsWork,
   delegatedTaskResultRun,
   delegatedTaskRuns,
-  continuationDepth,
   isRestartContinuationSource,
   isRestartNoteSource,
   latestRestartContinuation,
@@ -4102,26 +4101,19 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     const run = projection.runs.find((candidate) => candidate.id === runId);
     if (run === undefined) return;
     const delayMs = continuationStartRetryDelayMs(run, projection);
-    if (delayMs !== undefined) {
-      // A start retry is not a crash: carry the crash budget forward unchanged.
-      const previous =
-        run.restartContinuationOfRunId === undefined
-          ? undefined
-          : Option.getOrUndefined(
-              yield* effectOutbox.get(
-                `effect:restart-continuation:${run.restartContinuationOfRunId}`,
-              ),
-            )?.request;
-      return {
-        run,
-        delayMs,
-        processLossCount:
-          previous?.type === "provider-runtime.continue" ? previous.processLossCount : undefined,
-      };
-    }
-    if (endedBySigkill(run, projection.turnItems)) {
-      return { run, delayMs, processLossCount: 1 + continuationDepth(run, projection.runs) };
-    }
+    if (delayMs === undefined && !endedBySigkill(run, projection.turnItems)) return;
+    const previous =
+      run.restartContinuationOfRunId === undefined
+        ? undefined
+        : Option.getOrUndefined(
+            yield* effectOutbox.get(
+              `effect:restart-continuation:${run.restartContinuationOfRunId}`,
+            ),
+          )?.request;
+    const crashes =
+      previous?.type === "provider-runtime.continue" ? previous.processLossCount : undefined;
+    // Only a kill spends the crash budget; a start retry and a planned server restart do not.
+    return { run, delayMs, processLossCount: delayMs === undefined ? (crashes ?? 0) + 1 : crashes };
   });
 
   // Returns whether a continuation is scheduled.

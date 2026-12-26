@@ -195,6 +195,39 @@ describe("Spec: Server Restart Continuation & Recovery", () => {
     );
   });
 
+  it.effect("a continuation that failed to start does not spend the crash budget", () => {
+    const t1 = Thread.ref("sigkilled-after-dropped-starts");
+    const killed = Story.emit(
+      Provider.turnFailed(t1, {
+        class: "transport_error",
+        message: "Killed.",
+        code: PROVIDER_PROCESS_SIGKILLED,
+      }),
+    );
+    const continuesAfterDroppedStart = [
+      killed,
+      ...Story.turnStarts(t1),
+      Story.emit(
+        Provider.turnFailed(t1, {
+          message: "The provider timed out.",
+          class: "transport_error",
+          promptDropped: true,
+        }),
+      ),
+      Story.advance("61 seconds"),
+      ...Story.turnStarts(t1),
+    ];
+    return autoContinueStory(
+      Story.runningTurn(t1, "run the tests"),
+      continuesAfterDroppedStart,
+      continuesAfterDroppedStart,
+      killed,
+      Story.turnStarts(t1),
+      killed,
+      Story.runs(t1, ["failed", "failed", "failed", "failed", "failed", "failed"]),
+    );
+  });
+
   it.effect("does not continue a turn that failed for another reason", () => {
     const t1 = Thread.ref("failed-otherwise");
     return autoContinueStory(

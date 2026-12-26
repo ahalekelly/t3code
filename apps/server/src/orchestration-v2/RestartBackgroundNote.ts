@@ -777,20 +777,6 @@ export function endedBySigkill(
   return code === PROVIDER_PROCESS_SIGKILLED || code === PROVIDER_PROCESS_OOM_KILLED;
 }
 
-/** How many continuations led to this run. */
-export function continuationDepth(
-  run: Pick<OrchestrationV2Run, "restartContinuationOfRunId">,
-  runs: ReadonlyArray<Pick<OrchestrationV2Run, "id" | "restartContinuationOfRunId">>,
-): number {
-  let depth = 0;
-  for (let current = run; current.restartContinuationOfRunId !== undefined; depth++) {
-    const previous = runs.find((candidate) => candidate.id === current.restartContinuationOfRunId);
-    if (previous === undefined || depth >= runs.length) break;
-    current = previous;
-  }
-  return depth;
-}
-
 /**
  * Whether the turn this run continues lost its provider process to SIGKILL. Continuations that
  * failed before their prompt landed are skipped, since their agent never read the kill note.
