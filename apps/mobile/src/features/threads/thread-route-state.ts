@@ -12,6 +12,7 @@ export type NewTaskDraftRouteParams = {
   readonly incomingShareId?: string | string[];
   /** The group the new thread joins, when the draft starts from a group heading. */
   readonly group?: ThreadGroup;
+  readonly dictate?: string | string[];
 };
 
 export function isDraftThreadRoute(

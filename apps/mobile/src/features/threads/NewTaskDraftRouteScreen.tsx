@@ -24,7 +24,6 @@ import { useProjects } from "../../state/entities";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { rootNavigationRef } from "../../lib/rootNavigation";
 import { threadSelectionDeferral } from "../layout/deferred-navigation";
-import { useWorkspaceState } from "../../state/workspace";
 import { vcsEnvironment } from "../../state/vcs";
 import { checkoutNewTaskBranch } from "./checkout-new-task-branch";
 import { resolveNewTaskBranchWorktreePath } from "./new-task-context-presentation";
@@ -104,7 +103,6 @@ export function NewTaskDraftRouteScreen({ route }: StaticScreenProps<NewTaskDraf
   const params = route.params ?? {};
   const draftId = Array.isArray(params.draftId) ? params.draftId[0] : params.draftId;
   const projects = useProjects();
-  const { state: catalogState } = useWorkspaceState();
 
   const initialProjectRef = {
     environmentId: Array.isArray(params.environmentId)
@@ -140,29 +138,20 @@ export function NewTaskDraftRouteScreen({ route }: StaticScreenProps<NewTaskDraf
   const checkoutProject = project ?? resolvedProject;
   const workspaceRoot = project?.workspaceRoot;
   const needsPreparation = Boolean(initialProjectRef.branch && !draftId);
-  const waitingForProject =
-    !project &&
-    (catalogState.isLoadingConnections ||
-      (!catalogState.hasLoadedShellSnapshot &&
-        catalogState.hasConnectingEnvironment &&
-        catalogState.connectionError === null));
-
-  const incomingShareId = Array.isArray(params.incomingShareId)
-    ? params.incomingShareId[0]
-    : params.incomingShareId;
   const routeEnvironmentLoading = useEnvironmentProjectsLoading(
-    incomingShareId && initialProjectRef.environmentId
-      ? EnvironmentId.make(initialProjectRef.environmentId)
-      : null,
+    initialProjectRef.environmentId ? EnvironmentId.make(initialProjectRef.environmentId) : null,
   );
   // Other environments can load first; the draft would fall back to one of their projects.
-  const waitingForShareProject = Boolean(
-    incomingShareId &&
+  const waitingForProject = Boolean(
     initialProjectRef.environmentId &&
     initialProjectRef.projectId &&
     !checkoutProject &&
     routeEnvironmentLoading,
   );
+
+  const incomingShareId = Array.isArray(params.incomingShareId)
+    ? params.incomingShareId[0]
+    : params.incomingShareId;
 
   // The checkout is keyed by its request, so a reconnect that drops and
   // restores the project reads the same checkout instead of running another.
@@ -225,11 +214,11 @@ export function NewTaskDraftRouteScreen({ route }: StaticScreenProps<NewTaskDraf
 
   return (
     <>
-      {waitingForShareProject || preparingBranch ? (
+      {waitingForProject || preparingBranch ? (
         <ThreadScreenFallback header={<AppBar title={gt`New thread`} onBack={goBack} />}>
           <View className="flex-1 items-center justify-center bg-screen">
             <Text className="text-foreground">
-              {waitingForShareProject ? gt`Connecting to environment` : <T>Switching branch...</T>}
+              {waitingForProject ? gt`Connecting to environment` : <T>Switching branch...</T>}
             </Text>
           </View>
         </ThreadScreenFallback>
@@ -239,6 +228,9 @@ export function NewTaskDraftRouteScreen({ route }: StaticScreenProps<NewTaskDraf
           incomingShareId={incomingShareId}
           draftId={draftId}
           group={params.group}
+          startsDictation={
+            (Array.isArray(params.dictate) ? params.dictate[0] : params.dictate) === "1"
+          }
         />
       )}
     </>
