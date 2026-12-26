@@ -12,7 +12,7 @@ import {
   ThreadId,
   TurnItemId,
 } from "@t3tools/contracts/baseSchemas";
-import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { VcsProcessExitError } from "@t3tools/contracts/vcs";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
@@ -23,6 +23,7 @@ import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Stream from "effect/Stream";
 import * as Ref from "effect/Ref";
 import * as SqlError from "effect/sql/SqlError";
 import * as TestClock from "effect/testing/TestClock";
@@ -33,6 +34,7 @@ import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.
 import * as ServerSettings from "../serverSettings.ts";
 import * as CheckpointRollbackService from "./CheckpointRollbackService.ts";
 import * as CheckpointService from "./CheckpointService.ts";
+import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
 import * as DelegateLaunches from "./DelegateLaunches.ts";
 import * as EffectOutbox from "./EffectOutbox.ts";
 import * as EffectWorker from "./EffectWorker.ts";
@@ -196,6 +198,93 @@ it.effect(
       ),
     ),
 );
+
+it.effect("a model's cooldown holds delegates that follow its class", () => {
+  const instanceId = ProviderInstanceId.make("claudeAgent");
+  const instance = {
+    instanceId,
+    driverKind: ProviderDriverKind.make("claudeAgent"),
+    snapshot: {
+      getSnapshot: Effect.succeed({
+        models: ["claude-opus-5-6", "claude-sonnet-5-2"].map((slug) => ({
+          slug,
+          name: slug,
+          isCustom: false,
+          capabilities: null,
+        })),
+      }),
+    },
+  } as unknown as ProviderInstance;
+  return Effect.gen(function* () {
+    const launches = yield* DelegateLaunches.DelegateLaunches;
+    const now = yield* DateTime.now;
+    yield* launches.observe(
+      instanceId,
+      {
+        id: TurnItemId.make("limited"),
+        providerThreadId,
+        startedAt: now,
+        updatedAt: now,
+        status: "failed",
+        failure: {
+          class: "usage_limit",
+          message: "Opus limit reached",
+          code: null,
+          retryable: false,
+        },
+      },
+      {
+        timedRetries: new Map<string, number>(),
+        model: "claude-opus-5-6",
+        modelCooldown: {
+          model: "claude-opus-5-6",
+          resetAt: DateTime.formatIso(DateTime.add(now, { minutes: 10 })),
+          accountResetAt: undefined,
+        },
+      },
+    );
+    assert.deepEqual(yield* launches.quotaBlocks, [
+      [instanceId, "claude-opus-5-6"],
+      [instanceId, "latest:opus"],
+    ]);
+    const started: string[] = [];
+    yield* Effect.forEach(
+      ["latest:opus", "latest:sonnet"],
+      (model) =>
+        launches
+          .acquire(
+            instanceId,
+            threadId,
+            RunAttemptId.make(model),
+            { capacity: 2, release: Effect.void },
+            model,
+          )
+          .pipe(
+            Effect.tap(() => Effect.sync(() => started.push(model))),
+            Effect.scoped,
+          ),
+      { concurrency: "unbounded" },
+    ).pipe(Effect.forkScoped);
+    yield* TestClock.adjust("9 minutes");
+    assert.deepEqual(started, ["latest:sonnet"]);
+    yield* TestClock.adjust("2 minutes");
+    assert.deepEqual(started, ["latest:sonnet", "latest:opus"]);
+  }).pipe(
+    Effect.provide(
+      DelegateLaunches.layer.pipe(
+        Layer.provide(
+          Layer.succeed(ProviderInstanceRegistry.ProviderInstanceRegistry, {
+            getInstance: () => Effect.succeed(instance),
+            listInstances: Effect.succeed([instance]),
+            listUnavailable: Effect.succeed([]),
+            streamChanges: Stream.never,
+            subscribeChanges: Effect.never,
+          }),
+        ),
+      ),
+    ),
+  );
+});
 
 const lockedIndexMessage =
   "Git's index is locked. Wait for other Git operations to finish, then try again.";

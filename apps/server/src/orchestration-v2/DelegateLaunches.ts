@@ -10,6 +10,12 @@ import {
   usageReports,
   workspaceUsage,
 } from "@t3tools/provider-core/server/usageLimits";
+import {
+  LATEST_MODEL_PREFIX,
+  latestModelClass,
+  latestModelsByClass,
+  resolveLatestModel,
+} from "@t3tools/shared/model";
 import { exhaustedUsageWindow, windowLimitsModel } from "@t3tools/shared/usageLimits";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -756,18 +762,38 @@ const make = Effect.gen(function* () {
           }
           if (!account?.modelResets.size) continue;
         }
-        // A delegate's run keeps the model name its parent typed, which can be an alias.
-        for (const { slug, aliases = [] } of (yield* snapshot.getSnapshot).models)
-          for (const model of [slug, ...aliases]) {
-            const pool = accounts.get(launchKey(key, model));
-            if (pool && (quotaDeadline(pool.quota) > now || modelBlocked(pool, model)))
-              blocked.push([instanceId, model]);
-          }
+        // A delegate's run keeps the model name its parent typed, which can be an alias or a class.
+        const { models } = yield* snapshot.getSnapshot;
+        const names = [
+          ...models.flatMap(({ slug, aliases = [] }) =>
+            [slug, ...aliases].map((name) => ({ name, model: name })),
+          ),
+          ...Array.from(latestModelsByClass(driverKind, models), ([modelClass, { slug }]) => ({
+            name: `${LATEST_MODEL_PREFIX}${modelClass}`,
+            model: slug,
+          })),
+        ];
+        for (const { name, model } of names) {
+          const pool = accounts.get(launchKey(key, model));
+          if (pool && (quotaDeadline(pool.quota) > now || modelBlocked(pool, model)))
+            blocked.push([instanceId, name]);
+        }
       }
       return blocked;
     }),
     acquire: Effect.fn("DelegateLaunches.acquire")(
-      function* (instanceId, parent, attemptId, slot, model, checkout) {
+      function* (instanceId, parent, attemptId, slot, requested, checkout) {
+        const instance = yield* instances.getInstance(instanceId);
+        const modelClass = latestModelClass(requested ?? "");
+        // Cooldowns are recorded under the model that ran, never its class.
+        const model =
+          instance === undefined || modelClass === undefined
+            ? requested
+            : (resolveLatestModel(
+                instance.driverKind,
+                (yield* instance.snapshot.getSnapshot).models,
+                modelClass,
+              )?.slug ?? requested);
         const ready = yield* Deferred.make<void>();
         const { key, provider } = yield* accountKey(instanceId);
         const job = yield* Effect.acquireRelease(
