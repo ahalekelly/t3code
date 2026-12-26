@@ -900,8 +900,8 @@ const codexTurnPermissions = Effect.fnUntraced(function* (
       : yield* decodeTurnApprovalPolicy(runtimePolicy.approvalPolicy);
   const extraRoots = runtimePolicy.workspace?.extraRoots ?? [];
   const withExtraRoots = (
-    policy: CodexSchema.V2TurnStartParams__SandboxPolicy | null,
-  ): CodexSchema.V2TurnStartParams__SandboxPolicy | null =>
+    policy: CodexSchema.V2SandboxPolicy | null,
+  ): CodexSchema.V2SandboxPolicy | null =>
     policy?.type === "workspaceWrite" && extraRoots.length > 0
       ? {
           ...policy,
