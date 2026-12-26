@@ -186,11 +186,10 @@ it("offers Details for a task the line already shows only when the line is cut o
 
 it("keeps the ticking timer out of the alert that says a task waits on you", async () => {
   await using _screen = await render(
-    <ThreadNow
-      work={null}
-      goal={null}
-      attention={
-        backgroundWorkNowItems({
+    <ThreadNowLine
+      announce
+      item={backgroundWorkNowItem(
+        {
           environmentId: EnvironmentId.make("test"),
           threadId: ThreadId.make("thread"),
           locale: "en",
@@ -228,12 +227,12 @@ it("keeps the ticking timer out of the alert that says a task waits on you", asy
               input: "wait-for-sign-in",
             },
           ],
-          stopDisabled: false,
-          stopping: false,
-          onStop: async () => undefined,
+          stop: { disabled: false, stopping: false, all: false, onStop: async () => undefined },
           onOpenThread: () => undefined,
-        }).userAction
-      }
+        },
+        true,
+        mSource,
+      )!}
     />,
   );
   await expect

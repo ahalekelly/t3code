@@ -4809,8 +4809,6 @@
   "e9d48e7c2bae2f68": "Tvångsstoppar...",
   "b9a547b1936fb658": "Tvångsstoppa",
   "b1ce6149856a7fd3": "Väntar på dig",
-  "3ec95125ff90f5aa": ["Väntar · ", { "i": 1, "v": "v" }],
-  "9c5f184018ed82ab": ["Körs · ", { "i": 1, "v": "v" }],
   "58ac05b9fbce58ce": "Stoppar...",
   "4bf9327818b58241": "Stoppa",
   "b39e709c216e32ce": ["Den här tråden kördes senast på ", { "i": 1, "v": "v" }, ". Om du skickar fortsätter det på", " ", { "i": 2, "v": "v" }, "."],

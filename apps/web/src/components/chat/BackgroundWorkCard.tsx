@@ -7,14 +7,12 @@ import {
 } from "@t3tools/client-runtime/state/thread-execution";
 import { resolveSubagentStopTarget } from "@t3tools/client-runtime/state/thread-subagents";
 import type { ThreadStructure } from "@t3tools/client-runtime/state/shell";
-import type {
-  EnvironmentId,
-  OrchestrationV2PendingBackgroundTask,
-  ThreadId,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2PendingBackgroundTask } from "@t3tools/contracts/orchestrationV2";
 import { T, useGT, useMessages } from "gt-react";
 import { useId, useState, type ComponentProps } from "react";
 
+import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { useDeadlinePassed } from "../../hooks/useDeadline";
 import { environmentThreadDetails, threadEnvironment } from "../../state/threads";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
@@ -139,9 +137,10 @@ function treeRows(
 
 function BackgroundTreeRow({ row, ...shared }: SharedProps & { readonly row: TreeRow }) {
   const messages = useMessages();
+  const locale = useFormattingLocale();
   const { content, lines } = row;
   const line = !("type" in content)
-    ? backgroundWorkNowItem({ ...shared, tasks: content, stop: null }, false, messages)
+    ? backgroundWorkNowItem({ ...shared, locale, tasks: content, stop: null }, false, messages)
     : null;
   return (
     <div className="flex min-w-0">

@@ -1,9 +1,9 @@
 import type { ThreadStructure } from "@t3tools/client-runtime/state/shell";
+import type { NodeId } from "@t3tools/contracts/baseSchemas";
 import type {
-  NodeId,
   OrchestrationV2PendingBackgroundTask,
   OrchestrationV2TurnItem,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 
 import { backgroundTaskItem } from "./BackgroundWorkDetails";
 

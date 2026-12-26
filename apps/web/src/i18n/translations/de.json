@@ -5221,8 +5221,6 @@
   "e9d48e7c2bae2f68": "Stopp wird erzwungen...",
   "b9a547b1936fb658": "Stopp erzwingen",
   "b1ce6149856a7fd3": "Wartet auf dich",
-  "3ec95125ff90f5aa": ["Wartet · ", { "i": 1, "v": "v" }],
-  "9c5f184018ed82ab": ["Läuft · ", { "i": 1, "v": "v" }],
   "58ac05b9fbce58ce": "Wird gestoppt...",
   "4bf9327818b58241": "Stoppen",
   "b39e709c216e32ce": ["Dieser Thread lief zuletzt auf ", { "i": 1, "v": "v" }, ". Beim Senden geht es auf", " ", { "i": 2, "v": "v" }, " weiter."],

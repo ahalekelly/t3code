@@ -4557,8 +4557,6 @@
   "e9d48e7c2bae2f68": "Force stopping...",
   "b9a547b1936fb658": "Force stop",
   "b1ce6149856a7fd3": "Waiting on you",
-  "3ec95125ff90f5aa": ["Waiting · ", { "i": 1, "v": "v" }],
-  "9c5f184018ed82ab": ["Running · ", { "i": 1, "v": "v" }],
   "58ac05b9fbce58ce": "Stopping...",
   "4bf9327818b58241": "Stop",
   "b39e709c216e32ce": ["This thread last ran on ", { "i": 1, "v": "v" }, ". Sending will continue on", " ", { "i": 2, "v": "v" }, "."],
