@@ -2059,6 +2059,13 @@ export const GoogleAccountVerificationUrl = TrimmedNonEmptyString.check(
   ),
 );
 
+/**
+ * Failure codes of a turn whose provider process died from SIGKILL, and of one the OOM killer
+ * is known to have sent. The server continues such turns.
+ */
+export const PROVIDER_PROCESS_SIGKILLED = "process_sigkilled";
+export const PROVIDER_PROCESS_OOM_KILLED = "oom_kill";
+
 /** Producers must redact credentials from diagnostic text before construction. */
 export const OrchestrationV2ProviderFailure = Schema.Struct({
   class: OrchestrationV2ProviderFailureClass,

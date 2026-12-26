@@ -15,6 +15,8 @@ import {
   agentScopeCommand,
   agentScopeLauncherScript,
   createScopeStopper,
+  TOOL_OOM_SCORE_ADJ,
+  TOOL_SHELL_ENV,
 } from "./AgentScope.ts";
 import * as HostProcess from "./HostProcess.ts";
 
@@ -49,6 +51,29 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("agentScopeComm
       expect(Number(launchedPid)).toBe(launched.pid);
       expect(Number(launchedScore)).toBe(AGENT_OOM_SCORE_ADJ);
       expect(launchedArgs).toEqual(["a b", "$HOME", "--flag", "it's"]);
+
+      // A tool's shell sources the env file, as Claude Code does with CLAUDE_ENV_FILE.
+      const toolShellEnv = NodePath.join(directory, "tool-shell-env.sh");
+      NodeFS.writeFileSync(toolShellEnv, TOOL_SHELL_ENV);
+      const tool = agentScopeCommand({
+        command: "bash",
+        args: ["-c", '. "$1"; cat /proc/self/oom_score_adj', "tool", toolShellEnv],
+      });
+      const toolScore = NodeChildProcess.spawnSync(tool.command, [...tool.args], {
+        encoding: "utf8",
+      }).stdout.trim();
+      expect(Number(toolScore)).toBe(TOOL_OOM_SCORE_ADJ);
+      const sandboxed = NodeChildProcess.spawnSync(
+        "bash",
+        [
+          "-c",
+          'echo 1000 >/proc/self/oom_score_adj; . "$1"; cat /proc/self/oom_score_adj',
+          "tool",
+          toolShellEnv,
+        ],
+        { encoding: "utf8" },
+      ).stdout.trim();
+      expect(Number(sandboxed)).toBe(1000);
     } finally {
       NodeFS.rmSync(directory, { recursive: true, force: true });
     }

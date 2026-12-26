@@ -4,6 +4,8 @@ import {
   isDeliveredProviderTurn,
   latestProviderTurnForAttempt,
   type OrchestrationV2AppThread,
+  PROVIDER_PROCESS_OOM_KILLED,
+  PROVIDER_PROCESS_SIGKILLED,
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2PendingBackgroundTask,
   type OrchestrationV2ProviderThread,
@@ -356,7 +358,7 @@ function isNoteSource(
   attemptCancelled: (attemptId: OrchestrationV2Run["activeAttemptId"]) => boolean,
 ): boolean {
   return (
-    // Failed and interrupted turns never continue; recovery-cancelled waiting runs still qualify.
+    // Failed and interrupted turns are not note sources; recovery-cancelled waiting runs still qualify.
     (source.status === "completed" ||
       source.status === "waiting" ||
       source.status === "cancelled") &&
@@ -764,6 +766,52 @@ export function restartContinuationBlockReason(
           DateTime.Equivalence(item.completedAt, source.completedAt))),
   );
   if (waitingSecret) return "secret-request";
+}
+
+/** Whether SIGKILL ended the run's agent; the OOM killer's have a code of their own. */
+export function endedBySigkill(
+  run: Parameters<typeof latestRootProviderFailure>[0],
+  turnItems: Parameters<typeof latestRootProviderFailure>[1],
+): boolean {
+  const code = latestRootProviderFailure(run, turnItems)?.code;
+  return code === PROVIDER_PROCESS_SIGKILLED || code === PROVIDER_PROCESS_OOM_KILLED;
+}
+
+/** How many continuations led to this run. */
+export function continuationDepth(
+  run: Pick<OrchestrationV2Run, "restartContinuationOfRunId">,
+  runs: ReadonlyArray<Pick<OrchestrationV2Run, "id" | "restartContinuationOfRunId">>,
+): number {
+  let depth = 0;
+  for (let current = run; current.restartContinuationOfRunId !== undefined; depth++) {
+    const previous = runs.find((candidate) => candidate.id === current.restartContinuationOfRunId);
+    if (previous === undefined || depth >= runs.length) break;
+    current = previous;
+  }
+  return depth;
+}
+
+/**
+ * Whether the turn this run continues lost its provider process to SIGKILL. Continuations that
+ * failed before their prompt landed are skipped, since their agent never read the kill note.
+ */
+export function continuesSigkilledTurn(
+  source: OrchestrationV2Run,
+  runs: ReadonlyArray<OrchestrationV2Run>,
+  providerTurns: Parameters<typeof continuationFailedBeforePrompt>[1],
+  turnItems: Parameters<typeof latestRootProviderFailure>[1],
+): boolean {
+  let run = source;
+  for (
+    let hops = 0;
+    hops < runs.length && continuationFailedBeforePrompt(run, providerTurns);
+    hops++
+  ) {
+    const previous = runs.find((candidate) => candidate.id === run.restartContinuationOfRunId);
+    if (previous === undefined) return false;
+    run = previous;
+  }
+  return endedBySigkill(run, turnItems);
 }
 
 export function isRestartContinuationSource(

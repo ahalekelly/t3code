@@ -78,6 +78,10 @@ backend.
 - On startup, retire effects tied to the lost process before admitting new work.
 - Persist restart-continuation intent in the durable outbox and wait for activation before running
   it so slow providers never delay readiness or the launcher's commit boundary.
+- A turn whose agent process died from SIGKILL under a live server (usually an out-of-memory
+  killer) continues the same way. A turn counts when its adapter records
+  `PROVIDER_PROCESS_SIGKILLED` (Claude does) or its agent scope reports the OOM kill, which any
+  provider's can; other failed turns never continue.
 - Cap consecutive crash recoveries per unfinished turn so a crashing turn cannot loop forever.
 - Never auto-continue a turn that is archived, settled, snoozed, user-stopped, or waiting on a
   blocking user action (approval, question, or secret).
