@@ -41,6 +41,7 @@ interface MarkdownFileLinkProps {
   href: string;
   targetPath: string;
   iconPath: string;
+  line: number | undefined;
   isAppBundle?: boolean;
   workspaceRelativePath: string | null;
   panelPath: string | null;
@@ -76,6 +77,7 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
   href,
   targetPath,
   iconPath,
+  line,
   isAppBundle = false,
   workspaceRelativePath,
   panelPath,
