@@ -478,7 +478,7 @@ function GuestThread({
         <h1 className="min-w-0 flex-1 truncate text-sm font-medium" dir={textDirection(title)}>
           {title}
         </h1>
-        <ExpiryLabel expiresAt={expiresAt} />
+        {expiresAt === null ? null : <ExpiryLabel expiresAt={expiresAt} />}
       </header>
       <main className="flex min-h-0 flex-1 flex-col">
         <HostImageUrlContext value={hostImageUrl}>
