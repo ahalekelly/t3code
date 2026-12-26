@@ -4589,6 +4589,32 @@ describe("ClaudeAdapter skills, steering & model/selection updates", () => {
     }).pipe(Effect.provide(layerAdapterTest)),
   );
 
+  it.effect("holds a steer until streamed text ends so the reply is not cut off", () =>
+    Effect.gen(function* () {
+      const h = yield* makeClaudeHarness();
+      const turn = yield* h.startTurn("Summarize the audit.");
+      yield* h.claude.emitAndWait(
+        F.streamDelta({ type: "message_start", message: { id: "steer-text-stream" } }),
+      );
+      yield* h.claude.emitAndWait(
+        F.streamDelta({
+          type: "content_block_start",
+          index: 0,
+          content_block: { type: "text", text: "The audit" },
+        }),
+      );
+      const steer = yield* h.steerTurn(turn, "Also list open questions.").pipe(Effect.forkScoped);
+      yield* h.claude.emitAndWait(F.streamDelta({ type: "content_block_stop", index: 0 }));
+      yield* TestClock.adjust("10 seconds");
+      assert.isUndefined(steer.pollUnsafe());
+      assert.lengthOf(h.claude.offers(), 1);
+
+      yield* h.claude.emitAndWait(F.streamDelta({ type: "message_stop" }));
+      yield* Fiber.join(steer);
+      assert.lengthOf(h.claude.offers(), 2);
+    }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
   // regression: #23948 steers stay pending until command_lifecycle: started and keep the turn open
   it.effect("keeps a steer pending until Claude starts it", () =>
     Effect.gen(function* () {
