@@ -98,7 +98,7 @@ function preMergeFailuresDigest(body: string): string | null {
     .digest("base64url");
 }
 
-function isReviewAcknowledgement(
+export function isReviewAcknowledgement(
   remark: PullRequestComment,
   reported: ThreadPullRequestWatch["reportedPreMergeFailures"],
 ): boolean {
@@ -139,6 +139,26 @@ function isReviewAcknowledgement(
 /** The host has shown checks running, not just none yet. */
 export const pullRequestWatchChecksRunning = (watch: ThreadPullRequestWatch) =>
   watch.checksPending === true && watch.checksAwaitedSince == null;
+
+const activeAt = (remark: PullRequestComment) => remark.editedAt ?? remark.createdAt;
+
+/** Remarks from others that the watch has not reported yet. */
+export function unreportedRemarks(
+  watch: Pick<ThreadPullRequestWatch, "remarksThrough" | "remarkIds">,
+  detail: Pick<PullRequestDetail, "viewer" | "author">,
+  remarks: ReadonlyArray<PullRequestComment>,
+): Array<PullRequestComment> {
+  const own = (detail.viewer ?? detail.author?.login)?.toLowerCase();
+  const through = Date.parse(watch.remarksThrough);
+  // Hosts can stamp remarks to the second, so remarks at the boundary time are told apart by ID.
+  return remarks.filter((remark) => {
+    const at = Date.parse(activeAt(remark));
+    return (
+      (at > through || (at === through && !watch.remarkIds.includes(remark.id))) &&
+      remark.author?.login.toLowerCase() !== own
+    );
+  });
+}
 
 export function evaluatePullRequestWatch(
   watch: ThreadPullRequestWatch,
@@ -348,17 +368,8 @@ export function evaluatePullRequestWatch(
     checksPending = true;
   }
 
-  const own = (detail.viewer ?? detail.author?.login)?.toLowerCase();
   const through = Date.parse(watch.remarksThrough);
-  const activeAt = (remark: PullRequestComment) => remark.editedAt ?? remark.createdAt;
-  // Hosts can stamp remarks to the second, so remarks at the boundary time are told apart by ID.
-  const fresh = (remarks ?? []).filter((remark) => {
-    const at = Date.parse(activeAt(remark));
-    return (
-      (at > through || (at === through && !watch.remarkIds.includes(remark.id))) &&
-      remark.author?.login.toLowerCase() !== own
-    );
-  });
+  const fresh = unreportedRemarks(watch, detail, remarks ?? []);
   let reportedPreMergeFailures = watch.reportedPreMergeFailures;
   const actionable = fresh.filter(
     (remark) => !isReviewAcknowledgement(remark, watch.reportedPreMergeFailures),
@@ -682,12 +693,14 @@ export function combinePullRequestWatchWakes(
   };
 }
 
+/** The wake for a watch its pull request's merge or close ended, with remarks it had not reported. */
 export function pullRequestWatchEndMessage(input: {
   readonly number: number;
   readonly url: string;
   readonly detail: Pick<PullRequestDetail, "state" | "baseBranch" | "mergeCommitSha" | "mergedBy">;
+  readonly remarks: ReadonlyArray<PullRequestComment>;
 }): { readonly text: string; readonly notification: OrchestrationV2Notification } {
-  const { detail } = input;
+  const { detail, remarks } = input;
   const merged = detail.state === "merged";
   const how = merged
     ? [
@@ -696,15 +709,21 @@ export function pullRequestWatchEndMessage(input: {
         detail.mergeCommitSha ? ` as ${detail.mergeCommitSha.slice(0, 7)}` : "",
       ].join("")
     : "was closed without merging";
+  const told = remarks.length > 0;
   return {
     text: `${[
-      `Pull request #${input.number} (${input.url}) ${how}, so T3 Code stopped watching it.`,
-      ...(merged ? [] : ["If it is reopened, call watch_pull_request to watch it again."]),
-    ].join(" ")}\n\n${PULL_REQUEST_ENDED_CLOSING}`,
+      [
+        `Pull request #${input.number} (${input.url}) ${how}, so T3 Code stopped watching it.`,
+        ...(merged ? [] : ["If it is reopened, call watch_pull_request to watch it again."]),
+      ].join(" "),
+      ...(told
+        ? changeLines({ kind: "remarks", remarks }, { baseBranch: detail.baseBranch, commit: "" })
+        : []),
+    ].join("\n")}\n\n${PULL_REQUEST_ENDED_CLOSING}`,
     notification: {
       source: { kind: "monitor" },
       outcome: merged ? "completed" : "updated",
-      summary: `#${input.number}: ${merged ? "merged" : "closed"}, stopped watching`,
+      summary: `#${input.number}: ${[merged ? "merged" : "closed", ...(told ? [SUMMARY.remarks] : []), "stopped watching"].join(", ")}`,
     },
   };
 }
