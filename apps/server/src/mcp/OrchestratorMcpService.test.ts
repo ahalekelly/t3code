@@ -4676,7 +4676,10 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService thread lookup", (it) => {
                       Effect.succeed({ thread: liveThreadShell(parentId) } as never),
                     sendToThread: () =>
                       Ref.update(sent, (count) => count + 1).pipe(
-                        Effect.as({ run: { id: RunId.make("run:parent") } } as never),
+                        Effect.as({
+                          run: { id: RunId.make("run:parent") },
+                          dispatch: { storedEvents: [] },
+                        } as never),
                       ),
                   }),
               }),
