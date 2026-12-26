@@ -553,7 +553,7 @@ function withoutMarkup(body: string): string {
   return parts.join("\n");
 }
 
-function snippet(body: string): string {
+export function snippet(body: string): string {
   const text = withoutMarkup(body.replaceAll(/<!--[\s\S]*?-->/g, " "))
     .replaceAll(/\s+/g, " ")
     .trim();
@@ -561,7 +561,7 @@ function snippet(body: string): string {
   return `${graphemePrefix(text, SNIPPET_LENGTH - 3)}...`;
 }
 
-function listed<T>(items: ReadonlyArray<T>, line: (item: T) => string): Array<string> {
+export function listed<T>(items: ReadonlyArray<T>, line: (item: T) => string): Array<string> {
   const lines = items.slice(0, LISTED_ITEMS).map(line);
   if (items.length > LISTED_ITEMS) lines.push(`  - and ${items.length - LISTED_ITEMS} more`);
   return lines;
