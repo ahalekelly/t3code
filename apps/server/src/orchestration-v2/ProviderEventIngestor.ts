@@ -958,7 +958,11 @@ export const layer: Layer.Layer<
               }
               const occurredAt = yield* DateTime.now;
               const reported = (yield* agentScope.oomKilled(input.threadId))
-                ? { ...input.event.failure, message: "Killed: out of memory.", code: PROVIDER_PROCESS_OOM_KILLED }
+                ? {
+                    ...input.event.failure,
+                    message: "Killed: out of memory.",
+                    code: PROVIDER_PROCESS_OOM_KILLED,
+                  }
                 : input.event.failure;
               // A proxied CLI can drop the reset time; the hub still knows when its pool refills.
               const endpoint =

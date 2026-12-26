@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import { PROVIDER_PROCESS_SIGKILLED } from "@t3tools/contracts";
+import { PROVIDER_PROCESS_SIGKILLED } from "@t3tools/contracts/orchestrationV2";
 import { Provider, Story, Thread } from "../testkit/story/Story.ts";
 
 describe("Spec: Server Restart Continuation & Recovery", () => {

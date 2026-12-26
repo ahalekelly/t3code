@@ -295,6 +295,7 @@ describe("CursorAgentSdkProcessRunner", () => {
               wrap: ({ command, args, name }) =>
                 Effect.succeed({ command, args, unit: `unit-${name}` }),
               takeOomKills: () => Effect.succeed(0),
+              oomKilled: () => Effect.succeed(false),
               stop: (unit) =>
                 Effect.sync(() => {
                   stoppedUnits.push(unit);
