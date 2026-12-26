@@ -29,6 +29,11 @@ export interface AgentScopeShape {
   }) => Effect.Effect<AgentScopeCommand>;
   readonly oomKilled: (threadId: string) => Effect.Effect<boolean>;
   /**
+   * Counts the kernel OOM kills in a thread's own scope since the last call,
+   * so its agent can be told why a command died. Shared scopes count none.
+   */
+  readonly takeOomKills: (unit: string) => Effect.Effect<number>;
+  /**
    * Reaps processes left after the owning agent exits, including setsid
    * descendants outside its process group. `sigkill` says the agent died of a SIGKILL
    * T3 did not send, which `oomKilled` reports if the kernel counted an OOM kill.
@@ -55,6 +60,8 @@ export interface AgentScopeShape {
    * killed here. Succeeds with whether a scope was killed.
    */
   readonly kill: (threadId: string) => Effect.Effect<boolean>;
+  /** Whether `kill` ended the thread's current scope. */
+  readonly forceKilled: (threadId: string) => Effect.Effect<boolean>;
   /**
    * Where agents' memory can be read: the cgroup of the agents slice and of each
    * live agent scope, with the thread that owns it. Undefined without scopes.
@@ -66,6 +73,12 @@ export interface AgentScopeShape {
    * it, even when the next session runs without one (Cursor, OpenCode).
    */
   readonly clear: (threadId: string) => Effect.Effect<void>;
+  /**
+   * A shell script that moves the shell sourcing it to the tool OOM score.
+   * Providers that can run it ahead of each command, such as Claude Code's
+   * CLAUDE_ENV_FILE, put their tools above the agent.
+   */
+  readonly toolShellEnv: string | undefined;
 }
 
 export function trackAgentProcess(
@@ -146,11 +159,14 @@ export const AgentScope = Context.Reference<AgentScopeShape>("@t3tools/shared/Ag
   defaultValue: () => ({
     wrap: ({ command, args }) => Effect.succeed({ command, args }),
     oomKilled: () => Effect.succeed(false),
+    takeOomKills: () => Effect.succeed(0),
     stop: () => Effect.void,
     hold: () => Effect.void,
     kill: () => Effect.succeed(false),
+    forceKilled: () => Effect.succeed(false),
     controlGroups: Effect.undefined,
     clear: () => Effect.void,
+    toolShellEnv: undefined,
   }),
 });
 
@@ -161,10 +177,15 @@ export const AgentScopeThreadId = Context.Reference<string | undefined>(
 
 // Above the user manager's default (200) so agents die before the session, but close
 // to it: jobs agents detach with `systemd-run --user` get that default, so a detached
-// job using most of memory dies before an agent does.
+// job using most of memory dies before an agent does. Tools that source TOOL_SHELL_ENV
+// die before their agent.
 export const AGENT_OOM_SCORE_ADJ = 300;
+export const TOOL_OOM_SCORE_ADJ = 800;
 
 export const RAISE_OOM_SCORE_LINE = `{ echo ${AGENT_OOM_SCORE_ADJ} >/proc/self/oom_score_adj; } 2>/dev/null`;
+
+// Only raises: Claude Code's sandbox already puts its commands at 1000.
+export const TOOL_SHELL_ENV = `{ read -r T3_OOM_SCORE </proc/self/oom_score_adj; [ "$T3_OOM_SCORE" -ge ${TOOL_OOM_SCORE_ADJ} ] || echo ${TOOL_OOM_SCORE_ADJ} >/proc/self/oom_score_adj; unset T3_OOM_SCORE; } 2>/dev/null\n`;
 
 const LAUNCH_SCRIPT = [RAISE_OOM_SCORE_LINE, 'exec "$@"'].join("\n");
 
