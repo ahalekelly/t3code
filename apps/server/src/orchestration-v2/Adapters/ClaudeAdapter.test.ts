@@ -1929,6 +1929,41 @@ describe("ClaudeAdapter approvals, permissions, settings restrictions & plan mod
     }).pipe(Effect.provide(layerAdapterTest)),
   );
 
+  it.effect("keeps the Gmail envelope visible without changing the approved attachment", () =>
+    Effect.gen(function* () {
+      const h = yield* makeClaudeHarness({ runtimePolicy: { runtimeMode: "auto" } });
+      yield* h.startTurn("Email Sam the notes.");
+      const toolName = "mcp__claude_ai_Gmail__send_message";
+      const input = {
+        to: ["sam@example.com"],
+        subject: "Notes",
+        body: "Here are the notes.",
+        attachments: [{ filename: "notes.pdf", content: "YQFh".repeat(26_000) }],
+      } as const;
+      const decision = yield* h.claude
+        .requestToolPermission({ toolName, toolInput: input, toolUseID: "tool-gmail" })
+        .pipe(Effect.forkScoped);
+      const { turnItem } = yield* h.harness.awaitEventOf(
+        "turn_item.updated",
+        (e) => e.turnItem.type === "approval_request",
+      );
+      if (turnItem.type !== "approval_request") throw new Error("Expected a Gmail approval");
+      assert.equal(turnItem.approvalToolName, toolName);
+      assert.equal(turnItem.attachmentBytesOmitted, true);
+      assert.include(turnItem.prompt, input.to[0]);
+      assert.include(turnItem.prompt, input.body);
+      assert.include(turnItem.prompt, input.attachments[0].filename);
+      assert.match(turnItem.prompt!, /sha256:[a-f0-9]{64}:attachment-bytes-omitted/);
+      yield* h.runtime.respondToRuntimeRequest({
+        requestId: turnItem.requestId,
+        decision: "accept",
+      });
+      const result = yield* Fiber.join(decision);
+      assert.equal(result?.behavior, "allow");
+      if (result?.behavior === "allow") assert.deepEqual(result.updatedInput, input);
+    }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
   it.effect(
     "handles full-access safety checks, AskUserQuestion, ExitPlanMode, and SDK resume dialog",
     () =>
