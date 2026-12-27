@@ -6,6 +6,8 @@ Change a tarball in this directory through its fork, never with a pnpm patch: `.
 
 Built from the [T3 Screens fork](https://github.com/pingdotgg/react-native-screens) (`t3/main`, version `5.0.0-t3.N`). Each tarball includes compiled JS, declarations, native source, and `t3-fork.json` recording its version, source commit, and upstream base.
 
+This repository's tarball is `t3/main` at 5.0.0-t3.63 plus [#15](https://github.com/pingdotgg/react-native-screens/pull/15), which makes the X beside iOS 27's search field report a cancel. It is built from [`akelly/search-x`](https://github.com/ahalekelly/react-native-screens/tree/akelly/search-x). Return to the upstream tarball once it includes that change.
+
 To update, sync `main` with upstream, merge it and required branches into `t3/main`, bump `5.0.0-t3.N`, pin `t3Fork.upstreamCommit`, commit, tag `t3-v<version>`, and pack from a clean checkout with Node 24 and the fork's pinned Yarn:
 
 ```sh
