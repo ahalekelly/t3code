@@ -5,6 +5,7 @@ import { resolveComposerSendPresentation } from "./composerSendPresentation";
 const idle = {
   editingQueuedMessage: false,
   running: false,
+  awaitsBackgroundWork: false,
   canSteer: false,
   followUpBehavior: "queue",
   deliveryDeferred: false,

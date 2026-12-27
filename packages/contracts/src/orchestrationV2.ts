@@ -983,6 +983,8 @@ export const OrchestrationV2Run = Schema.Struct({
   status: OrchestrationV2RunStatus,
   queuePosition: Schema.optional(Schema.NullOr(PositiveInt)),
   queueHeld: Schema.optional(Schema.Boolean),
+  /** Queued while only background work ran: it starts once the agent has handled that work. */
+  startsAfterBackgroundWork: Schema.optional(Schema.Literal(true)),
   /** The sender asked for a separate turn; it holds back later auto sends only once it has waited a while. */
   explicitQueue: Schema.optional(Schema.Literal(true)),
   steerWhenReadyRunId: Schema.optional(RunId),
@@ -4018,7 +4020,11 @@ export const OrchestrationV2Command = Schema.Union([
       }),
       Schema.Struct({ type: Schema.Literal("steer_active"), targetRunId: RunId }),
       Schema.Struct({ type: Schema.Literal("restart_active"), targetRunId: RunId }),
-      Schema.Struct({ type: Schema.Literal("queue_after_active") }),
+      Schema.Struct({
+        type: Schema.Literal("queue_after_active"),
+        /** Also wait until the agent has handled its background work. */
+        afterBackgroundWork: Schema.optional(Schema.Literal(true)),
+      }),
       Schema.Struct({ type: Schema.Literal("start_immediately") }),
     ]),
   }),

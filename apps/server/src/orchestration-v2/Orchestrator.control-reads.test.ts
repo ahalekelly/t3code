@@ -41,6 +41,7 @@ import * as TestClock from "effect/testing/TestClock";
 import * as Tracer from "effect/Tracer";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Statement from "effect/sql/Statement";
+import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
 import * as Quiescence from "@t3tools/shared/Quiescence";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as WorktreeSetupTracker from "../project/WorktreeSetupTracker.ts";
@@ -2859,7 +2860,7 @@ it.effect("records a new thread and delegates work without reading the parent's 
         column === key || renamed.includes(column)
           ? `CASE WHEN ${column} = '${parentThreadId}' THEN ${column} ELSE ${column} || ':history:' || history.n END`
           : column === "ordinal"
-            ? "ordinal + history.n"
+            ? "ordinal + history.n * 1000"
             : column,
       );
       copy.exec(`WITH RECURSIVE history(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM history WHERE n < 300)
@@ -3052,10 +3053,9 @@ it.effect("explicit settle clears snooze atomically and stays idempotent after r
   }).pipe(Effect.provide(layerTest)),
 );
 
-const finishedThreadToSettle = Effect.fn(function* (threadId: ThreadId, queueWake: boolean) {
+const finishedThread = Effect.fn(function* (threadId: ThreadId, queueWake: boolean) {
   const orchestrator = yield* Orchestrator.OrchestratorV2;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
-  const sql = yield* SqlClient.SqlClient;
   yield* orchestrator.dispatch({
     type: "thread.create",
     commandId: CommandId.make(`create:${threadId}`),
@@ -3094,6 +3094,12 @@ const finishedThreadToSettle = Effect.fn(function* (threadId: ThreadId, queueWak
     occurredAt: completedAt,
     payload: { ...run, status: "completed", startedAt: completedAt, completedAt },
   });
+  return run;
+});
+
+const finishedThreadToSettle = Effect.fn(function* (threadId: ThreadId, queueWake: boolean) {
+  const sql = yield* SqlClient.SqlClient;
+  const run = yield* finishedThread(threadId, queueWake);
   // Older than the run above; reading either row fails.
   yield* sql`INSERT INTO orchestration_v2_projection_runs
     (run_id, thread_id, ordinal, provider, status, requested_at, completed_at, payload_json)
@@ -3168,6 +3174,92 @@ it.effect("background work blocks settling when an automatic message is queued a
     assert.isNull((yield* projections.getThread(threadId)).settledOverride);
   }).pipe(Effect.provide(layerTest)),
 );
+
+it.effect("a message queued behind background work starts once that work ends", () => {
+  const quiescence = Quiescence.makeController();
+  return Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const events = yield* EventSink.EventSinkV2;
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const continuations = yield* ProviderContinuationRequests.ProviderContinuationRequests;
+    const threadId = ThreadId.make("thread:queue-behind-background");
+    const run = yield* finishedThread(threadId, false);
+    const now = yield* DateTime.now;
+    const setBackgroundTask = (id: string, status: "running" | "completed") =>
+      events.write({
+        events: [
+          {
+            id: EventId.make(`event:${id}:${status}`),
+            type: "turn-item.updated",
+            threadId,
+            runId: run.id,
+            occurredAt: now,
+            payload: {
+              id: TurnItemId.make(`item:${id}`),
+              threadId,
+              runId: run.id,
+              nodeId: null,
+              providerThreadId: null,
+              providerTurnId: null,
+              nativeItemRef: null,
+              parentItemId: null,
+              ordinal: id === "first" ? 1000 : 1001,
+              status,
+              title: "Background task",
+              startedAt: now,
+              completedAt: status === "completed" ? now : null,
+              updatedAt: now,
+              type: "dynamic_tool",
+              toolName: "task",
+              input: {},
+            },
+          },
+        ],
+      });
+    const send = (name: string) =>
+      orchestrator.dispatch({
+        type: "message.dispatch",
+        commandId: CommandId.make(`send:${name}:${threadId}`),
+        threadId,
+        messageId: MessageId.make(`message:${name}`),
+        text: name,
+        attachments: [],
+        dispatchMode: { type: "queue_after_active", afterBackgroundWork: true },
+        createdBy: "user",
+        creationSource: "web",
+      });
+    const statuses = Effect.map(
+      projections.getThreadRecords(threadId, ["runs"], { runStatuses: ["queued", "starting"] }),
+      ({ runs }) => runs.map(({ status }) => status),
+    );
+    yield* setBackgroundTask("first", "running");
+    yield* setBackgroundTask("second", "running");
+    yield* send("one");
+    yield* send("two");
+    // The waiting messages must not hide the work they wait for.
+    assert.lengthOf((yield* projections.getThreadShell(threadId))?.pendingBackgroundTasks ?? [], 2);
+
+    yield* setBackgroundTask("first", "completed");
+    yield* quiescence.awaitIdle;
+    assert.deepEqual(yield* statuses, ["queued", "queued"]);
+
+    // The work ended, but the wake that reports it has not reached the agent.
+    const wakeSettled = continuations.track!(threadId);
+    yield* setBackgroundTask("second", "completed");
+    yield* Effect.yieldNow;
+    assert.deepEqual(yield* statuses, ["queued", "queued"]);
+
+    wakeSettled();
+    yield* quiescence.awaitIdle;
+    assert.deepEqual(yield* statuses, ["starting", "queued"]);
+  }).pipe(
+    Effect.provide(
+      Layer.merge(makeTestLayer(), ProviderContinuationRequests.layer).pipe(
+        Layer.provide(Layer.succeed(Quiescence.Quiescence, quiescence.tracker)),
+      ),
+    ),
+  );
+});
 
 const checkQueueAndStopReads = (type: "thread.stop" | "run.interrupt") =>
   Effect.gen(function* () {

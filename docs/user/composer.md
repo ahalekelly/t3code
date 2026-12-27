@@ -49,6 +49,8 @@ Shortcuts while a turn is running:
 
 - **Edit most recently queued message**: `Option+Up` (macOS) or `Alt+Up` (Windows/Linux) at the start of the composer (`thread.editQueuedMessage`).
 
+When the agent's turn has ended but its subagents or other awaited background work still run, a normal send starts a new turn right away. Use the opposite-action shortcut or long-press to queue instead: the message waits until the agent has handled that work's results.
+
 Slash commands (such as `/compact` or `/context`) wait for the current turn to finish rather than steering into it. [Goal](#goals) commands are the exception.
 
 ## Queue messages offline on mobile

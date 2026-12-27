@@ -1558,7 +1558,6 @@ export function planComposerTurn(input: {
   readonly isScratchProject: boolean;
   readonly resumeCompactionTokens: number | null;
   readonly keepFullHistory: boolean;
-  readonly phase: SessionPhase;
   readonly dispatchMode: ComposerDispatchMode;
   /** The turn starts a new provider session, so it neither compacts first nor steers. */
   readonly freshContext: boolean;
@@ -1572,6 +1571,7 @@ export function planComposerTurn(input: {
   // rejected.
   const compactBeforeSend =
     !input.freshContext &&
+    input.dispatchMode !== "wait" &&
     input.resumeCompactionTokens !== null &&
     !input.keepFullHistory &&
     !COMPACT_COMMAND_PATTERN.test(input.messageText);
@@ -1602,7 +1602,8 @@ export function planComposerTurn(input: {
     shouldQueueBehindActiveRun:
       compactBeforeSend ||
       input.sendQueuesBehindSetup ||
-      ((input.phase === "running" || input.phase === "connecting") && dispatchMode === "queue"),
+      dispatchMode === "queue" ||
+      dispatchMode === "wait",
   };
 }
 

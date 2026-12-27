@@ -200,6 +200,7 @@ export interface ThreadComposerProps {
   readonly serverConfig: T3ServerConfig | null;
   readonly queueCount: number;
   readonly activeThreadBusy: boolean;
+  readonly awaitsBackgroundWork: boolean;
   /** Sending declines a pending approval and redirects the agent, so `/side` is plain text. */
   readonly redirectsApproval: boolean;
   readonly canStopThread: boolean;
@@ -246,13 +247,17 @@ const FOLLOW_UP_ACTION_LABEL = {
   queue: msg({ context: "verb, send after the current turn" })`Queue`,
   steer: msg("Steer now"),
   restart: msg("Restart turn"),
+  wait: msg({ context: "verb, send after the current turn" })`Queue`,
 } as const;
 
 const FOLLOW_UP_ACTION_SUBTITLE = {
   queue: msg("Run after the current turn"),
   steer: msg("Interrupt what the agent is doing"),
   restart: msg("Start the turn over with this message"),
+  wait: msg("Run after background work finishes"),
 } as const;
+
+const SEND_NOW = "send";
 
 function SendActionButton(props: {
   readonly size?: "regular" | "large";
@@ -274,24 +279,33 @@ function SendActionButton(props: {
       onPress={() => props.onSend()}
     />
   );
-  if (!presentation.offersFollowUpChoice || presentation.action === null || props.disabled) {
+  if (!presentation.offersFollowUpChoice || props.disabled) {
     return button;
   }
   const actions = [presentation.action, presentation.alternate].filter(
     (action): action is ActiveTurnComposerAction => action !== null,
   );
+  const sendNow =
+    presentation.action === null
+      ? [{ id: SEND_NOW, title: gt`Send now`, state: "on" as const }]
+      : [];
   return (
     <Menu
       accessibilityLabel={gt`Choose how to send this message`}
       shouldOpenOnLongPress
-      actions={actions.map((action) => ({
-        id: action,
-        title: m(FOLLOW_UP_ACTION_LABEL[action]),
-        subtitle: m(FOLLOW_UP_ACTION_SUBTITLE[action]),
-        state: action === presentation.action ? ("on" as const) : ("off" as const),
-      }))}
+      actions={[
+        ...sendNow,
+        ...actions.map((action) => ({
+          id: action,
+          title: m(FOLLOW_UP_ACTION_LABEL[action]),
+          subtitle: m(FOLLOW_UP_ACTION_SUBTITLE[action]),
+          state: action === presentation.action ? ("on" as const) : ("off" as const),
+        })),
+      ]}
       onPressAction={({ nativeEvent }) =>
-        props.onSend(nativeEvent.event as ActiveTurnComposerAction)
+        nativeEvent.event === SEND_NOW
+          ? props.onSend()
+          : props.onSend(nativeEvent.event as ActiveTurnComposerAction)
       }
     >
       {button}
@@ -436,6 +450,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     {
       editingQueuedMessage: queuedEdit !== null,
       running: props.activeThreadBusy && !draftRunsLocally,
+      awaitsBackgroundWork: props.awaitsBackgroundWork && !draftRunsLocally,
       canSteer: props.canSteerActiveTurn,
       followUpBehavior: props.followUpBehavior,
       deliveryDeferred:

@@ -739,7 +739,6 @@ describe("planComposerTurn", () => {
     isScratchProject: false,
     resumeCompactionTokens: null,
     keepFullHistory: false,
-    phase: "ready" as const,
     dispatchMode: "auto" as const,
     freshContext: false,
   };
@@ -795,15 +794,10 @@ describe("planComposerTurn", () => {
       ...base,
       isServerThread: true,
       activeMessageCount: 3,
-      phase: "running" as const,
     };
     expect(planComposerTurn({ ...running, dispatchMode: "queue" }).shouldQueueBehindActiveRun).toBe(
       true,
     );
-    expect(
-      planComposerTurn({ ...running, phase: "connecting", dispatchMode: "queue" })
-        .shouldQueueBehindActiveRun,
-    ).toBe(true);
     expect(planComposerTurn({ ...running, dispatchMode: "steer" })).toMatchObject({
       shouldQueueBehindActiveRun: false,
       baseBranchForWorktree: null,

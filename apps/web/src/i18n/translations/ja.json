@@ -4661,6 +4661,8 @@
   "4af9786a4a690041": ["クリックで軌道修正、", ["modifier"], "+クリックでキューに追加"],
   "1d299a360bcea728": ["クリックでキューに追加、", ["modifier"], "+クリックまたは ", ["shortcut"], " で軌道修正"],
   "6535a3ef7ba9a4f6": ["クリックでキューに追加、", ["modifier"], "+クリックで軌道修正"],
+  "dd0e883e44c0eaeb": ["Click to send now, ", ["modifier"], "-click or ", ["shortcut"], " to queue until background work finishes"],
+  "f139ae9d0f220b55": ["Click to send now, ", ["modifier"], "-click to queue until background work finishes"],
   "5bd30d8401172eb3": ["履歴の ", ["tokens"], " トークンを要約してから送信"],
   "b0ddc339e97e7f96": ["送信前に履歴の ", ["tokens"], " トークンを圧縮"],
   "5f76b92791b4a117": ["次の送信では ", ["tokens"], " トークンすべてを維持します。"],
