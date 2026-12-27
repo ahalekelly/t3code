@@ -142,6 +142,7 @@ import {
   parseGoalCommand,
   OrchestrationV2ProviderGoal,
   isDelegatedAppThread,
+  PROVIDER_PROCESS_SIGKILLED,
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2ExecutionNode,
   type OrchestrationV2ProviderFailure,
@@ -1040,11 +1041,14 @@ function claudeProcessExit(
   sdkError: unknown,
 ): { readonly status: string; readonly code: string } | undefined {
   if (typeof sdkError !== "object" || sdkError === null) return undefined;
-  const { errorClass, telemetryMessage } = sdkError as Record<string, unknown>;
+  const { errorClass, telemetryMessage, signal } = sdkError as Record<string, unknown>;
   return typeof errorClass === "string" &&
     CLAUDE_PROCESS_EXIT_ERROR_CLASSES.has(errorClass) &&
     typeof telemetryMessage === "string"
-    ? { status: telemetryMessage, code: errorClass }
+    ? {
+        status: telemetryMessage,
+        code: signal === "SIGKILL" ? PROVIDER_PROCESS_SIGKILLED : errorClass,
+      }
     : undefined;
 }
 
@@ -1779,6 +1783,7 @@ export const makeClaudeQueryRunner = (
     const runFork = Effect.runForkWith(yield* Effect.context<never>());
     // On Linux the server's spawner is the process launcher, so the CLI never forks the server.
     const launchChild = platform === "linux" ? LaunchedChild.makeLaunch(spawner) : undefined;
+    const runPromise = Effect.runPromiseWith(yield* Effect.context<never>());
     const hostEnvironment = yield* HostProcess.Environment;
     const portDiscovery = yield* PortScanner.PortDiscovery;
     const processRunner = yield* ProcessRunner.make();
@@ -1964,6 +1969,9 @@ export const makeClaudeQueryRunner = (
         endsOnFailedRequest = claudeHistoryEndsOnFailedRequest(history);
         resumeSessionAt = claudeResumeSessionAt(history) ?? resumeSessionAt;
       }
+      // Claude runs CLAUDE_ENV_FILE in each Bash command's shell, putting commands above the
+      // agent's OOM score. Tools inherit the variable, so a server they start would read this
+      // server's file; it replaces any inherited one.
       const queryOptions = {
         ...sdkOptions,
         ...(resumeSessionAt === undefined ? {} : { resumeSessionAt }),
@@ -1983,6 +1991,9 @@ export const makeClaudeQueryRunner = (
             sdkOptions.env ?? hostEnvironment,
             input.threadId,
           ),
+          ...(agentScope.toolShellEnv === undefined
+            ? {}
+            : { CLAUDE_ENV_FILE: agentScope.toolShellEnv }),
         },
       };
       // The SDK can prepend a scope wrapper to native binaries; script entries run through node.
@@ -1997,7 +2008,8 @@ export const makeClaudeQueryRunner = (
               threadId: input.untracked ? undefined : input.threadId,
               env: queryOptions.env,
             });
-      const options =
+      const unit = launch?.unit;
+      const launchOptions =
         launch === undefined || launch.args.length === 0
           ? queryOptions
           : {
@@ -2005,7 +2017,31 @@ export const makeClaudeQueryRunner = (
               pathToClaudeCodeExecutable: launch.command,
               executableArgs: [...launch.args, ...(queryOptions.executableArgs ?? [])],
             };
-      const unit = launch?.unit;
+      // Subagents share the scope, so whichever agent's tools return next hears of a kill.
+      const oomKillNotice: HookCallback = async () => {
+        if (unit === undefined) return {};
+        const kills = await runPromise(agentScope.takeOomKills(unit));
+        if (kills === 0) return {};
+        return {
+          hookSpecificOutput: {
+            hookEventName: "PostToolBatch",
+            additionalContext: claudeOomKillNotice(kills),
+          },
+        };
+      };
+      const options =
+        unit === undefined
+          ? launchOptions
+          : {
+              ...launchOptions,
+              hooks: {
+                ...launchOptions.hooks,
+                PostToolBatch: [
+                  ...(launchOptions.hooks?.PostToolBatch ?? []),
+                  { hooks: [oomKillNotice] },
+                ],
+              },
+            };
       let startedStdio = false;
       const stopper = createScopeStopper(agentScope, unit);
       const stopScope =
@@ -3004,6 +3040,10 @@ Text you write before a tool call may reach the user only as a one-line summary.
 
 // Claude reads a CLAUDE.md that names a missing browser CLI as the user asking for it, and installs it.
 const CLAUDE_BROWSER_INSTRUCTIONS = `${T3_CODE_BROWSER_TOOL_INSTRUCTIONS.trim()} A browser tool that project docs name but that is not installed is no reason to switch: use preview, and do not install it.`;
+
+// Claude's Bash commands mostly run above its own OOM score, so the OOM killer takes them first.
+const claudeOomKillNotice = (kills: number) =>
+  `The kernel's out-of-memory killer killed ${kills === 1 ? "a process" : `${kills} processes`} in this session since your last tool results. A command that failed with "Killed" or exit code 137 ran out of memory: rerun it with less memory, such as fewer parallel workers, a narrower test selection, or one browser at a time.`;
 
 // Native subagents start from their task, not this session's system prompt.
 const subagentInstructions =
