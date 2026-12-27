@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import { vi } from "vite-plus/test";
 
@@ -8,37 +9,39 @@ const openDatabaseAsync = vi.hoisted(() => vi.fn());
 vi.mock("expo-sqlite", () => ({ openDatabaseAsync }));
 
 import * as MobileDatabase from "./mobile-database";
+import * as MobilePreferences from "./mobile-preferences";
+import * as MobileSecureStorage from "./mobile-secure-storage";
+
+async function sqliteDatabase() {
+  const { DatabaseSync } = await import("node:sqlite");
+  const sqlite = new DatabaseSync(":memory:");
+  sqlite.exec("PRAGMA user_version = 1");
+  const database = {
+    execAsync: async (sql: string) => {
+      sqlite.exec(sql);
+    },
+    runAsync: async (sql: string, ...args: Array<string | number>) =>
+      sqlite.prepare(sql).run(...args),
+    getFirstAsync: async (sql: string, ...args: Array<string | number>) =>
+      sqlite.prepare(sql).get(...args),
+    getAllAsync: async (sql: string, ...args: Array<string | number>) =>
+      sqlite.prepare(sql).all(...args),
+    withExclusiveTransactionAsync: async (run: (transaction: unknown) => Promise<void>) => {
+      await run(database);
+    },
+    closeAsync: async () => {
+      sqlite.close();
+    },
+  };
+  openDatabaseAsync.mockResolvedValueOnce(database);
+  return sqlite;
+}
 
 describe("offline pull request cache", () => {
   const environmentId =
     "cached-environment" as import("@t3tools/contracts/baseSchemas").EnvironmentId;
   const otherEnvironment =
     "other-environment" as import("@t3tools/contracts/baseSchemas").EnvironmentId;
-
-  async function sqliteDatabase() {
-    const { DatabaseSync } = await import("node:sqlite");
-    const sqlite = new DatabaseSync(":memory:");
-    sqlite.exec("PRAGMA user_version = 1");
-    const database = {
-      execAsync: async (sql: string) => {
-        sqlite.exec(sql);
-      },
-      runAsync: async (sql: string, ...args: Array<string | number>) =>
-        sqlite.prepare(sql).run(...args),
-      getFirstAsync: async (sql: string, ...args: Array<string | number>) =>
-        sqlite.prepare(sql).get(...args),
-      getAllAsync: async (sql: string, ...args: Array<string | number>) =>
-        sqlite.prepare(sql).all(...args),
-      withExclusiveTransactionAsync: async (run: (transaction: unknown) => Promise<void>) => {
-        await run(database);
-      },
-      closeAsync: async () => {
-        sqlite.close();
-      },
-    };
-    openDatabaseAsync.mockResolvedValueOnce(database);
-    return sqlite;
-  }
 
   it.effect("restores saved records and clears them with the environment", () =>
     Effect.gen(function* () {
@@ -187,3 +190,54 @@ describe("offline pull request cache", () => {
     }),
   );
 });
+
+it.effect("keeps preference changes made while the database is unreadable", () =>
+  Effect.gen(function* () {
+    const sqlite = yield* Effect.promise(sqliteDatabase);
+    const database = yield* MobileDatabase.make;
+    const stored = () =>
+      JSON.parse(String(sqlite.prepare("SELECT payload FROM client_preferences").get()?.payload));
+    yield* database.savePreferencesJson(
+      JSON.stringify({ threadListSettledShelfExpanded: true }),
+      1,
+    );
+    const state = { readable: true };
+    const secure = new Map<string, string>();
+    const layer = MobilePreferences.layer.pipe(
+      Layer.provide(
+        Layer.succeed(MobileDatabase.MobileDatabase, {
+          ...database,
+          loadPreferencesJson: Effect.suspend(() =>
+            state.readable
+              ? database.loadPreferencesJson
+              : Effect.fail(
+                  new MobileDatabase.MobileDatabaseError({
+                    operation: "load-preferences",
+                    cause: "locked",
+                  }),
+                ),
+          ),
+        }),
+      ),
+      Layer.provide(
+        Layer.succeed(MobileSecureStorage.MobileSecureStorage, {
+          getItem: (key) => Effect.sync(() => secure.get(key) ?? null),
+          setItem: (key, value) => Effect.sync(() => void secure.set(key, value)),
+          removeItem: (key) => Effect.sync(() => void secure.delete(key)),
+        }),
+      ),
+    );
+    yield* Effect.gen(function* () {
+      const store = yield* MobilePreferences.MobilePreferencesStore;
+      state.readable = false;
+      yield* store.savePatch({ threadListWorkingShelfExpanded: true });
+      expect(stored()).toEqual({ threadListSettledShelfExpanded: true });
+
+      state.readable = true;
+      const merged = { threadListSettledShelfExpanded: true, threadListWorkingShelfExpanded: true };
+      expect(yield* store.load).toEqual(merged);
+      expect(stored()).toEqual(merged);
+      expect(secure.size).toBe(0);
+    }).pipe(Effect.provide(layer));
+  }),
+);
