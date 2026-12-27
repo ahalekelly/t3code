@@ -1,5 +1,10 @@
 import { deviceToolMaintenanceScript } from "./deviceToolMaintenance.ts";
-import { AGENT_DEVICE_VERSION, DEVICE_HUB_VERSION } from "./DeviceToolchain.ts";
+import {
+  AGENT_DEVICE_VERSION,
+  DEVICE_HUB_VERSION,
+  DeviceToolchainInstallError,
+  NPM_ERROR_CODE,
+} from "./DeviceToolchain.ts";
 import { rawAsset } from "../rawAsset.ts";
 
 export const quoteRemoteArg = (value: string) => `'${value.replaceAll("'", "'\"'\"'")}'`;
@@ -21,6 +26,21 @@ if [ -n "$JAVA_HOME" ]; then export PATH="$JAVA_HOME/bin:$PATH"; fi
 
 const sshDeviceSource = rawAsset("device/sshDevice.raw.cjs");
 
+const REMOTE_INSTALL_FAILURE =
+  /^Installing (\S+) with npm failed(?: \(npm error code (E[A-Z0-9]+)\))?\.$/mu;
+
+/** Reads the line the script's install() prints when npm fails. */
+export const remoteInstallError = (stderr: string, cause: unknown) => {
+  const match = REMOTE_INSTALL_FAILURE.exec(stderr);
+  if (!match) return undefined;
+  return new DeviceToolchainInstallError({
+    tool: match[1]!,
+    step: "running npm install",
+    npmCode: match[2],
+    cause,
+  });
+};
+
 /** Runs on the host and returns host-local paths. */
 export const remoteDeviceScript = (
   owner: string,
@@ -31,6 +51,7 @@ const owner = ${JSON.stringify(owner)};
 const mode = ${JSON.stringify(mode)};
 const hubVersion = ${JSON.stringify(DEVICE_HUB_VERSION)};
 const agentVersion = ${JSON.stringify(AGENT_DEVICE_VERSION)};
+const npmErrorCode = ${NPM_ERROR_CODE};
 ` +
   deviceToolMaintenanceScript +
   sshDeviceSource;
