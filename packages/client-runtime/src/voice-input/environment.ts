@@ -15,6 +15,7 @@ import {
   SPEECH_STREAM_PATH,
   type CloudSpeechModelId,
   type CloudSpeechProvider,
+  type SpeechKeyProvider,
   type EnvironmentSpeechModelDownload,
   type SpeechAcceleration,
   type SpeechModelUnloadTimeout,
@@ -135,7 +136,7 @@ export const requireCloudSpeechKey = (
 
 export const setCloudSpeechKey = (
   prepared: PreparedConnection,
-  provider: CloudSpeechProvider,
+  provider: SpeechKeyProvider,
   key: SettingsSecretValue | null,
 ) =>
   request({

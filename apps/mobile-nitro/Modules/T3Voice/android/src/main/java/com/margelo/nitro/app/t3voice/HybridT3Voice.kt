@@ -114,6 +114,8 @@ class HybridT3Voice : HybridT3VoiceSpec() {
     return Promise.resolved(Unit)
   }
 
+  override fun activateRecordingSession(): Promise<Unit> = Promise.resolved(Unit)
+
   override fun availableInputs(): Array<VoiceAudioInput> {
     val activity = currentActivity() ?: return emptyArray()
     val manager = activity.getSystemService(Context.AUDIO_SERVICE) as? AudioManager

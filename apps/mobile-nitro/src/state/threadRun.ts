@@ -26,9 +26,10 @@ import {
   type ChatAttachment,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
 } from "@t3tools/contracts/chatAttachment";
-import type {
-  ComposerContextRecord,
-  OrchestrationMessageContext,
+import {
+  type ComposerContextRecord,
+  type OrchestrationMessageContext,
+  withMessageDictation,
 } from "@t3tools/contracts/composerContext";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
@@ -262,7 +263,8 @@ export interface QueuedRunEdit {
   readonly originalText: string;
   /** Includes files whose chips the user deleted; read `keptQueuedEditAttachments` instead. */
   readonly existingAttachments: ReadonlyArray<ChatAttachment>;
-  readonly context?: OrchestrationMessageContext | undefined;
+  /** The message's context, sent back with the edit so its records survive. */
+  readonly context: OrchestrationMessageContext | undefined;
   readonly modelSelection: ModelSelection;
   readonly followsThreadSelection: boolean;
 }
@@ -460,6 +462,7 @@ export function beginQueuedRunEdit(ref: ThreadRef, edit: QueuedRunEdit) {
     (edit.context?.records ?? []).filter(
       (record) => !("attachmentId" in record) && referenced.has(record.contextId),
     ),
+    edit.context?.dictated === true,
   );
   queuedRunEdits.begin(key, edit, {
     runs: makeQueuedRunsAtom({
@@ -511,6 +514,7 @@ export function removeQueuedRunEditAttachment(ref: ThreadRef, attachmentId: stri
 export async function saveQueuedRunEdit(
   ref: ThreadRef,
   text: string,
+  dictated: boolean,
   added: ReadonlyArray<DraftAttachment>,
   addedRecords: ReadonlyArray<ComposerContextRecord>,
 ): Promise<string | null> {
@@ -556,9 +560,11 @@ export async function saveQueuedRunEdit(
       edit: {
         messageId: edit.messageId,
         attachments,
-        ...(recordsChanged
-          ? {
-              context: {
+        // An omitted context keeps the message's old records, so clearing the last one is sent.
+        context: withMessageDictation(
+          recordsChanged
+            ? {
+                ...edit.context,
                 version: 1,
                 records: [
                   ...new Map(
@@ -567,9 +573,10 @@ export async function saveQueuedRunEdit(
                     ),
                   ).values(),
                 ],
-              },
-            }
-          : {}),
+              }
+            : edit.context,
+          dictated,
+        ),
       },
     },
   });

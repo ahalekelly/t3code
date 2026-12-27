@@ -201,6 +201,7 @@
     "./cloneUrl": "./src/cloneUrl.ts",
     "./m4a": "./src/m4a.ts",
     "./speech": "./src/speech.ts",
+    "./azureSpeech": "./src/azureSpeech.ts",
     "./pinOrderKey": "./src/pinOrderKey.ts",
     "./usageLimitsCopy": "./src/usageLimitsCopy.ts",
     "./usageFormatCopy": "./src/usageFormatCopy.ts",
