@@ -4,6 +4,7 @@ import {
   type OrchestrationV2ThreadProjection,
 } from "@t3tools/contracts/orchestrationV2";
 import { COMPACTION_SUGGESTION_MIN_TOKENS } from "@t3tools/shared/claudeCompaction";
+import { latestModelClass } from "@t3tools/shared/model";
 import { derivePendingBackgroundWork } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import * as DateTime from "effect/DateTime";
 
@@ -113,8 +114,10 @@ export function idleCompactionWindow(
     providerThread.id !== latestRun.providerThreadId ||
     providerThread.providerInstanceId !== thread.providerInstanceId ||
     latestRun.providerInstanceId !== thread.providerInstanceId ||
-    // The prompt cache is per model, so compacting on a newly selected model reads cold.
-    latestRun.modelSelection.model !== thread.modelSelection.model
+    // The prompt cache is per model, so compacting on a newly selected model reads cold. Runs record
+    // the model a class resolved to, so dispatch resolves the thread's class and compares that.
+    (latestModelClass(thread.modelSelection.model) === undefined &&
+      latestRun.modelSelection.model !== thread.modelSelection.model)
   )
     return null;
   const usages = providerTurns
