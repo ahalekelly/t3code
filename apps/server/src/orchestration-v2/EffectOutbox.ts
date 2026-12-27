@@ -80,6 +80,7 @@ export const OrchestrationEffectRequestV2 = Schema.Union([
     providerTurnId: ProviderTurnId,
     messageId: MessageId,
     modelSelection: Schema.optional(ModelSelection),
+    resolvedModel: Schema.optional(Schema.String),
     steerFollowUpAfterRunOrdinal: Schema.optional(NonNegativeInt),
   }),
   Schema.Struct({

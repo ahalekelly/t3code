@@ -9,6 +9,7 @@ import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { isProviderAvailable, isProviderTextGenerationCapable } from "@t3tools/contracts/server";
 import { resolveProjectProviderInstanceEnabled } from "@t3tools/contracts/settings";
 import * as DateTime from "effect/DateTime";
+import { latestModelClass, resolveLatestModel } from "@t3tools/shared/model";
 import { exhaustedUsageWindow } from "@t3tools/shared/usageLimits";
 import { fallbackTextGenerationModelSelection } from "@t3tools/shared/serverSettings";
 import * as ServerSettings from "../serverSettings.ts";
@@ -98,7 +99,15 @@ export const make = Effect.gen(function* () {
         (instance) => instance.instanceId === instanceId && instance.investigatesCheckout === true,
       );
     const now = DateTime.toEpochMillis(yield* DateTime.now);
+    const resolveModel = (instanceId: ProviderInstanceId, model: string): string | undefined => {
+      const modelClass = latestModelClass(model);
+      if (modelClass === undefined) return model;
+      const provider = snapshots.find((candidate) => candidate.instanceId === instanceId);
+      const target = provider && resolveLatestModel(provider.driver, provider.models, modelClass);
+      return target?.supportsTextGeneration === false ? undefined : target?.slug;
+    };
     const selected = snapshots.find((provider) => provider.instanceId === selection.instanceId);
+    const selectedModel = resolveModel(selection.instanceId, selection.model);
     const selectedDisabled = selected?.enabled === false;
     // A review guide reaches a text generator or non-investigating agent only through a fallback.
     const cannotInvestigate =
@@ -107,15 +116,16 @@ export const make = Effect.gen(function* () {
         (selected !== undefined && !investigates(selected.instanceId)));
     // Only a failed probe counts: a pending one is also not installed yet.
     const unusable =
+      selectedModel === undefined ||
       cannotInvestigate ||
       selectedDisabled ||
       (selected?.enabled === true &&
         (!isProviderTextGenerationCapable(selected) ||
-          selected.models.find((model) => model.slug === selection.model)
-            ?.supportsTextGeneration === false ||
+          selected.models.find((model) => model.slug === selectedModel)?.supportsTextGeneration ===
+            false ||
           (selected.status === "error" &&
             (!selected.installed || selected.auth.status === "unauthenticated"))));
-    if (unusable || exhaustedUsageWindow(selected, now, selection.model)) {
+    if (unusable || exhaustedUsageWindow(selected, now, selectedModel)) {
       const settings = yield* serverSettings.getSettings.pipe(
         Effect.mapError(
           (cause) =>
@@ -132,8 +142,10 @@ export const make = Effect.gen(function* () {
           settings.providerInstances,
           (instanceId, _driver, model) => {
             const provider = snapshots.find((candidate) => candidate.instanceId === instanceId);
+            const resolved = resolveModel(instanceId, model);
             return (
-              (sameInstance ? model !== rejected.model : instanceId !== rejected.instanceId) &&
+              resolved !== undefined &&
+              (sameInstance ? resolved !== selectedModel : instanceId !== rejected.instanceId) &&
               provider?.enabled === true &&
               resolveProjectProviderInstanceEnabled(settings, projectId ?? null, instanceId) &&
               provider.installed &&
@@ -141,10 +153,10 @@ export const make = Effect.gen(function* () {
               provider.status !== "error" &&
               isProviderAvailable(provider) &&
               isProviderTextGenerationCapable(provider) &&
-              provider.models.find((candidate) => candidate.slug === model)
+              provider.models.find((candidate) => candidate.slug === resolved)
                 ?.supportsTextGeneration !== false &&
               (operation !== "generateReviewGuide" || investigates(instanceId)) &&
-              !exhaustedUsageWindow(provider, now, model)
+              !exhaustedUsageWindow(provider, now, resolved)
             );
           },
           { defaultModelSelection: settings.defaultModelSelection },
@@ -166,10 +178,17 @@ export const make = Effect.gen(function* () {
           "No text generation provider is available. Enable a provider that can generate text in Settings → Providers.",
       });
     }
+    const model = resolveModel(selection.instanceId, selection.model);
+    if (model === undefined) {
+      return yield* new TextGenerationError({
+        operation,
+        detail: `Provider "${selection.instanceId}" has no text generation model for "${selection.model}".`,
+      });
+    }
     return yield* installationGate.execute(
       selection.instanceId,
       resolveInstance(registry, operation, selection.instanceId).pipe(
-        Effect.flatMap((service) => invoke(service, selection)),
+        Effect.flatMap((service) => invoke(service, { ...selection, model })),
       ),
     );
   });
