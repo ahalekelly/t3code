@@ -1498,6 +1498,58 @@ it.effect("Stop ends a stuck native subagent that shares the parent's live sessi
   }).pipe(Effect.provide(layerLiveSessionTest)),
 );
 
+it.effect("starts a delegated task in another project at that project's root", () =>
+  Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const parentThreadId = ThreadId.make("thread:other-project-parent");
+    const otherProjectId = ProjectId.make("project:other-project-child");
+    yield* orchestrator.dispatch({
+      type: "thread.create",
+      commandId: CommandId.make("create-other-project-parent"),
+      threadId: parentThreadId,
+      projectId: ProjectId.make("project:other-project-parent"),
+      title: "Parent",
+      modelSelection,
+      runtimeMode: "full-access",
+      interactionMode: "default",
+      branch: "feature/parent",
+      worktreePath: "/work/parent-worktree",
+      createdBy: "user",
+      creationSource: "web",
+    });
+    yield* orchestrator.dispatch({
+      type: "message.dispatch",
+      commandId: CommandId.make("start-other-project-parent"),
+      threadId: parentThreadId,
+      messageId: MessageId.make("message:other-project-parent"),
+      text: "Delegate to the other project",
+      attachments: [],
+      dispatchMode: { type: "start_immediately" },
+      createdBy: "user",
+      creationSource: "web",
+    });
+    const parentRun = (yield* projections.getThreadProjection(parentThreadId)).runs[0]!;
+    yield* orchestrator.dispatch({
+      type: "delegated_task.request",
+      commandId: CommandId.make("delegate-other-project-task"),
+      parentThreadId,
+      parentRunId: parentRun.id,
+      parentNodeId: parentRun.rootNodeId!,
+      task: "Fix the build there",
+      projectId: otherProjectId,
+      modelSelection,
+      runtimeMode: "full-access",
+      interactionMode: "default",
+      createdBy: "agent",
+      creationSource: "mcp",
+    });
+    const task = (yield* projections.getThreadProjection(parentThreadId)).subagents[0]!;
+    const child = (yield* projections.getThreadRecords(task.childThreadId!, [])).thread;
+    assert.deepInclude(child, { projectId: otherProjectId, worktreePath: null, branch: null });
+  }).pipe(Effect.provide(layerTest)),
+);
+
 it.effect("wakes the parent once when its delegated task asks a question", () =>
   Effect.gen(function* () {
     const orchestrator = yield* Orchestrator.OrchestratorV2;
