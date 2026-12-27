@@ -68,7 +68,12 @@ import {
   OrchestrationGetTurnDiffResult,
 } from "./checkpointDiff.ts";
 import { ModelSelection } from "./modelSelection.ts";
-import { ThreadIssueKey, ThreadIssueLink, ThreadIssueLinkSource } from "./issue.ts";
+import {
+  ThreadIssueKey,
+  ThreadIssueLink,
+  ThreadIssueLinkSource,
+  ThreadIssueWatch,
+} from "./issue.ts";
 import {
   ThreadLinkedPullRequest,
   ThreadPullRequestLink,
@@ -3925,6 +3930,13 @@ export const OrchestrationV2Command = Schema.Union([
     ...ThreadIssueKey.fields,
   }),
   Schema.Struct({
+    type: Schema.Literal("thread.issue.watch"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    ...ThreadIssueKey.fields,
+    watching: Schema.Boolean,
+  }),
+  Schema.Struct({
     type: Schema.Literal("thread.pull-request.watch"),
     commandId: CommandId,
     threadId: ThreadId,
@@ -4306,6 +4318,25 @@ const OrchestrationV2InternalCommand = Schema.Union([
     threadId: ThreadId,
     /** A push may change the head. A CI rerun keeps it. */
     afterPush: Schema.optional(Schema.Literal(true)),
+  }),
+  /**
+   * Records a read of a watched issue, or ends the watch (`watch: null`). It applies only while the
+   * link's watch is still `from`, so a stop, restart, or another read that landed first wins.
+   */
+  Schema.Struct({
+    type: Schema.Literal("thread.issue-watch.sync"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    ...ThreadIssueKey.fields,
+    from: ThreadIssueWatch,
+    watch: Schema.NullOr(ThreadIssueWatch),
+    wake: Schema.optional(
+      Schema.Struct({
+        messageId: MessageId,
+        text: Schema.String,
+        notification: OrchestrationV2Notification,
+      }),
+    ),
   }),
   Schema.Struct({
     type: Schema.Literal("thread.pull-request-watch.sync"),
