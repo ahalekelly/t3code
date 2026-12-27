@@ -380,7 +380,7 @@ it.effect("returns an HTML render reference that Codex and Claude tool rows both
     const fileSystem = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const outsideDir = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-mcp-html-out-" });
-    yield* Effect.acquireRelease(fileSystem.makeDirectory(worktreePath), () =>
+    yield* Effect.acquireRelease(fileSystem.makeDirectory(worktreePath, { recursive: true }), () =>
       fileSystem.remove(worktreePath, { recursive: true }).pipe(Effect.ignore),
     );
     const page = path.join(worktreePath, "revenue.html");

@@ -652,15 +652,14 @@ const make = Effect.gen(function* () {
     ),
   );
 
-  const isWithinRoots = Effect.fn("HtmlRender.isWithinRoots")(function* (
-    realPath: string,
+  // Each root as given and as resolved, so either spelling of a path under it matches.
+  const rootSpellings = Effect.fn("HtmlRender.rootSpellings")(function* (
     roots: ReadonlyArray<string>,
   ) {
-    for (const root of roots) {
-      const realRoot = yield* fileSystem.realPath(root).pipe(Effect.option);
-      if (Option.isSome(realRoot) && isWithinRoot(path, realPath, realRoot.value)) return true;
-    }
-    return false;
+    const resolved = yield* Effect.forEach(roots, (root) =>
+      fileSystem.realPath(root).pipe(Effect.option),
+    );
+    return [...roots, ...resolved.flatMap((root) => (Option.isSome(root) ? [root.value] : []))];
   });
 
   const readPageFile = Effect.fn("HtmlRender.readPageFile")(function* (
@@ -668,16 +667,20 @@ const make = Effect.gen(function* () {
     fileAccess: HtmlRenderFileAccess,
   ) {
     const unreadable = new HtmlRenderFileError({ path: filePath });
-    const [primary, fallback] = filePathCandidatesFor(filePath).filter((candidate) =>
+    const roots = fileAccess === "anywhere" ? undefined : yield* rootSpellings(fileAccess.roots);
+    const allowed = (candidate: string) =>
+      roots === undefined || roots.some((root) => isWithinRoot(path, candidate, root));
+    const outside = new HtmlRenderFileOutsideRootsError({
+      path: filePath,
+      roots: fileAccess === "anywhere" ? [] : fileAccess.roots,
+    });
+    const absolute = filePathCandidatesFor(filePath).filter((candidate) =>
       path.isAbsolute(candidate),
     );
-    if (primary === undefined) return yield* unreadable;
-    const roots = fileAccess === "anywhere" ? undefined : fileAccess.roots;
-    const outside = new HtmlRenderFileOutsideRootsError({ path: filePath, roots: roots ?? [] });
+    if (absolute.length === 0) return yield* unreadable;
     // Refuse a path outside the roots before touching it, so its existence stays private.
-    if (roots !== undefined && !roots.some((root) => isWithinRoot(path, primary, root))) {
-      return yield* outside;
-    }
+    const [primary, fallback] = absolute.filter(allowed);
+    if (primary === undefined) return yield* outside;
     // Check the resolved file, so a symlink named .html cannot reach another file.
     const realPath = yield* fileSystem.realPath(primary).pipe(
       Effect.catchIf(
@@ -698,9 +701,7 @@ const make = Effect.gen(function* () {
     if (!HTML_FILE_EXTENSION.test(realPath) || (yield* isServerInternalPath(realPath))) {
       return yield* unreadable;
     }
-    if (roots !== undefined && !(yield* isWithinRoots(realPath, roots))) {
-      return yield* outside;
-    }
+    if (!allowed(realPath)) return yield* outside;
     // Open without following links and recheck the path, so a link or FIFO swapped in is refused.
     const html = yield* Effect.scoped(
       Effect.gen(function* () {

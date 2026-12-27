@@ -520,6 +520,34 @@ describe("HtmlRender", () => {
     }).pipe(Effect.provide(layerTest)),
   );
 
+  it.effect.skipIf(!symlinksSupported)("reads a page under either spelling of a root", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const htmlRender = yield* HtmlRender.HtmlRender;
+      const directory = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-html-roots-" });
+      const workspace = path.join(directory, "workspace");
+      const alias = path.join(directory, "alias");
+      yield* fileSystem.makeDirectory(workspace);
+      yield* fileSystem.symlink(workspace, alias);
+      yield* fileSystem.writeFileString(path.join(workspace, "page.html"), "<!doctype html>ok");
+      yield* fileSystem.writeFileString(path.join(directory, "outside.html"), "<!doctype html>no");
+      const publish = (page: string) =>
+        htmlRender.publish({
+          fileAccess: { roots: [alias] },
+          threadId: ThreadId.make("thread-html-roots"),
+          path: page,
+          title: "X",
+          height: 200,
+        });
+
+      yield* publish(path.join(workspace, "page.html"));
+      yield* publish(path.join(alias, "page.html"));
+      const error = yield* publish(path.join(alias, "..", "outside.html")).pipe(Effect.flip);
+      expect(error).toBeInstanceOf(HtmlRender.HtmlRenderFileOutsideRootsError);
+    }).pipe(Effect.provide(layerTest)),
+  );
+
   it.live("keeps every local file but the page itself out of the browser", (ctx) =>
     Effect.gen(function* () {
       const executable = (yield* HostProcess.Environment)[TEST_BROWSER_ENV];
