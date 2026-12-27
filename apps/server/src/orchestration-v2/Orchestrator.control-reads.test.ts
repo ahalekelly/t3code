@@ -1515,6 +1515,7 @@ it.effect("starts a delegated task in another project at that project's root", (
       interactionMode: "default",
       branch: "feature/parent",
       worktreePath: "/work/parent-worktree",
+      toolOverrides: { mcpServers: { "parent-only": true } },
       createdBy: "user",
       creationSource: "web",
     });
@@ -1547,6 +1548,7 @@ it.effect("starts a delegated task in another project at that project's root", (
     const task = (yield* projections.getThreadProjection(parentThreadId)).subagents[0]!;
     const child = (yield* projections.getThreadRecords(task.childThreadId!, [])).thread;
     assert.deepInclude(child, { projectId: otherProjectId, worktreePath: null, branch: null });
+    assert.isUndefined(child.toolOverrides);
   }).pipe(Effect.provide(layerTest)),
 );
 

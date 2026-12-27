@@ -11972,10 +11972,19 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         }),
         runtimeMode: command.runtimeMode,
         interactionMode: command.interactionMode,
-        ...(command.workspaceStrategy === undefined && command.projectId === undefined
+        ...(command.workspaceStrategy === undefined ? {} : { branch: null, worktreePath: null }),
+        // In another project the parent's checkout and tool choices do not apply.
+        ...(command.projectId === undefined ||
+        command.projectId === parentProjection.thread.projectId
           ? {}
-          : { branch: null, worktreePath: null }),
-        ...(command.projectId === undefined ? {} : { projectId: command.projectId }),
+          : {
+              projectId: command.projectId,
+              branch: null,
+              worktreePath: null,
+              branchPullRequest: null,
+              movedSubagentBranches: undefined,
+              toolOverrides: undefined,
+            }),
       };
       const task: OrchestrationV2Subagent = {
         id: taskNodeId,

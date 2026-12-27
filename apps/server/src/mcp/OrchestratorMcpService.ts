@@ -3587,7 +3587,11 @@ const make = Effect.gen(function* () {
       });
       const isRetryOfAcceptedDelegation = yield* threadManagement.hasReceipt(commandId);
       const target = yield* resolveTargetRechecking({
-        parent,
+        // Provider enablement and saved model options follow the child's project.
+        parent:
+          otherProject === undefined
+            ? parent
+            : { thread: { ...parent.thread, projectId: otherProject.id } },
         target: input.target,
         providers,
         cwd:
