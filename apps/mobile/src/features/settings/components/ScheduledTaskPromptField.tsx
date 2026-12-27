@@ -91,6 +91,7 @@ export function ScheduledTaskPromptField(props: {
         error={phase === "error" ? voice.state.error : null}
         code={voice.state.errorCode}
         onDismiss={voice.cancel}
+        onTranscribeAgain={voice.canTranscribeAgain ? voice.transcribeAgain : null}
       />
     </View>
   );
