@@ -80,6 +80,13 @@ export function formatSubagentDisplayTitle(title: string): string {
   return name.replace(/(^|\s)\S/gu, (letter) => letter.toUpperCase()) || displayTitle;
 }
 
+const GENERAL_AGENT_TYPES = new Set(["general-purpose", "claude", "general", "default"]);
+
+/** The agent type to show on a subagent, or null for a provider's general-purpose agent. */
+export function subagentTypeLabel(agentType: string | undefined): string | null {
+  return agentType === undefined || GENERAL_AGENT_TYPES.has(agentType) ? null : agentType;
+}
+
 export function resolveSubagentMetadata(
   input: {
     readonly model: string | null;
