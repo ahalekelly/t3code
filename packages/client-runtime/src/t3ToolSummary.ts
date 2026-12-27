@@ -1061,6 +1061,52 @@ export function summarizeT3ToolCalls(
           );
       break;
     }
+    case "watch-issue": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Watching ${{ count }} issue`,
+                other: part`Watching ${{ count }} issues`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to watch ${{ count }} issue`,
+                other: part`Tried to watch ${{ count }} issues`,
+              },
+            )}`,
+          );
+      break;
+    }
+    case "unwatch-issue": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Stopped watching ${{ count }} issue`,
+                other: part`Stopped watching ${{ count }} issues`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to stop watching ${{ count }} issue`,
+                other: part`Tried to stop watching ${{ count }} issues`,
+              },
+            )}`,
+          );
+      break;
+    }
     case "list-thread-issues": {
       const count = selected.length;
       if (count === 1) {
