@@ -390,7 +390,7 @@ describe("providerMaintenanceRunner", () => {
       );
       yield* sweep;
       yield* settings.updateSettings({ autoUpdateProviders: true });
-      // Seeing the release starts its one-day wait.
+      // Seeing the release starts its wait.
       yield* sweep;
       yield* TestClock.adjust("1 day");
       yield* sql`INSERT INTO orchestration_v2_projection_runs
@@ -426,7 +426,7 @@ describe("providerMaintenanceRunner", () => {
       yield* sweep;
       assert.deepStrictEqual(installed, ["native-agent", "native-agent"]);
 
-      // A newer release waits its own day, and the older release's failure is not its retry.
+      // A newer release waits its own 20 hours, and the older release's failure is not its retry.
       const advise = (latestVersion: string) =>
         Ref.update(providersRef, (providers) =>
           providers.map((provider) =>
@@ -451,7 +451,7 @@ describe("providerMaintenanceRunner", () => {
       yield* TestClock.adjust("1 day");
       yield* sweep;
       assert.strictEqual(installed.length, 4);
-      // The older release coming back as the latest starts its day again.
+      // The older release coming back as the latest starts its wait again.
       yield* advise("1.0.0");
       yield* TestClock.adjust("1 day");
       yield* sweep;
@@ -494,7 +494,7 @@ describe("providerMaintenanceRunner", () => {
     );
   });
 
-  it.effect("a release's one-day wait survives a server restart", () => {
+  it.effect("a release's 20-hour wait survives a server restart", () => {
     const installed: string[] = [];
     return Effect.gen(function* () {
       const { registry } = yield* makeRegistry({
@@ -513,8 +513,10 @@ describe("providerMaintenanceRunner", () => {
         Effect.provideService(ProviderMaintenanceRunner.ProviderMaintenanceRunner, runner),
       );
       yield* firstSweepAfterStart;
+      yield* TestClock.adjust("19 hours");
+      yield* firstSweepAfterStart;
       assert.deepStrictEqual(installed, []);
-      yield* TestClock.adjust("1 day");
+      yield* TestClock.adjust("1 hour");
       yield* firstSweepAfterStart;
       assert.deepStrictEqual(installed, ["native-agent"]);
     }).pipe(
