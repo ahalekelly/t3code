@@ -3171,16 +3171,17 @@ it.each([false, true])(
     const ids = rows.map((row) => row.id);
     expect(ids.filter((id) => id.startsWith("turn-fold:"))).toEqual(["turn-fold:initial"]);
     expect(ids).toContain("monitor-notice");
-    for (const hidden of ["launch-tools", "launched", "wake-a", "read-a"]) {
+    for (const hidden of ["launch-tools", "launched", "read-a"]) {
       expect(ids).not.toContain(hidden);
     }
+    // Each wake's notice says what brought the agent back.
+    expect(ids).toContain("wake-a");
+    expect(ids).toContain("wake-b");
     if (isWorking) {
-      // The wake still answering stays itemized; the reply before it stays in view.
+      // The reply before the wake still answering stays in view.
       expect(ids).toContain("ack-a");
-      expect(ids).toContain("wake-b");
     } else {
       expect(ids).not.toContain("ack-a");
-      expect(ids).not.toContain("wake-b");
       expect(ids).toContain("summary");
       expect(rows.find((row) => row.id === "turn-fold:initial")).toMatchObject({
         label: "Worked for 14s",
