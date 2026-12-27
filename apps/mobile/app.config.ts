@@ -554,6 +554,8 @@ const config: ExpoConfig = {
           .slice(1)
       : undefined,
     iosPushEnabled: !isIosPersonalBuild,
+    // Set only on personal builds, whose servers push to Apple themselves instead of through T3 Connect.
+    iosPersonalTeam: isIosPersonalBuild ? personalTeam : undefined,
     relay: {
       url: repoEnv.T3CODE_RELAY_URL ?? null,
     },
