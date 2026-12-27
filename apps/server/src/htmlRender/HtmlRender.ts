@@ -38,6 +38,7 @@ import { makeIsServerInternalPath } from "../auth/serverInternalPaths.ts";
 import { resolveRootCliCommand } from "../cli/invocation.ts";
 import * as ServerConfig from "../config.ts";
 import { decodeHtmlAttribute } from "../project/ProjectFaviconResolver.ts";
+import { isWithinRoot } from "../workspace/KnownWorkspaces.ts";
 import * as HeadlessChrome from "./headlessChrome.ts";
 import * as ThreadViewers from "../orchestration-v2/ThreadViewers.ts";
 import * as PreviewBrowser from "../preview/PreviewBrowser.ts";
@@ -94,6 +95,16 @@ export class HtmlRenderLocalImagesDeniedError extends Schema.TaggedError<HtmlRen
 ) {
   override get message(): string {
     return `Embed these images as data: URIs instead of local paths: ${this.paths.join(", ")}. Only full-access threads may pass a local image path.`;
+  }
+}
+
+export class HtmlRenderFileOutsideRootsError extends Schema.TaggedError<HtmlRenderFileOutsideRootsError>()(
+  "HtmlRenderFileOutsideRootsError",
+  { path: Schema.String, roots: Schema.Array(Schema.String) },
+) {
+  override get message(): string {
+    const roots = this.roots.length === 0 ? "" : ` under ${this.roots.join(" or ")}`;
+    return `${this.path} is outside this thread's workspace and temp directory. Write the page${roots}, or pass html instead.`;
   }
 }
 
@@ -212,6 +223,9 @@ export type HtmlRenderPrepareError =
 
 export type HtmlRenderSource = { readonly html: string } | { readonly path: string };
 
+/** Files the server may read for the caller: anywhere, or only page files under `roots`. */
+export type HtmlRenderFileAccess = "anywhere" | { readonly roots: ReadonlyArray<string> };
+
 export interface HtmlPreview {
   readonly png: string;
   readonly width: number;
@@ -224,23 +238,23 @@ export interface HtmlPreview {
 export class HtmlRender extends Context.Service<
   HtmlRender,
   {
-    /** `localImages`: whether the caller may have local image files read for it. */
     readonly prepare: (
       html: string,
-      localImages: boolean,
+      fileAccess: HtmlRenderFileAccess,
     ) => Effect.Effect<string, HtmlRenderPrepareError>;
     readonly publish: (
       input: HtmlRenderSource & {
         readonly threadId: ThreadId;
         readonly title: string;
         readonly height: number;
-        readonly localImages: boolean;
+        readonly fileAccess: HtmlRenderFileAccess;
       },
     ) => Effect.Effect<
       HtmlRenderReference,
       | HtmlRenderFileError
       | HtmlRenderFileNotFoundError
       | HtmlRenderFileTooLargeError
+      | HtmlRenderFileOutsideRootsError
       | HtmlRenderPrepareError
       | HtmlRenderStoreError
     >;
@@ -249,13 +263,14 @@ export class HtmlRender extends Context.Service<
         readonly threadId?: ThreadId | undefined;
         readonly width?: number | undefined;
         readonly appearance?: ThemeAppearance | undefined;
-        readonly localImages: boolean;
+        readonly fileAccess: HtmlRenderFileAccess;
       },
     ) => Effect.Effect<
       HtmlPreview,
       | HtmlRenderFileError
       | HtmlRenderFileNotFoundError
       | HtmlRenderFileTooLargeError
+      | HtmlRenderFileOutsideRootsError
       | Exclude<HtmlRenderPrepareError, HtmlRenderImagesNotFoundError>
       | PreviewBrowser.PreviewBrowserInstallError
       | PreviewBrowser.PreviewBrowserInstallingError
@@ -637,12 +652,32 @@ const make = Effect.gen(function* () {
     ),
   );
 
-  const readPageFile = Effect.fn("HtmlRender.readPageFile")(function* (filePath: string) {
+  const isWithinRoots = Effect.fn("HtmlRender.isWithinRoots")(function* (
+    realPath: string,
+    roots: ReadonlyArray<string>,
+  ) {
+    for (const root of roots) {
+      const realRoot = yield* fileSystem.realPath(root).pipe(Effect.option);
+      if (Option.isSome(realRoot) && isWithinRoot(path, realPath, realRoot.value)) return true;
+    }
+    return false;
+  });
+
+  const readPageFile = Effect.fn("HtmlRender.readPageFile")(function* (
+    filePath: string,
+    fileAccess: HtmlRenderFileAccess,
+  ) {
     const unreadable = new HtmlRenderFileError({ path: filePath });
     const [primary, fallback] = filePathCandidatesFor(filePath).filter((candidate) =>
       path.isAbsolute(candidate),
     );
     if (primary === undefined) return yield* unreadable;
+    const roots = fileAccess === "anywhere" ? undefined : fileAccess.roots;
+    const outside = new HtmlRenderFileOutsideRootsError({ path: filePath, roots: roots ?? [] });
+    // Refuse a path outside the roots before touching it, so its existence stays private.
+    if (roots !== undefined && !roots.some((root) => isWithinRoot(path, primary, root))) {
+      return yield* outside;
+    }
     // Check the resolved file, so a symlink named .html cannot reach another file.
     const realPath = yield* fileSystem.realPath(primary).pipe(
       Effect.catchIf(
@@ -662,6 +697,9 @@ const make = Effect.gen(function* () {
     );
     if (!HTML_FILE_EXTENSION.test(realPath) || (yield* isServerInternalPath(realPath))) {
       return yield* unreadable;
+    }
+    if (roots !== undefined && !(yield* isWithinRoots(realPath, roots))) {
+      return yield* outside;
     }
     // Open without following links and recheck the path, so a link or FIFO swapped in is refused.
     const html = yield* Effect.scoped(
@@ -697,18 +735,21 @@ const make = Effect.gen(function* () {
     return HTML_DOCUMENT_START.test(html) ? html : yield* unreadable;
   });
 
-  const readSource = (input: HtmlRenderSource) =>
-    "path" in input ? readPageFile(input.path) : Effect.succeed(input.html);
+  const readSource = (input: HtmlRenderSource & { readonly fileAccess: HtmlRenderFileAccess }) =>
+    "path" in input ? readPageFile(input.path, input.fileAccess) : Effect.succeed(input.html);
 
   // The bootstrap goes in first so its head scan never runs over inlined image data.
-  const inline = (html: string, localImages: boolean) =>
-    inlineLocalImages(injectHtmlRenderBootstrap(html), localImages).pipe(
+  const inline = (html: string, fileAccess: HtmlRenderFileAccess) =>
+    inlineLocalImages(injectHtmlRenderBootstrap(html), fileAccess === "anywhere").pipe(
       Effect.provideContext(services),
     );
 
-  const prepare = Effect.fn("HtmlRender.prepare")(function* (html: string, localImages: boolean) {
+  const prepare = Effect.fn("HtmlRender.prepare")(function* (
+    html: string,
+    fileAccess: HtmlRenderFileAccess,
+  ) {
     yield* rejectViewportHeight(html);
-    const inlined = yield* inline(html, localImages);
+    const inlined = yield* inline(html, fileAccess);
     if (inlined.missing.length > 0) {
       return yield* new HtmlRenderImagesNotFoundError({ paths: inlined.missing });
     }
@@ -720,11 +761,11 @@ const make = Effect.gen(function* () {
       readonly threadId: ThreadId;
       readonly title: string;
       readonly height: number;
-      readonly localImages: boolean;
+      readonly fileAccess: HtmlRenderFileAccess;
     },
   ) {
     const source = yield* readSource(input);
-    const html = yield* prepare(source, input.localImages);
+    const html = yield* prepare(source, input.fileAccess);
     // The `-html` id suffix makes the asset route serve it as a sandboxed text/html document.
     const attachmentId = createAttachmentId(input.threadId, "html");
     const filePath =
@@ -794,7 +835,7 @@ const make = Effect.gen(function* () {
       readonly threadId?: ThreadId | undefined;
       readonly width?: number | undefined;
       readonly appearance?: ThemeAppearance | undefined;
-      readonly localImages: boolean;
+      readonly fileAccess: HtmlRenderFileAccess;
     },
   ) {
     const width = Math.min(
@@ -806,7 +847,7 @@ const make = Effect.gen(function* () {
     const appearance = input.appearance ?? viewerTheme?.appearance ?? "dark";
     const source = yield* readSource(input);
     yield* rejectViewportHeight(source);
-    const inlined = yield* inline(source, input.localImages);
+    const inlined = yield* inline(source, input.fileAccess);
     const executable = yield* previewBrowser.executable;
     const baseTheme = htmlRenderTheme(
       appearance === "light" ? T3_CODE_LIGHT_THEME_COLORS : T3_CODE_DARK_THEME_COLORS,

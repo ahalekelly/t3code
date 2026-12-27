@@ -68,22 +68,22 @@ describe("HtmlRender", () => {
         `<math><annotation-xml encoding="application/xml" title='Example encoding="text/html"'><title/></annotation-xml></math><img src="${png}">`,
         `<svg><mi><title/></mi></svg><img src="${png}">`,
       ]) {
-        const error = yield* htmlRender.prepare(html, false).pipe(Effect.flip);
+        const error = yield* htmlRender.prepare(html, { roots: [] }).pipe(Effect.flip);
         expect(error._tag, html).toBe("HtmlRenderLocalImagesDeniedError");
       }
-      yield* htmlRender.prepare(`<div title="Saved to '/t3-missing/a.png'"></div>`, false);
-      yield* htmlRender.prepare(`<${"a".repeat(1_000_000)}<p>`, false);
+      yield* htmlRender.prepare(`<div title="Saved to '/t3-missing/a.png'"></div>`, { roots: [] });
+      yield* htmlRender.prepare(`<${"a".repeat(1_000_000)}<p>`, { roots: [] });
       yield* htmlRender.prepare(
         `<svg><foreignObject><textarea>Example: <style></textarea><p>Saved "${png}"</p></foreignObject></svg>`,
-        false,
+        { roots: [] },
       );
       yield* htmlRender.prepare(
         `<title>Saved "${png}"</title><textarea>Saved "${png}" and '/t3-missing/a.png'</textarea><plaintext>Saved "${png}"`,
-        false,
+        { roots: [] },
       );
       yield* htmlRender.prepare(
         `<svg><foreignObject><textarea/>Example: <img src="${png}"></textarea></foreignObject></svg>`,
-        false,
+        { roots: [] },
       );
     }).pipe(Effect.provide(layerTest)),
   );
@@ -138,7 +138,7 @@ describe("HtmlRender", () => {
           ...kept.map((src) => `<img src="${src}">`),
           "</body></html>",
         ].join(""),
-        true,
+        "anywhere",
       );
 
       const pngUri = `data:image/png;base64,${Base64.encode(PNG_BYTES)}`;
@@ -211,37 +211,37 @@ describe("HtmlRender", () => {
         `<main style="--a:&quot;'&quot;;height:100vh;--b:&quot;'&quot;">x</main>`,
         `<script>document.write("<style>" + 'main{height:100vh}' + "</style>");</script>`,
       ]) {
-        const error = yield* htmlRender.prepare(page, true).pipe(Effect.flip);
+        const error = yield* htmlRender.prepare(page, "anywhere").pipe(Effect.flip);
         expect(error).toBeInstanceOf(HtmlRender.HtmlRenderViewportHeightError);
       }
       yield* htmlRender.prepare(
         '<style>main{width:100vw;height:320px}</style><img src="data:image/png;base64,AB1vh+2vh/3vhC"><div style="background:url(&quot;data:image/png;base64,AB1vh+2vh/3vhC&quot;)"></div>',
-        true,
+        "anywhere",
       );
       yield* htmlRender.prepare(
         '<style>.h-100vmax,.min-h-100vb,.h\\+100vh,.h\\/100vh{height:200px}</style><main class="h-100vmax">hi</main>',
-        true,
+        "anywhere",
       );
       yield* htmlRender.prepare(
         "<p>Avoid 100vh here.</p><!-- <div style=\"height:100vh\"></div> --><script>const unit = '100vh';</script>",
-        true,
+        "anywhere",
       );
       yield* htmlRender.prepare(
         "<!doctype html><html><body><style-guide><p>Avoid 100vh here.</p></style-guide></body></html>",
-        true,
+        "anywhere",
       );
       yield* htmlRender.prepare(
         "<style-guide title=\"Example style='height:100vh'\">ok</style-guide>",
-        true,
+        "anywhere",
       );
       yield* htmlRender.prepare(
         "<script>const markup = '<!-- <div style=\"height:100vh\"></div> -->';</script>",
-        true,
+        "anywhere",
       );
-      yield* htmlRender.prepare(`<style>${"1".repeat(200_000)}vx</style>`, true);
+      yield* htmlRender.prepare(`<style>${"1".repeat(200_000)}vx</style>`, "anywhere");
       yield* htmlRender.prepare(
         `<style>p::after{content:"\\"100vh\\""}</style><p>Unit: </p>`,
-        true,
+        "anywhere",
       );
     }).pipe(Effect.provide(layerTest)),
   );
@@ -277,7 +277,7 @@ describe("HtmlRender", () => {
       const error = yield* htmlRender
         .prepare(
           `<img title="<!--" src="${missing}"><img src="${missingSvg}#svgView(viewBox(0,0,64,64))"><img src='${folder}'><img src="C:\\nope\\shot.webp"><img src="${secret}"><img src="${report}"><img src="${config}"><img src="${stalling}"><img src="${unclosed}"><img src="${upper}"><img src="${longer}"><img src="/%2Fattacker/share/shot.png">`,
-          true,
+          "anywhere",
         )
         .pipe(Effect.flip);
 
@@ -318,7 +318,7 @@ describe("HtmlRender", () => {
       yield* mcpSessions.set(session);
 
       const reference = yield* htmlRender.publish({
-        localImages: true,
+        fileAccess: "anywhere",
         threadId,
         html: `<p>Quarterly revenue</p>${" ".repeat(8_000)}`,
         title: "  Revenue  ",
@@ -353,27 +353,27 @@ describe("HtmlRender", () => {
       ).toBe(undefined);
       expect(yield* mcpSessions.takeHtmlRender(threadId, page)).toEqual(reference);
       expect(yield* mcpSessions.takeHtmlRender(threadId, page)).toBe(undefined);
-      const reused = yield* htmlRender.publish({ localImages: true, threadId, ...page });
+      const reused = yield* htmlRender.publish({ fileAccess: "anywhere", threadId, ...page });
       yield* mcpSessions.set({ ...session, browserToolsAvailable: true });
       expect(yield* mcpSessions.takeHtmlRender(threadId, page)).toEqual(reused);
-      const first = yield* htmlRender.publish({ localImages: true, threadId, ...page });
-      const second = yield* htmlRender.publish({ localImages: true, threadId, ...page });
+      const first = yield* htmlRender.publish({ fileAccess: "anywhere", threadId, ...page });
+      const second = yield* htmlRender.publish({ fileAccess: "anywhere", threadId, ...page });
       expect(yield* mcpSessions.takeHtmlRender(threadId, page)).toEqual(first);
       expect(yield* mcpSessions.takeHtmlRender(threadId, page)).toEqual(second);
       expect(yield* mcpSessions.takeHtmlRender(threadId, page)).toBe(undefined);
 
-      yield* htmlRender.publish({ localImages: true, threadId, ...page });
+      yield* htmlRender.publish({ fileAccess: "anywhere", threadId, ...page });
       yield* mcpSessions.set({
         ...session,
         providerSessionId: "replacement-credential",
         providerInstanceId: ProviderInstanceId.make("antigravity"),
         authorizationHeader: "Bearer replacement-token",
       });
-      const replacement = yield* htmlRender.publish({ localImages: true, threadId, ...page });
+      const replacement = yield* htmlRender.publish({ fileAccess: "anywhere", threadId, ...page });
       expect(yield* mcpSessions.takeHtmlRender(threadId, page)).toEqual(replacement);
       expect(yield* mcpSessions.takeHtmlRender(threadId, page)).toBe(undefined);
       // Clearing the thread's MCP session drops the pages it kept.
-      yield* htmlRender.publish({ localImages: true, threadId, ...page });
+      yield* htmlRender.publish({ fileAccess: "anywhere", threadId, ...page });
       yield* mcpSessions.clear(threadId);
       expect(yield* mcpSessions.takeHtmlRender(threadId, page)).toBe(undefined);
     }).pipe(Effect.provide(layerTest)),
@@ -392,11 +392,15 @@ describe("HtmlRender", () => {
       yield* fileSystem.writeFileString(file, "<!doctype html><p>First draft</p>");
       const page = { path: file, title: "Report", height: 300 };
 
-      const first = yield* htmlRender.publish({ localImages: true, threadId, ...page });
+      const first = yield* htmlRender.publish({ fileAccess: "anywhere", threadId, ...page });
       yield* fileSystem.writeFileString(file, "<!doctype html><p>Second draft</p>");
-      const second = yield* htmlRender.publish({ localImages: true, threadId, ...page });
+      const second = yield* htmlRender.publish({ fileAccess: "anywhere", threadId, ...page });
       const inline = { html: "<!doctype html><p>First draft</p>", title: "Report", height: 300 };
-      const inlineReference = yield* htmlRender.publish({ localImages: true, threadId, ...inline });
+      const inlineReference = yield* htmlRender.publish({
+        fileAccess: "anywhere",
+        threadId,
+        ...inline,
+      });
 
       const stored = yield* fileSystem.readFileString(
         resolveAttachmentPathById({
@@ -453,7 +457,7 @@ describe("HtmlRender", () => {
         internal,
       ]) {
         const error = yield* htmlRender
-          .publish({ localImages: true, threadId, path: file, title: "X", height: 200 })
+          .publish({ fileAccess: "anywhere", threadId, path: file, title: "X", height: 200 })
           .pipe(Effect.flip);
         expect(error, file).toBeInstanceOf(HtmlRender.HtmlRenderFileError);
       }
@@ -461,7 +465,7 @@ describe("HtmlRender", () => {
       yield* fileSystem.writeFileString(huge, "");
       yield* fileSystem.truncate(huge, 25 * 1024 * 1024 + 1);
       const tooLarge = yield* htmlRender
-        .publish({ localImages: true, threadId, path: huge, title: "X", height: 200 })
+        .publish({ fileAccess: "anywhere", threadId, path: huge, title: "X", height: 200 })
         .pipe(Effect.flip);
       expect(tooLarge).toBeInstanceOf(HtmlRender.HtmlRenderFileTooLargeError);
       expect(tooLarge.message).toBe(`${huge} is 25.1 MiB; a page must be at most 25.0 MiB.`);
@@ -481,7 +485,7 @@ describe("HtmlRender", () => {
 
       const publish = (file: string) =>
         htmlRender
-          .publish({ localImages: true, threadId, path: file, title: "X", height: 200 })
+          .publish({ fileAccess: "anywhere", threadId, path: file, title: "X", height: 200 })
           .pipe(Effect.flip);
       const missingError = yield* publish(missing);
       const fragmentError = yield* publish(fragment);
@@ -504,7 +508,7 @@ describe("HtmlRender", () => {
 
       const error = yield* htmlRender
         .publish({
-          localImages: true,
+          fileAccess: "anywhere",
           threadId: ThreadId.make("thread-html-path-link"),
           path: symlinked,
           title: "X",
@@ -530,7 +534,7 @@ describe("HtmlRender", () => {
         const secretUrl = NodeURL.pathToFileURL(secret).href;
 
         const preview = yield* htmlRender.preview({
-          localImages: true,
+          fileAccess: "anywhere",
           html: [
             `<script src="${secretUrl}"></script>`,
             `<iframe src="${secretUrl}" onload="console.log('frame loaded')"></iframe>`,
@@ -552,7 +556,7 @@ describe("HtmlRender", () => {
       yield* Effect.gen(function* () {
         const htmlRender = yield* HtmlRender.HtmlRender;
         const preview = yield* htmlRender.preview({
-          localImages: true,
+          fileAccess: "anywhere",
           html: `<script>
             console.log("%c Loaded", "color: green; font-weight: bold");
             console.error("Invalid DOM property '%s'. Did you mean '%s'?%s", "class", "className", " at ul");
@@ -613,7 +617,7 @@ describe("HtmlRender", () => {
       yield* Effect.gen(function* () {
         const htmlRender = yield* HtmlRender.HtmlRender;
         yield* htmlRender.preview({
-          localImages: true,
+          fileAccess: "anywhere",
           html: [
             `<img src="${origin}/x.png"><iframe src="${origin}/"></iframe>`,
             `<script type="speculationrules">{"prefetch":[{"source":"list","urls":["${origin}/prefetch"]}]}</script>`,
@@ -653,7 +657,7 @@ describe("HtmlRender", () => {
       yield* fileSystem.writeFileString(longUnicodePage, html);
       for (const pageRef of [page, pageFileUrl, NodeURL.pathToFileURL(longUnicodePage).href]) {
         const published = yield* htmlRender.publish({
-          localImages: true,
+          fileAccess: "anywhere",
           threadId,
           path: pageRef,
           title: "Spaced Report",
@@ -670,7 +674,7 @@ describe("HtmlRender", () => {
       }
 
       const uncHtml = `<img src="file:///\\server/share/a.png">`;
-      expect(yield* htmlRender.prepare(uncHtml, true)).toContain(uncHtml);
+      expect(yield* htmlRender.prepare(uncHtml, "anywhere")).toContain(uncHtml);
     }).pipe(Effect.provide(layerTest)),
   );
 
@@ -687,7 +691,7 @@ describe("HtmlRender", () => {
 
       const prepared = yield* htmlRender.prepare(
         `<img src="${NodeURL.pathToFileURL(spaced).href}">`,
-        true,
+        "anywhere",
       );
       expect(prepared).toContain(`<img src="data:image/png;base64,${Base64.encode(PNG_BYTES)}">`);
     }).pipe(Effect.provide(layerTest)),
