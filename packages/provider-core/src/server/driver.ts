@@ -70,6 +70,8 @@ export interface ProviderInstance {
    * requested. The stream must end when the instance is torn down.
    */
   readonly workspaceRescans?: Stream.Stream<string>;
+  /** Where the provider's sandbox points the agent's temp files for a session in `cwd`. */
+  readonly tempDirectoryForCwd?: (cwd: string) => string | undefined;
   readonly refreshModels?: () => Effect.Effect<void, ProviderDriverError>;
   readonly invalidateCaches?: Effect.Effect<void>;
   /** Stops idle processes T3 keeps running from the binary an update is about to replace. */
