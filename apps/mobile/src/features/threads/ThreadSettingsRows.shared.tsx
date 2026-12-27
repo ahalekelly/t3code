@@ -1,4 +1,5 @@
-import { useGT } from "gt-react-native";
+import { latestModelLabel } from "@t3tools/client-runtime/contract-labels";
+import { useGT, useMessages } from "gt-react-native";
 import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { ProviderIcon, ProviderInstanceIcon } from "../../components/ProviderIcon";
@@ -30,6 +31,8 @@ export function ModelRowContent(
     },
 ) {
   const gt = useGT();
+  const m = useMessages();
+  const modelLabel = latestModelLabel(props.option.slug, m) ?? props.option.label;
   const badge = props.option.providerBadge;
   const disabled =
     props.option.isUnavailable === true || (props.option.isHidden === true && !props.selected);
@@ -45,7 +48,7 @@ export function ModelRowContent(
     >
       <Pressable
         accessibilityLabel={[
-          props.option.label,
+          modelLabel,
           props.showProvider ? props.option.providerLabel : null,
           props.option.subtitle,
           props.option.notice,
@@ -93,7 +96,7 @@ export function ModelRowContent(
               )}
               numberOfLines={2}
             >
-              {props.option.label}
+              {modelLabel}
             </Text>
             {props.option.isDefault ? (
               <View className="rounded-md bg-foreground/[0.07] px-1.5 py-0.5">
@@ -137,8 +140,8 @@ export function ModelRowContent(
       <Pressable
         accessibilityLabel={
           props.isFavorite
-            ? gt`Remove from favorites: ${{ provider: props.option.providerLabel }}, ${{ model: props.option.label }}`
-            : gt`Add to favorites: ${{ provider: props.option.providerLabel }}, ${{ model: props.option.label }}`
+            ? gt`Remove from favorites: ${{ provider: props.option.providerLabel }}, ${{ model: modelLabel }}`
+            : gt`Add to favorites: ${{ provider: props.option.providerLabel }}, ${{ model: modelLabel }}`
         }
         accessibilityRole="button"
         accessibilityState={{ disabled: !props.favoritesLoaded, selected: props.isFavorite }}
