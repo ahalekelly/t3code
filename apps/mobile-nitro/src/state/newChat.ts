@@ -9,7 +9,10 @@ import {
   ProjectId,
   ThreadId,
 } from "@t3tools/contracts/baseSchemas";
-import type { OrchestrationMessageContext } from "@t3tools/contracts/composerContext";
+import {
+  type OrchestrationMessageContext,
+  withMessageDictation,
+} from "@t3tools/contracts/composerContext";
 import type { ScopedProjectRef, ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
@@ -437,7 +440,10 @@ export async function startNewChat(input: {
     messageId: MessageId.make(randomUUID()),
     commandId: CommandId.make(randomUUID()),
     text: chips.text,
-    ...(records.length > 0 ? { context: { version: 1 as const, records } } : {}),
+    context: withMessageDictation(
+      records.length > 0 ? { version: 1, records } : undefined,
+      input.mentions?.dictated === true,
+    ),
     ...(workspaceMode === "worktree" && draft.pullRequestReference
       ? { pullRequestReference: draft.pullRequestReference }
       : {}),

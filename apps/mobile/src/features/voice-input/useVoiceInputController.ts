@@ -1,6 +1,9 @@
 import { StackActions, useFocusEffect, useRoute } from "@react-navigation/native";
-import { useAtomValue } from "@effect/atom-react";
-import { useCallback, useEffect, useRef } from "react";
+import { RegistryContext, useAtomValue } from "@effect/atom-react";
+import { useCallback, useContext, useEffect, useRef } from "react";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ServerSettings } from "@t3tools/contracts/settings";
 import {
   voiceInputBlocksSubmission,
   type VoiceInputState,
@@ -12,14 +15,28 @@ import { isNewTaskDraftKey } from "../../state/new-task-draft-key";
 import { selectedIssueKeyOf } from "../issues/issueParams";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { useGlobalVoiceInput, voiceInputAvailableAtom } from "./VoiceInputProvider";
+import { speechThreadTerms } from "@t3tools/shared/speech";
+import { environmentThreadDetails } from "../../state/threads";
 import { prewarmVoiceDestination, voicePrewarmConnectionAtom } from "./voiceDestination";
-import { createVoiceInputTarget, type VoiceInputTarget } from "./voiceInputSession";
+import {
+  createVoiceInputTarget,
+  projectSpeechVocabulary,
+  type VoiceInputTarget,
+} from "./voiceInputSession";
 
 const IDLE_STATE: VoiceInputState = { phase: "idle", error: null, errorAction: null };
 
 export function useVoiceInputController(input: {
   readonly ownerKey: string | null;
   readonly label: string;
+  /** The project the draft belongs to; its dictionary biases recognition. */
+  readonly project: {
+    readonly settings: ServerSettings;
+    readonly id: ProjectId;
+    readonly title: string;
+  } | null;
+  /** The thread being replied to; terms from its recent messages bias recognition. */
+  readonly threadRef: ScopedThreadRef | null;
   readonly readDraftMessage: () => string | null;
   readonly waitForDraft?: VoiceInputTarget["waitForDraft"];
   readonly readResetGeneration?: () => number;
@@ -34,6 +51,7 @@ export function useVoiceInputController(input: {
   const global = useGlobalVoiceInput();
   const { session } = global;
   const route = useRoute();
+  const registry = useContext(RegistryContext);
   const latestInput = useRef(input);
   // oxlint-disable-next-line react/refs -- Transcription finishes asynchronously and must reach the composer's current selection setter, not the one captured at start.
   latestInput.current = input;
@@ -67,6 +85,11 @@ export function useVoiceInputController(input: {
       !session.getSnapshot().focusedOwners.has(ownerKey)
     )
       return;
+    const threadTerms = captured.threadRef
+      ? speechThreadTerms(
+          registry.get(environmentThreadDetails.visibleTurnItemsAtom(captured.threadRef)),
+        )
+      : [];
     const ownsDraft = () => mounted.current && latestInput.current.ownerKey === ownerKey;
     void session.start({
       ...createVoiceInputTarget(
@@ -85,6 +108,9 @@ export function useVoiceInputController(input: {
       waitForDraft: captured.waitForDraft,
       label: captured.label,
       recordingHandler: captured.recordingHandler ?? null,
+      ...(captured.project
+        ? { vocabulary: projectSpeechVocabulary(captured.project, threadTerms) }
+        : {}),
       open: () => {
         // The inspector's private stack can still report its thread after the pane closes.
         const root = rootNavigationRef.getRootState();
@@ -121,7 +147,7 @@ export function useVoiceInputController(input: {
         rootNavigationRef.dispatch(StackActions.push(route.name, params));
       },
     });
-  }, [input.ownerKey, route.key, route.name, route.params, session]);
+  }, [input.ownerKey, route.key, route.name, route.params, registry, session]);
   const owns = global.ownerKey === input.ownerKey;
   const globalNote = !global.ownerFocused && global.state.errorCode === "no-speech";
   const state = owns && !globalNote ? global.state : IDLE_STATE;
@@ -159,6 +185,8 @@ export function useVoiceInputController(input: {
     blocksSubmission: isBusy,
     start,
     stop: global.stop,
+    canTranscribeAgain: owns && global.canTranscribeAgain,
+    transcribeAgain: global.transcribeAgain,
     cancel: global.cancel,
     discard: useCallback(() => session.cancel(input.ownerKey), [session, input.ownerKey]),
     sendPending,
