@@ -1,3 +1,6 @@
+import * as NodeOS from "node:os";
+
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import {
   CommandId,
@@ -71,6 +74,8 @@ import * as EnvironmentHandlers from "./environment/handlers.ts";
 const environmentId = EnvironmentId.make("mcp-core-environment");
 const threadId = ThreadId.make("mcp-core-thread");
 const fullAccessThreadId = ThreadId.make("mcp-core-full-access-thread");
+const worktreeThreadId = ThreadId.make("mcp-core-worktree-thread");
+const worktreePath = `${NodeOS.tmpdir()}/t3-mcp-html-worktree-${process.pid}`;
 
 const declaredFailure = (result: McpSchema.CallToolResult) => {
   const text = result.content[0];
@@ -312,7 +317,7 @@ it.effect("returns an HTML render reference that Codex and Claude tool rows both
     expect(
       htmlRenderFromToolItem({ toolName: "mcp__t3-code__html_render", output: result.content }),
     ).toEqual(reference);
-    // Only a full-access thread may have the server read a file for it.
+    // Only a full-access thread may have the server read a file outside its workspace.
     const byPath = (name: string, caller: McpInvocationContext.McpInvocationScope, html?: string) =>
       server
         .callTool({
@@ -331,7 +336,7 @@ it.effect("returns an HTML render reference that Codex and Claude tool rows both
         );
     const fullAccess = { ...scope, thread: { ...scope.thread!, threadId: fullAccessThreadId } };
     for (const name of ["html_preview", "html_render"]) {
-      expect(yield* byPath(name, scope), name).toContain("only full-access threads");
+      expect(yield* byPath(name, scope), name).toContain("outside this thread's workspace");
       expect(yield* byPath(name, fullAccess), name).toContain("does not exist");
       // A blank html beside a path is not a second page.
       expect(yield* byPath(name, fullAccess, " "), name).toContain("does not exist");
@@ -371,9 +376,41 @@ it.effect("returns an HTML render reference that Codex and Claude tool rows both
     expect(yield* withLocalImage("html_render", fullAccess, localImagePages[0]!)).toContain(
       "could not be read: /t3-missing-dir/private.png",
     );
+    // A supervised thread may pass a page in its own worktree, but not a link out of it.
+    const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const outsideDir = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-mcp-html-out-" });
+    yield* Effect.acquireRelease(fileSystem.makeDirectory(worktreePath, { recursive: true }), () =>
+      fileSystem.remove(worktreePath, { recursive: true }).pipe(Effect.ignore),
+    );
+    const page = path.join(worktreePath, "revenue.html");
+    const outsidePage = path.join(outsideDir, "outside.html");
+    const linkedPage = path.join(worktreePath, "linked.html");
+    yield* fileSystem.writeFileString(page, "<!doctype html><p>Revenue</p>");
+    yield* fileSystem.writeFileString(outsidePage, "<!doctype html><p>Outside</p>");
+    yield* fileSystem.symlink(outsidePage, linkedPage);
+    const renderFromWorktree = (pagePath: string) =>
+      server
+        .callTool({
+          name: "html_render",
+          arguments: { path: pagePath, title: "Revenue", height: 240 },
+        })
+        .pipe(
+          Effect.provideService(McpInvocationContext.McpInvocationContext, {
+            ...scope,
+            thread: { ...scope.thread!, threadId: worktreeThreadId },
+          }),
+          Effect.provideService(McpSchema.McpServerClient, client),
+        );
+    expect((yield* renderFromWorktree(page)).isError).not.toBe(true);
+    expect(JSON.stringify((yield* renderFromWorktree(linkedPage)).content)).toContain(
+      "outside this thread's workspace",
+    );
   }).pipe(
+    Effect.scoped,
     Effect.provide(
       McpHttpServer.layerHtmlToolkit.pipe(
+        Layer.provideMerge(NodeServices.layer),
         Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
         Layer.provide(McpProviderSessions.layer),
         Layer.provide(ThreadViewers.layer),
@@ -390,6 +427,13 @@ it.effect("returns an HTML render reference that Codex and Claude tool rows both
                 runtimeMode: "full-access",
                 activeRunId: RunId.make("mcp-core-full-run"),
               }),
+              {
+                ...McpToolAccessTestkit.liveThreadShell(worktreeThreadId, {
+                  runtimeMode: "approval-required",
+                  activeRunId: RunId.make("mcp-core-worktree-run"),
+                }),
+                worktreePath,
+              },
             ],
           }),
         ),
