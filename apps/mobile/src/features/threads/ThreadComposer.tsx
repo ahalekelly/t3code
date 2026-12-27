@@ -1,4 +1,5 @@
 import { leadingBoundary } from "@t3tools/client-runtime/composer-editor/inline-context-references";
+import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
 import type { ComposerTextPaste } from "../../native/T3ComposerEditor.types";
@@ -72,11 +73,12 @@ import {
   setComposerDraftText,
   composerContextImportsAtom,
   getComposerDraftAfterSelection,
+  composerDraftBusy,
+  composerPendingMediaAtom,
   useComposerDraft,
   useComposerDraftResetGeneration,
   waitForComposerContextImport,
 } from "../../state/use-composer-drafts";
-import { appAtomRegistry } from "../../state/atom-registry";
 import {
   getQueuedRunEdit,
   keptQueuedEditAttachments,
@@ -352,11 +354,13 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   const queuedEdit = props.queuedEdit ?? null;
   const ownsActiveDraft = () =>
     props.isDraft || getQueuedRunEdit(composerOwnerKey)?.runId === queuedEdit?.edit.runId;
+  const pendingMediaCount = useAtomValue(composerPendingMediaAtom)[composerDraftKey] ?? 0;
   const queuedEditAttachments =
     queuedEdit === null ? [] : keptQueuedEditAttachments(queuedEdit.edit, draftContext);
   const hasContent =
     draftMessage.trim().length > 0 ||
     draftAttachments.length > 0 ||
+    pendingMediaCount > 0 ||
     queuedEditAttachments.length > 0;
   const showStopAction = !hasContent && props.canStopThread && queuedEdit === null;
   const onResumeQueue = props.onResumeQueue;
@@ -711,8 +715,9 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
 
   const { pendingImages: pendingNativeImageCount, pendingText: pendingPastedTextAttachmentCount } =
     nativePasteSubmit;
+  const pendingImageCount = pendingNativeImageCount + pendingMediaCount;
   const hasEditingAttachments =
-    queuedEditAttachments.length > 0 || stripAttachments.length > 0 || pendingNativeImageCount > 0;
+    queuedEditAttachments.length > 0 || stripAttachments.length > 0 || pendingImageCount > 0;
   const attachmentBlockReason = composerAttachmentUploadBlockReason(
     {
       environmentId: props.environmentId,
@@ -733,6 +738,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   const canSendAfterDictation =
     (props.canOperateThread || props.connectionState !== "connected") &&
     !contextImports[composerDraftKey] &&
+    pendingMediaCount === 0 &&
     props.interactionLocked !== true &&
     queuedEdit?.saving !== true &&
     sendBlockedReason === null &&
@@ -803,7 +809,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       !flushed ||
       !ownsActiveDraft() ||
       nativePasteSubmit.deferSend(followUp) ||
-      appAtomRegistry.get(composerContextImportsAtom)[composerDraftKey]
+      composerDraftBusy(composerDraftKey)
     ) {
       inFlightThreadIdsRef.current.delete(threadKey);
       return;
@@ -826,7 +832,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         if (
           !ownsActiveDraft() ||
           nativePasteSubmit.isPending() ||
-          appAtomRegistry.get(composerContextImportsAtom)[composerDraftKey] ||
+          composerDraftBusy(composerDraftKey) ||
           draft.text !== draftAtSend.text ||
           draft.attachments.length > 0 ||
           draft.context !== undefined
@@ -927,7 +933,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
           />
         </Animated.View>
       ) : null}
-      {stripAttachments.length > 0 || pendingNativeImageCount > 0 ? (
+      {stripAttachments.length > 0 || pendingImageCount > 0 ? (
         <Animated.View
           className="px-[14px] pb-2.5 pt-2"
           entering={COMPOSER_ATTACHMENT_ENTERING}
@@ -936,7 +942,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
           <ComposerAttachmentStrip
             environmentId={props.environmentId}
             attachments={stripAttachments}
-            pendingImageCount={pendingNativeImageCount}
+            pendingImageCount={pendingImageCount}
             onRemove={isEditorLocked ? () => undefined : props.onRemoveDraftImage}
             onPressPreview={isEditorLocked ? undefined : onPressPreview}
             onPressVideo={isEditorLocked ? undefined : onPressVideo}
@@ -1336,7 +1342,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   }}
                 />
               </Animated.View>
-              {!showAttachmentStrip && stripAttachments.length > 0 ? (
+              {!showAttachmentStrip && (stripAttachments.length > 0 || pendingImageCount > 0) ? (
                 <View className="h-[44px] shrink-0 flex-row items-center gap-1 pl-1">
                   {stripAttachments.slice(0, compactAttachmentLimit).map((attachment) => (
                     <ComposerAttachmentThumbnail
@@ -1350,7 +1356,14 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                       onPressVideo={isEditorLocked ? undefined : onPressVideo}
                     />
                   ))}
-                  {stripAttachments.length > compactAttachmentLimit ? (
+                  {pendingImageCount > 0 ? (
+                    <View
+                      accessibilityLabel={gt`Preparing attachment`}
+                      className="size-[30px] items-center justify-center rounded-lg bg-subtle"
+                    >
+                      <AppActivityIndicator size="small" />
+                    </View>
+                  ) : stripAttachments.length > compactAttachmentLimit ? (
                     <View className="size-[30px] items-center justify-center rounded-lg bg-subtle-strong">
                       <Text className="text-foreground-muted text-2xs font-t3-bold">
                         +{stripAttachments.length - compactAttachmentLimit}
