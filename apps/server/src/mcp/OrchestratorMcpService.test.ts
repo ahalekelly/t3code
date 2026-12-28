@@ -2865,6 +2865,106 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
       ),
   );
 
+  it.effect("runs a task in another project from that project's root", () =>
+    Effect.gen(function* () {
+      const otherProjectId = ProjectId.make("project:mcp-other");
+      const commands: Array<OrchestrationV2ServerCommand> = [];
+      const resolvedIn: Array<string> = [];
+      const task = makeSubagent({
+        id: taskId,
+        threadId: parentThreadId,
+        childThreadId,
+        providerInstanceId: codexInstanceId,
+        model: "gpt-5.4",
+        status: "running",
+      });
+      yield* Effect.gen(function* () {
+        const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+        const delegate = (isolation: "shared" | "worktree", projectId: ProjectId) =>
+          service.delegateTask(scope, {
+            task: "Fix the other project's build.",
+            isolation,
+            mode: "async",
+            target: { projectId },
+            clientRequestId: `other-project-${isolation}-${projectId}`,
+          });
+        yield* delegate("shared", otherProjectId);
+        yield* delegate("worktree", otherProjectId);
+        const [shared, worktree] = commands as ReadonlyArray<{
+          readonly projectId?: ProjectId;
+          readonly workspaceStrategy?: object;
+        }>;
+        assert.strictEqual(shared?.projectId, otherProjectId);
+        assert.isUndefined(shared?.workspaceStrategy);
+        assert.strictEqual(worktree?.projectId, otherProjectId);
+        assert.deepInclude(worktree?.workspaceStrategy, { type: "worktree", baseRef: "other123" });
+        assert.deepStrictEqual(resolvedIn, ["/work/other"]);
+        const missing = yield* delegate("shared", ProjectId.make("project:missing")).pipe(
+          Effect.flip,
+        );
+        assert.include(missing.message, "project:missing was not found");
+      }).pipe(
+        Effect.provide(
+          layerOrchestratorMcp({
+            providers: [
+              providerSnapshot({
+                instanceId: codexInstanceId,
+                driver: ProviderDriverKind.make("codex"),
+                model: "gpt-5.4",
+              }),
+            ],
+            adapterInstanceIds: [codexInstanceId],
+            wrapThreads: (real) =>
+              ThreadManagementService.ThreadManagementService.of({
+                ...real,
+                hasReceipt: () => Effect.succeed(false),
+                getThreadRecords: (threadId) =>
+                  Effect.succeed(
+                    threadId === parentThreadId
+                      ? parentProjection(commands.length > 0 ? [task] : [])
+                      : childProjection,
+                  ),
+                dispatch: (command) =>
+                  Effect.sync(() => {
+                    commands.push(command);
+                    return { sequence: 1, storedEvents: [subagentUpdatedEvent(1, task)] };
+                  }),
+              }),
+            wrapProjects: (real) =>
+              ProjectService.ProjectService.of({
+                ...real,
+                getById: (id) =>
+                  id === otherProjectId
+                    ? Effect.succeedSome(
+                        makeProject({ id, title: "other", workspaceRoot: "/work/other" }),
+                      )
+                    : id === projectId
+                      ? Effect.succeedSome(
+                          makeProject({ id, title: "parent", workspaceRoot: "/work/parent" }),
+                        )
+                      : Effect.succeedNone,
+              }),
+            wrapThreadLaunch: (real) =>
+              ThreadLaunchService.ThreadLaunchService.of({
+                ...real,
+                isNonGitProject: () => Effect.succeed(false),
+                childWorktreeRepositories: () => Effect.undefined,
+              }),
+            wrapGit: (real) =>
+              GitVcsDriver.GitVcsDriver.of({
+                ...real,
+                resolveCommit: ({ cwd }) =>
+                  Effect.sync(() => {
+                    resolvedIn.push(cwd);
+                    return { commitSha: "other123" };
+                  }),
+              }),
+          }),
+        ),
+      );
+    }),
+  );
+
   // Past TASK_FOLDER_DEFAULT_REPOSITORIES_MAX the launch's default selection takes none,
   // and delegate_task cannot name repositories, so a Git-root project must pass them itself.
   it.effect(
