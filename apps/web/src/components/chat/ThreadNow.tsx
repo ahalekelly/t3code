@@ -45,16 +45,19 @@ export interface ThreadNowItem {
   readonly details?: ReactNode;
 }
 
+/** Inline actions keep their text size but get a finger-sized hit area on touch. */
+export const nowActionsClassName =
+  "pointer-coarse:[&_[data-slot=inline-button]]:relative pointer-coarse:[&_[data-slot=inline-button]]:after:absolute pointer-coarse:[&_[data-slot=inline-button]]:after:-inset-x-1.5 pointer-coarse:[&_[data-slot=inline-button]]:after:-inset-y-3.5";
+
 /** Matches ThreadStatusLine, so every line at the end of the timeline reads as one family. */
 const lineClassName = cn(
   "mx-auto flex w-full min-w-0 max-w-(--chat-content-max-width) items-center gap-1.5 px-1 pb-2 text-xs text-muted-foreground [&_svg]:size-3.5 [&_svg]:shrink-0",
-  // Inline actions keep their text size but get a finger-sized hit area on touch.
-  "pointer-coarse:[&_[data-slot=inline-button]]:relative pointer-coarse:[&_[data-slot=inline-button]]:after:absolute pointer-coarse:[&_[data-slot=inline-button]]:after:-inset-x-1.5 pointer-coarse:[&_[data-slot=inline-button]]:after:-inset-y-3.5",
+  nowActionsClassName,
   "transition-opacity duration-150 ease-out starting:opacity-0 motion-reduce:transition-none",
 );
 
 /** One line of thread state at the end of the timeline: icon, title, detail, then actions. */
-function ThreadNowLine({
+export function ThreadNowLine({
   item,
   announce = false,
 }: {
@@ -78,7 +81,11 @@ function ThreadNowLine({
     <ThreadNowDisclosureContext value={{ open, setOpen, panelId }}>
       <div className="mx-auto w-full max-w-(--chat-content-max-width)">
         <div
-          className={cn(lineClassName, "items-baseline", open && item.details && "pb-0.5")}
+          className={cn(
+            lineClassName,
+            "relative items-baseline has-[[data-now-line-toggle]:hover]:text-foreground",
+            open && item.details && "pb-0.5",
+          )}
           data-thread-now-line="true"
         >
           <span
@@ -105,7 +112,9 @@ function ThreadNowLine({
             ) : null}
           </span>
           {item.actions ? (
-            <span className="ms-1.5 flex shrink-0 items-baseline gap-2.5">{item.actions}</span>
+            <span className="ms-1.5 flex shrink-0 items-center gap-2.5 self-center">
+              {item.actions}
+            </span>
           ) : null}
         </div>
         {item.details}
@@ -146,24 +155,27 @@ export function ThreadSyncStatus({
 }
 
 /**
- * What the thread is doing now, at the end of the timeline: what needs you, background work,
- * then the goal.
+ * What the thread is doing now, at the end of the timeline: what needs you, a run that is
+ * stopping, the goal, then the card of background work.
  */
 export function ThreadNow({
   attention,
-  work,
+  stopping,
   goal,
+  background,
 }: {
   /** Something that needs you elsewhere, such as a subagent's question. */
   readonly attention: ThreadNowItem | null;
-  readonly work: ThreadNowItem | null;
+  readonly stopping: ThreadNowItem | null;
   readonly goal: ThreadNowItem | null;
+  readonly background: ReactNode;
 }): ReactNode {
   return (
     <>
       {attention ? <ThreadNowLine item={attention} announce /> : null}
-      {work ? <ThreadNowLine item={work} /> : null}
+      {stopping ? <ThreadNowLine item={stopping} /> : null}
       {goal ? <ThreadNowLine item={goal} /> : null}
+      {background}
     </>
   );
 }
