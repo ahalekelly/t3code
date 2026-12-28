@@ -64,6 +64,7 @@ import { extractIcnsPng } from "./icns.ts";
 import {
   HEADER_IMAGE_EXTENSIONS,
   mediaFileRevision,
+  readFileRevision,
   openMediaFile,
   readImageDimensionsFromHeader,
   readImageDimensionsFromOpenFile,
@@ -148,6 +149,8 @@ const AssetClaimsSchema = Schema.Union([
     kind: Schema.Literal("workspace-file-exact"),
     workspaceRoot: Schema.String,
     relativePath: Schema.String,
+    /** Only makes an edited file's URL new, so clients drop the cached copy; absent on older URLs. */
+    revision: Schema.optionalKey(Schema.String),
     sessionId: AuthSessionId,
   }),
   Schema.Struct({
@@ -157,6 +160,8 @@ const AssetClaimsSchema = Schema.Union([
     download: Schema.optionalKey(Schema.Boolean),
     device: Schema.String,
     inode: Schema.String,
+    /** As on `workspace-file-exact`: an older URL still serves the edited file. */
+    revision: Schema.optionalKey(Schema.String),
     sessionId: AuthSessionId,
   }),
   Schema.Struct({
@@ -494,6 +499,7 @@ const finalizeAbsoluteMediaFileAsset = Effect.fn("AssetAccess.finalizeAbsoluteMe
         filePath: canonicalFile,
         ...(download ? { download: true } : {}),
         ...opened.identity,
+        revision: opened.fileRevision,
         sessionId: input.sessionId,
       },
       fileName: path.basename(canonicalFile),
@@ -595,12 +601,14 @@ const finalizeWorkspaceFileAsset = Effect.fn("AssetAccess.finalizeWorkspaceFileA
       : null;
     // The browser resolves a page's relative links against its URL, so the token covers its folder.
     if (!/\.html?$/i.test(resolved.relativePath) && !isMarkdownPath(resolved.relativePath)) {
+      const revision = yield* readFileRevision(canonicalFile);
       return {
         claims: {
           version: 1 as const,
           kind: "workspace-file-exact" as const,
           workspaceRoot: canonicalWorkspaceRoot,
           relativePath: resolved.relativePath,
+          ...(revision !== null ? { revision } : {}),
           sessionId: input.sessionId,
         },
         fileName: path.basename(resolved.relativePath),

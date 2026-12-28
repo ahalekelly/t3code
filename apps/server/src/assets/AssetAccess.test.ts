@@ -990,6 +990,18 @@ it.layer(layerSuite, { excludeTestServices: true })("AssetAccess", (it) => {
           path: filePath,
         },
       };
+      const workspaceImage = path.join(root, "chart.png");
+      yield* fs.writeFileString(workspaceImage, "original");
+      const issueWorkspaceImage = issueAssetUrl({
+        sessionId: sessionId1,
+        resource: {
+          _tag: "workspace-file",
+          threadId: ThreadId.make("thread-1"),
+          path: "chart.png",
+        },
+        workspaceRoot: root,
+      }).pipe(Effect.map(({ relativeUrl }) => relativeUrl));
+      const originalImageUrl = yield* issueWorkspaceImage;
       const original = yield* issueAssetUrl(input);
       expect(original.fileRevision).toEqual(expect.any(String));
 
@@ -997,11 +1009,15 @@ it.layer(layerSuite, { excludeTestServices: true })("AssetAccess", (it) => {
       const reissued = yield* issueAssetUrl(input);
       expect(reissued.relativeUrl).toBe(original.relativeUrl);
       expect(reissued.fileRevision).toBe(original.fileRevision);
+      expect(yield* issueWorkspaceImage).toBe(originalImageUrl);
 
       yield* fs.writeFileString(filePath, "modified");
       yield* fs.utimes(filePath, secondTime, secondTime);
       const edited = yield* issueAssetUrl(input);
       expect(edited.fileRevision).not.toBe(original.fileRevision);
+      expect(edited.relativeUrl).not.toBe(original.relativeUrl);
+      yield* fs.writeFileString(workspaceImage, "a longer edit");
+      expect(yield* issueWorkspaceImage).not.toBe(originalImageUrl);
 
       const replacement = path.join(root, "replacement.mp4");
       yield* fs.writeFileString(replacement, "modified");
