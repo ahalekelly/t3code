@@ -1,9 +1,11 @@
+import { latestModelLabel } from "@t3tools/client-runtime/contract-labels";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
 import { ANTIGRAVITY_DEFAULT_MODEL } from "@t3tools/contracts/model";
 import type { ProviderInstanceId, ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import { latestModelClassName } from "@t3tools/shared/model";
 import { RegistryContext } from "@effect/atom-react";
-import { T, useGT, plural, part } from "gt-react";
+import { T, useGT, useMessages, plural, part } from "gt-react";
 import {
   createContext,
   memo,
@@ -158,6 +160,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
     if (isMenuOpen) refreshModelCatalog();
   }, [isMenuOpen]);
   const gt = useGT();
+  const m = useMessages();
   const searchInputRef = useRef<HTMLInputElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popupRef = useRef<HTMLDivElement | null>(null);
@@ -181,16 +184,24 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
     (activeEntry?.driverKind === "opencode" || activeEntry?.driverKind === "antigravity"
       ? undefined
       : selectedInstanceOptions[0]);
-  const triggerTitle = selectedModel
-    ? getTriggerDisplayModelName(selectedModel, activeEntry?.driverKind)
-    : props.model === ANTIGRAVITY_DEFAULT_MODEL
-      ? gt`Choose model`
-      : props.model || gt`Choose model`;
+  const triggerClassLabel = (slug: string) =>
+    props.isComposerOwned ? latestModelClassName(slug) : latestModelLabel(slug, m);
+  const selectedSlug = selectedModel?.slug ?? props.model;
+  const triggerTitle =
+    triggerClassLabel(selectedSlug) ??
+    (selectedModel
+      ? getTriggerDisplayModelName(selectedModel, activeEntry?.driverKind)
+      : props.model === ANTIGRAVITY_DEFAULT_MODEL
+        ? gt`Choose model`
+        : props.model || gt`Choose model`);
   const withUnavailable = (model: string, isUnavailable: boolean | undefined) =>
     isUnavailable ? gt`${{ model }} (Unavailable)` : model;
   const triggerLabel = selectedModel
-    ? withUnavailable(getDisplayModelName(selectedModel), selectedModel.isUnavailable)
-    : triggerTitle;
+    ? withUnavailable(
+        latestModelLabel(selectedSlug, m) ?? getDisplayModelName(selectedModel),
+        selectedModel.isUnavailable,
+      )
+    : (latestModelLabel(selectedSlug, m) ?? triggerTitle);
   const showInstanceBadge =
     activeEntry !== null && shouldShowInstanceBadge(activeEntry, props.instanceEntries);
   const instanceBadgeText =
@@ -262,10 +273,17 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
       ...selection,
       entry,
       label: model
-        ? withUnavailable(getTriggerDisplayModelName(model, entry?.driverKind), model.isUnavailable)
+        ? withUnavailable(
+            triggerClassLabel(selection.model) ??
+              getTriggerDisplayModelName(model, entry?.driverKind),
+            model.isUnavailable,
+          )
         : selection.model,
       fullLabel: model
-        ? withUnavailable(getDisplayModelName(model), model.isUnavailable)
+        ? withUnavailable(
+            latestModelLabel(selection.model, m) ?? getDisplayModelName(model),
+            model.isUnavailable,
+          )
         : selection.model,
     };
   });
