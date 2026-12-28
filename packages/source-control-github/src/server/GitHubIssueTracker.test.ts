@@ -282,7 +282,13 @@ describe("GitHubIssueTracker", () => {
               data: {
                 repository: {
                   ...(operation === "IssueStatuses" ? { planningStatuses: null } : {}),
-                  issue: missing ? null : { id: "I_42", ...issueState },
+                  issue: missing
+                    ? null
+                    : {
+                        id: "I_42",
+                        ...issueState,
+                        ...(operation === "IssueStatuses" ? { viewerCanSetStatus: true } : {}),
+                      },
                 },
                 ...(operation === "IssueCommentScope"
                   ? { node: { __typename: "IssueComment", issue: { id: "I_other" } } }
@@ -465,6 +471,7 @@ describe("GitHubIssueTracker", () => {
         labels: { pageInfo: page, nodes: [] },
         closedByPullRequestsReferences: { pageInfo: page, nodes: [] },
       });
+      let viewerCanSetStatus = true;
       const writes: unknown[] = [];
       const http = HttpClient.make((request) => {
         if (request.body._tag !== "Uint8Array") return Effect.die("Expected a JSON request.");
@@ -476,7 +483,8 @@ describe("GitHubIssueTracker", () => {
           if (operation === "IssueDetailWithStatus") {
             fixture.data.repository.planningStatuses = planningStatuses;
             Object.assign(fixture.data.repository.issue, {
-              viewerCanSetStatus: false,
+              viewerCanSetStatus,
+              viewerCanClose: true,
               status: planningStatuses.nodes[1],
             });
             response = fixture;
@@ -485,7 +493,7 @@ describe("GitHubIssueTracker", () => {
               data: {
                 repository: {
                   planningStatuses,
-                  issue: { id: "I_42", state: "OPEN", stateReason: null },
+                  issue: { id: "I_42", state: "OPEN", stateReason: null, viewerCanSetStatus },
                 },
               },
             };
@@ -516,7 +524,7 @@ describe("GitHubIssueTracker", () => {
         { category: "closed", name: "Done", closeReason: "completed" },
         { category: "closed", name: "Duplicate", closeReason: "duplicate" },
       ]);
-      expect(issue.viewerPermissions.setState).toBe(false);
+      expect(issue.viewerPermissions.setState).toBe(true);
 
       yield* api.setState({ ...target, state: "Backlog" });
       // Closing as a duplicate through a status needs the original issue, so it closes over REST.
@@ -533,6 +541,52 @@ describe("GitHubIssueTracker", () => {
           { state: "closed", state_reason: "duplicate" },
         ],
       ]);
+
+      // An author without triage access may close the issue but not set its status.
+      viewerCanSetStatus = false;
+      writes.length = 0;
+      const authored = yield* api.getIssue(target);
+      expect(authored.state).toEqual({ category: "open", name: "In review" });
+      expect(authored.states.map((state) => state.name)).toEqual([
+        "Open",
+        "Completed",
+        "Not planned",
+        "Duplicate",
+      ]);
+      expect(authored.viewerPermissions.setState).toBe(true);
+      yield* api.setState({ ...target, state: "Not planned" });
+      expect(writes).toEqual([
+        [
+          "PATCH",
+          "https://api.github.com/repos/acme/web/issues/42",
+          { state: "closed", state_reason: "not_planned" },
+        ],
+      ]);
+    }),
+  );
+
+  it.effect("says why GitHub refused a request", () =>
+    Effect.gen(function* () {
+      const http = HttpClient.make((request) =>
+        Effect.succeed(
+          HttpClientResponse.fromWeb(
+            request,
+            new Response(
+              JSON.stringify({
+                data: null,
+                errors: [{ type: "FORBIDDEN", message: "acme does not allow this token." }],
+              }),
+              { headers: { "content-type": "application/json" } },
+            ),
+          ),
+        ),
+      );
+      const api = yield* GitHubIssueTracker.make.pipe(Effect.provide(transport(http)));
+      const target = { cwd: "/w", host: "github.com", scope: "acme/web", key: "42" };
+      expect(yield* Effect.flip(api.setState({ ...target, state: "Not planned" }))).toMatchObject({
+        reason: "failed",
+        detail: "GitHub returned an error: acme does not allow this token.",
+      });
     }),
   );
 
