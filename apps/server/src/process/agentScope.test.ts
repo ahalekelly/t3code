@@ -342,12 +342,40 @@ describe("AgentScope service", () => {
         forced.observe(1, [200]);
         yield* scope.stop(forced.unit, { sigkill: true });
         expect(yield* scope.oomKilled("forced")).toBe(false);
+        expect(yield* scope.forceKilled("forced")).toBe(true);
 
         // Someone's kill -9 of the agent, with nothing OOM-killed.
         const single = yield* launch("single");
         single.observe(0, [200]);
         yield* stopUnexplained(scope, single.unit);
         expect(yield* scope.oomKilled("single")).toBe(false);
+        expect(yield* scope.forceKilled("single")).toBe(false);
+      }),
+    ),
+  );
+
+  it.effect("tells an agent once about each OOM kill in its own scope, never in a shared one", () =>
+    withFakeSystemd(({ scope, units, cgroupRoot }) =>
+      Effect.gen(function* () {
+        const observe = (unit: string, oomKills: number) =>
+          exitedAgent(units, cgroupRoot, unit, {
+            populated: true,
+            oomPolicy: "continue",
+            oomKills,
+          });
+        const agent = yield* scope.wrap({ command: "agent", args: [], name: "t", threadId: "a" });
+        const unit = unitOf(agent);
+        observe(unit, 0);
+        expect(yield* scope.takeOomKills(unit)).toBe(0);
+        observe(unit, 1);
+        expect(yield* scope.takeOomKills(unit)).toBe(1);
+        expect(yield* scope.takeOomKills(unit)).toBe(0);
+        observe(unit, 3);
+        expect(yield* scope.takeOomKills(unit)).toBe(2);
+
+        const codex = unitOf(yield* launchCodex(scope, "a"));
+        observe(codex, 1);
+        expect(yield* scope.takeOomKills(codex)).toBe(0);
       }),
     ),
   );
