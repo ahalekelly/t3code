@@ -195,6 +195,7 @@ export function NewTaskDraftScreen(props: {
   readonly incomingShareId?: string;
   /** The group the new thread joins; stamped on the draft the route project creates. */
   readonly group?: ThreadGroup;
+  readonly startsDictation: boolean;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -1155,6 +1156,7 @@ export function NewTaskDraftScreen(props: {
           editorRef: promptInputRef,
           sendBlockedReason: setupBlockReason,
           interactionLocked: isComposerInteractionLocked,
+          startsDictation: props.startsDictation,
         }}
         canOperateThread={canOperate}
         selectedThread={thread}
