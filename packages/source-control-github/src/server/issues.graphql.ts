@@ -1383,6 +1383,22 @@ export declare namespace IssueDetailWithStatus {
   export type Result = typeof IssueDetailWithStatus.result.Type
 }
 
+/** An Issue is a place to discuss ideas, enhancements, tasks, and bugs for a project. */
+export const IssueStatusesRepositoryIssueIssue = Schema.Struct({
+  /** The Node ID of the Issue object */
+  id: Shared.ID,
+  /** Identifies the state of the issue. */
+  state: GraphQL.enumLiterals(Shared.IssueState.literals),
+  /** Identifies the reason for the issue state. */
+  stateReason: Schema.NullOr(GraphQL.enumLiterals(Shared.IssueStateReason.literals)),
+  /**
+   * Whether the viewer can set this issue's status. Issue statuses are in preview
+   * and only available to accounts enrolled in the preview.
+   */
+  viewerCanSetStatus: Schema.Boolean
+})
+export interface IssueStatusesRepositoryIssueIssue extends Schema.Struct.Type<typeof IssueStatusesRepositoryIssueIssue.fields> {}
+
 /** A repository contains the content for a project. */
 export const IssueStatusesRepositoryRepository = Schema.Struct({
   /**
@@ -1393,7 +1409,7 @@ export const IssueStatusesRepositoryRepository = Schema.Struct({
    */
   planningStatuses: Schema.NullOr(PlanningStatusConnection),
   /** Returns a single issue from the current repository by number. */
-  issue: Schema.NullOr(IssueNodeIdRepositoryIssueIssue)
+  issue: Schema.NullOr(IssueStatusesRepositoryIssueIssue)
 })
 export interface IssueStatusesRepositoryRepository extends Schema.Struct.Type<typeof IssueStatusesRepositoryRepository.fields> {}
 
@@ -1406,7 +1422,7 @@ export const IssueStatuses = GraphQL.query("IssueStatuses", {
       { name: "number", body: "Int!" }
     ],
     selections: [
-      { name: "repository", body: ["(owner:$", "owner", " name:$", "name", "){planningStatuses(first:50){nodes{...PlanningStatusFields}}issue(number:$", "number", "){id state stateReason}}"] }
+      { name: "repository", body: ["(owner:$", "owner", " name:$", "name", "){planningStatuses(first:50){nodes{...PlanningStatusFields}}issue(number:$", "number", "){id state stateReason viewerCanSetStatus}}"] }
     ],
     fragments: [
       { name: "PlanningStatusFields", body: ["on PlanningStatus{id name category{key state stateReason}}"] }
