@@ -1,6 +1,7 @@
 import * as ClientState from "@t3tools/client-runtime/state/client-state";
 import { Connection } from "@t3tools/client-runtime/connection";
 import { ClientCapabilities } from "@t3tools/client-runtime/platform";
+import { connectionTraceExportLayer } from "@t3tools/client-runtime/observability/connection-traces";
 import { ShellSnapshotLoader } from "@t3tools/client-runtime/state/shell";
 import { PullRequestDiffLoader } from "@t3tools/client-runtime/state/pull-requests";
 import {
@@ -49,13 +50,14 @@ type ConnectionLayerSource =
   | typeof layerClientState
   | typeof Connection.layer
   | typeof layerSnapshotLoader
+  | typeof connectionTraceExportLayer
   | typeof Runtime.layer
   | typeof ConnectionPlatform.layer
   | typeof BackgroundActivity.layerObserver
   | typeof BackgroundActivity.layerReporter;
 
 const layerProvidedClientConnection = layerClientState.pipe(
-  Layer.provideMerge(layerSnapshotLoader),
+  Layer.provideMerge(Layer.merge(layerSnapshotLoader, connectionTraceExportLayer)),
   Layer.provideMerge(
     Connection.layerWithOptions({
       routeOrder: Platform.OS === "android" ? "saved" : "responsive",
