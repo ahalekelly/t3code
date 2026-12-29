@@ -1084,17 +1084,15 @@ const RunFold = memo(function RunFold(props: {
   const { entry } = props;
   const active = !entry.expanded && entry.agents?.active;
   const count = !entry.expanded && (active || entry.agents?.total);
-  const agentsLabel = entry.agentsOnly
-    ? entry.label
-    : !count
-      ? null
-      : active
-        ? m(
-            msg`${plural({ count }, { one: part`${{ count }} active agent`, other: part`${{ count }} active agents` })}`,
-          )
-        : m(
-            msg`${plural({ count }, { one: part`${{ count }} agent`, other: part`${{ count }} agents` })}`,
-          );
+  const agentsLabel = !count
+    ? null
+    : active
+      ? m(
+          msg`${plural({ count }, { one: part`${{ count }} active agent`, other: part`${{ count }} active agents` })}`,
+        )
+      : m(
+          msg`${plural({ count }, { one: part`${{ count }} agent`, other: part`${{ count }} agents` })}`,
+        );
   const workingSince = entry.workingSince;
   const working = workingSince !== undefined;
   const nowMs = useSecondClock(working);
@@ -1119,31 +1117,29 @@ const RunFold = memo(function RunFold(props: {
   return (
     <View layout={RUN_FOLD_OUTER}>
       <View layout={RUN_FOLD_ROW}>
-        {entry.agentsOnly ? null : (
-          <Pressable
-            onPress={() => {
-              if (!working || entry.agents) toggleFold(entry.runId, entry.deferredWorkItemIds);
-            }}
-            layout={{ flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 1 }}
+        <Pressable
+          onPress={() => {
+            if (!working || entry.agents) toggleFold(entry.runId, entry.deferredWorkItemIds);
+          }}
+          layout={{ flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 1 }}
+        >
+          <Text
+            fontSize={14}
+            fontWeight="medium"
+            color={theme.muted}
+            numberOfLines={1}
+            iosRenderer="core-text"
+            layout={FLEX_SHRINK}
           >
-            <Text
-              fontSize={14}
-              fontWeight="medium"
-              color={theme.muted}
-              numberOfLines={1}
-              iosRenderer="core-text"
-              layout={FLEX_SHRINK}
-            >
-              {label}
-            </Text>
-            {working && !entry.agents ? null : (
-              <Chevron expanded={entry.expanded} collapsed="right" size={13} />
-            )}
-          </Pressable>
-        )}
+            {label}
+          </Text>
+          {working && !entry.agents ? null : (
+            <Chevron expanded={entry.expanded} collapsed="right" size={13} />
+          )}
+        </Pressable>
         {agentsLabel ? (
           <>
-            {!entry.agentsOnly ? <View layout={FLEX_GROW} /> : null}
+            <View layout={FLEX_GROW} />
             <Pressable
               onPress={openAgents}
               layout={{

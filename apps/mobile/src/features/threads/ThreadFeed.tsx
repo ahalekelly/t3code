@@ -2443,20 +2443,18 @@ function renderFeedEntry(
   if (entry.type === "run-fold") {
     const active = !entry.expanded && entry.agents?.active;
     const count = !entry.expanded && (active || entry.agents?.total);
-    const agentsLabel = entry.agentsOnly
-      ? entry.label
-      : !count
-        ? null
-        : active
-          ? m(
-              msg`${plural({ count }, { one: part`${{ count }} active agent`, other: part`${{ count }} active agents` })}`,
-            )
-          : m(
-              msg`${plural({ count }, { one: part`${{ count }} agent`, other: part`${{ count }} agents` })}`,
-            );
+    const agentsLabel = !count
+      ? null
+      : active
+        ? m(
+            msg`${plural({ count }, { one: part`${{ count }} active agent`, other: part`${{ count }} active agents` })}`,
+          )
+        : m(
+            msg`${plural({ count }, { one: part`${{ count }} agent`, other: part`${{ count }} agents` })}`,
+          );
     return (
       <View className="mb-1 flex-row items-center border-b border-border-subtle px-2">
-        {entry.agentsOnly ? null : entry.workingSince && !entry.agents ? (
+        {entry.workingSince && !entry.agents ? (
           <View className="min-h-11 min-w-0 flex-1 flex-row items-center">
             <RunFoldWorking
               environmentId={props.environmentId}
@@ -5321,7 +5319,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     }
     switch (entry.type) {
       case "run-fold":
-        if (entry.agents || entry.agentsOnly || entry.deferredWorkItemIds?.length) return undefined;
+        if (entry.agents || entry.deferredWorkItemIds?.length) return undefined;
         return resolveThreadFeedFixedItemSize(entry.type);
       case "work-toggle":
         return entry.thought || entry.streamingThoughtItemId ? undefined : WORK_GROUP_TOGGLE_HEIGHT;
