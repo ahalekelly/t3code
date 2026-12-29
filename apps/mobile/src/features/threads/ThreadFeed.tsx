@@ -2407,7 +2407,6 @@ function renderFeedEntry(
     return (
       <ThreadGuestPendingMessage
         threadRef={scopeThreadRef(props.environmentId, props.threadId)}
-        guestName={entry.guestName}
         message={entry.message}
         bubbleMaxWidth={props.duoColumns ? "85%" : props.userBubbleMaxWidth}
         renderAttachments={(attachments) => (
@@ -4718,7 +4717,6 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       appendGuestPendingMessages(
         appendPendingTurn(basePresentedFeed, { zen: props.toolCallVisibility === "zen" }, m),
         guestShare,
-        m,
       ),
     [appendPendingTurn, basePresentedFeed, props.toolCallVisibility, m, guestShare],
   );
