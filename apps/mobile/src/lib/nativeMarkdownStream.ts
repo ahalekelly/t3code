@@ -7,6 +7,7 @@ import {
   markdownForNativeRendering,
   markdownHasHtml,
   markdownWithFileEmbeds,
+  markdownWithFileLinkText,
   markdownWithInlineFileLinks,
   markdownWithTableBreaks,
   markdownWithTextDirection,
@@ -16,6 +17,7 @@ export interface NativeMarkdownOptions {
   readonly fileLink: RegExp | undefined;
   readonly math: boolean;
   readonly fileEmbedLabel?: ((href: string, standalone: boolean) => string | null) | undefined;
+  readonly fileLinkText?: ((href: string) => string | null) | undefined;
 }
 
 export interface NativeMarkdown {
@@ -31,11 +33,15 @@ const NO_FILE_HREFS: ReadonlySet<string> = new Set();
  */
 export function wholeNativeMarkdown(
   markdown: string,
-  { fileLink, math, fileEmbedLabel }: NativeMarkdownOptions,
+  { fileLink, math, fileEmbedLabel, fileLinkText }: NativeMarkdownOptions,
   documentChecks?: FileLinkChecks,
 ): NativeMarkdown {
+  const withFileLinkText = (content: string) =>
+    fileLinkText ? markdownWithFileLinkText(content, fileLinkText) : content;
   if (!fileLink || !fileEmbedLabel) {
-    const rendered = markdownForNativeRendering(markdown, fileLink, documentChecks);
+    const rendered = withFileLinkText(
+      markdownForNativeRendering(markdown, fileLink, documentChecks),
+    );
     return { markdown: markdownWithTextDirection(rendered, math), fileHrefs: NO_FILE_HREFS };
   }
   const content = markdownWithInlineFileLinks(
@@ -43,7 +49,7 @@ export function wholeNativeMarkdown(
     fileLink,
     documentChecks,
   );
-  const files = markdownWithFileEmbeds(content, fileEmbedLabel);
+  const files = markdownWithFileEmbeds(withFileLinkText(content), fileEmbedLabel);
   return {
     markdown: markdownWithTextDirection(markdownWithTableBreaks(files.markdown), math),
     fileHrefs: files.fileHrefs,
@@ -151,7 +157,8 @@ export function nativeMarkdown(markdown: string, options: NativeMarkdownOptions)
     (known) =>
       known.options.fileLink === options.fileLink &&
       known.options.math === options.math &&
-      known.options.fileEmbedLabel === options.fileEmbedLabel,
+      known.options.fileEmbedLabel === options.fileEmbedLabel &&
+      known.options.fileLinkText === options.fileLinkText,
   );
   if (preparer === undefined) {
     if (preparers.length >= MAX_OPTION_SETS) preparers.shift();
