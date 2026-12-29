@@ -226,7 +226,7 @@ function codeBlockElement(
 }
 
 export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
-  const { renderImage, resolveImageSource, fileEmbedLabel } = props;
+  const { renderImage, resolveImageSource, fileEmbedLabel, fileLinkText } = props;
   const gt = useGT();
   const { themeAppearance, mathRenderingEnabled } = useAppearancePreferences();
   const mathEnabled = mathRenderingEnabled && !props.userMessage;
@@ -270,8 +270,9 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
         fileLink: localFileLinks ? inlineCodeFileLinkRegexFor(windowsDrivePaths) : undefined,
         math: mathEnabled,
         fileEmbedLabel,
+        fileLinkText,
       }),
-    [props.markdown, fileEmbedLabel, mathEnabled, windowsDrivePaths, localFileLinks],
+    [props.markdown, fileEmbedLabel, fileLinkText, mathEnabled, windowsDrivePaths, localFileLinks],
   );
   const [parsedLinkUrls, setParsedLinkUrls] = useState<ReadonlyArray<string>>([]);
   const onLinksChange = (links: MarkdownLinkOccurrence[]) => {
