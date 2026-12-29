@@ -217,6 +217,11 @@ describe("invalidatesBackgroundCompaction", () => {
       // A queued message on the same session and selection only adds to the tail.
       event("run.created", run(3)),
       event("thread.model-selection-updated", { modelSelection }),
+      // The class may still resolve to the same model when its run starts.
+      event(
+        "run.created",
+        run(3, { modelSelection: { ...modelSelection, model: "latest:haiku" } }),
+      ),
       event("turn-item.updated", {
         ...compactionItem,
         providerThreadId: ProviderThreadId.make("other"),
