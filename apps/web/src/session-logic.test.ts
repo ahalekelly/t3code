@@ -1285,7 +1285,13 @@ describe("HTML renders in the timeline", () => {
       runId,
       text: sentMessage,
     });
-    expect(rowsFor(entries, false)).toEqual(["message", "turn-fold", "sent-message", "message"]);
+    expect(rowsFor(entries, false)).toEqual([
+      "message",
+      "turn-fold",
+      "sent-message",
+      "turn-fold",
+      "message",
+    ]);
     expect(turn(send("running")).some((entry) => entry.kind === "sent-message")).toBe(false);
   });
 
