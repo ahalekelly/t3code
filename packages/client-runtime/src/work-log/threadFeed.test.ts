@@ -465,9 +465,10 @@ it("folds settled subagent wakes into the response that launched them", () => {
 
   const settled = rowIds("completed");
   expect(settled.filter((id) => id.startsWith("run-fold:"))).toEqual(["run-fold:run-1"]);
-  expect(settled.some((id) => id.includes("final"))).toBe(true);
-  expect(settled.some((id) => id.includes("command-notice"))).toBe(true);
-  for (const hidden of ["launched", "ack-a", "item-command", "wake-a", "wake-b"]) {
+  for (const shown of ["wake-a", "wake-b", "final", "command-notice"]) {
+    expect(settled.some((id) => id.includes(shown))).toBe(true);
+  }
+  for (const hidden of ["launched", "ack-a", "item-command"]) {
     expect(settled.some((id) => id.includes(hidden))).toBe(false);
   }
   expect(
