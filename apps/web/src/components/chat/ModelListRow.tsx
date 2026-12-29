@@ -1,5 +1,6 @@
+import { latestModelLabel } from "@t3tools/client-runtime/contract-labels";
 import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import { memo } from "react";
 import { CheckIcon, StarIcon } from "lucide-react";
 import { getDisplayModelName } from "./providerIconUtils";
@@ -39,11 +40,13 @@ export const ModelListRow = memo(function ModelListRow(props: {
   onToggleFavorite: (instanceId: ProviderInstanceId, slug: string) => void;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const model = {
     slug: props.slug,
     name: props.name,
     subProvider: props.subProvider,
   };
+  const displayName = latestModelLabel(model.slug, m) ?? getDisplayModelName(model);
 
   const row = (
     <ComboboxItem
@@ -79,10 +82,10 @@ export const ModelListRow = memo(function ModelListRow(props: {
             // Names the row in full on hover only when it is cut off.
             onPointerEnter={(event) => {
               const name = event.currentTarget;
-              name.title = name.scrollWidth > name.clientWidth ? getDisplayModelName(model) : "";
+              name.title = name.scrollWidth > name.clientWidth ? displayName : "";
             }}
           >
-            {getDisplayModelName(model)}
+            {displayName}
             {/* The logo is decorative, so name the provider for screen readers. */}
             <span className="sr-only">, {props.providerDisplayName}</span>
           </div>
