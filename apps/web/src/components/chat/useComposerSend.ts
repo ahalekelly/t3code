@@ -1154,7 +1154,6 @@ export function useComposerSend(input: ComposerSendInput) {
       isScratchProject: activeProjectIsScratch,
       resumeCompactionTokens,
       keepFullHistory,
-      phase,
       dispatchMode,
       freshContext: freshArm !== undefined,
     });
