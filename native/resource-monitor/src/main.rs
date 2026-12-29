@@ -77,6 +77,9 @@ enum Command {
         #[cfg(target_os = "macos")]
         #[serde(default)]
         footprints: bool,
+        #[cfg(target_os = "macos")]
+        #[serde(default)]
+        cpu_times: bool,
         version: u32,
         request_id: String,
     },
@@ -127,6 +130,7 @@ struct Capabilities {
     process_tree: bool,
     process_identities: bool,
     process_footprints: bool,
+    process_cpu_times: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -220,11 +224,15 @@ mod mac_process_identities {
         start_time_micros: i64,
         #[serde(skip_serializing_if = "Option::is_none")]
         footprint_bytes: Option<u64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        cpu_time_micros: Option<u64>,
         name: String,
     }
 
     unsafe extern "C" {
         fn t3_physical_footprint(pid: i32) -> u64;
+        fn t3_process_cpu_micros(pid: i32) -> i64;
+        fn proc_pidpath(pid: i32, buffer: *mut c_void, size: u32) -> i32;
         fn t3_process_identities(
             context: *mut c_void,
             visit: extern "C" fn(*mut c_void, i32, i32, i32, i64, *const c_char),
@@ -247,10 +255,46 @@ mod mac_process_identities {
             pgid,
             start_time_micros,
             footprint_bytes: None,
+            cpu_time_micros: None,
             name: unsafe { CStr::from_ptr(name) }
                 .to_string_lossy()
                 .into_owned(),
         });
+    }
+
+    /// The name a person knows the process by: its outermost app, or its executable.
+    fn program_name(path: &str) -> &str {
+        if path.contains(".simruntime/") {
+            return "Simulator";
+        }
+        match path.split('/').find_map(|part| part.strip_suffix(".app")) {
+            Some(app) => app,
+            // Claude Code's executable is `claude/versions/2.1.30`.
+            None => path
+                .rsplit('/')
+                .find(|part| {
+                    *part != "versions" && part.contains(|c: char| c != '.' && !c.is_ascii_digit())
+                })
+                .unwrap_or(path),
+        }
+    }
+
+    /// Every process named by program. macOS hides the CPU time of other users' processes.
+    pub fn read_cpu_times() -> Vec<Identity> {
+        let mut rows = read(None);
+        let mut buffer = [0_u8; 4096]; // PROC_PIDPATHINFO_MAXSIZE
+        for row in &mut rows {
+            // SAFETY: the kernel validates the PID and the C helper owns the output buffer.
+            row.cpu_time_micros = u64::try_from(unsafe { t3_process_cpu_micros(row.pid) }).ok();
+            // SAFETY: the kernel writes at most the given size into the buffer.
+            let length =
+                unsafe { proc_pidpath(row.pid, buffer.as_mut_ptr().cast(), buffer.len() as u32) };
+            if let Ok(length @ 1..) = usize::try_from(length) {
+                let path = String::from_utf8_lossy(&buffer[..length]);
+                row.name = program_name(&path).to_owned();
+            }
+        }
+        rows
     }
 
     pub fn read(footprints: Option<&super::CollectorConfig>) -> Vec<Identity> {
@@ -290,6 +334,46 @@ mod mac_process_identities {
         }
         rows
     }
+    #[test]
+    fn names_processes_by_the_app_or_tool_a_person_would_recognize() {
+        for (path, name) in [
+            (
+                "/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild",
+                "Xcode",
+            ),
+            (
+                "/Applications/A.app/Contents/Frameworks/A Helper.app/Contents/MacOS/A Helper",
+                "A",
+            ),
+            (
+                "/Library/Developer/CoreSimulator/Volumes/x/iOS 27.0.simruntime/usr/bin/backboardd",
+                "Simulator",
+            ),
+            ("/opt/homebrew/bin/node", "node"),
+            ("/Users/a/.local/share/claude/versions/2.1.30", "claude"),
+        ] {
+            assert_eq!(program_name(path), name);
+        }
+    }
+
+    #[test]
+    fn counts_a_reaped_childs_cpu_time_for_its_parent() {
+        let own = || {
+            read_cpu_times()
+                .into_iter()
+                .find(|row| row.pid == std::process::id() as i32)
+                .and_then(|row| row.cpu_time_micros)
+                .unwrap()
+        };
+        let before = own();
+        let status = std::process::Command::new("/bin/sh")
+            .args(["-c", "i=0; while [ $i -lt 300000 ]; do i=$((i+1)); done"])
+            .status()
+            .unwrap();
+        assert!(status.success());
+        assert!(own() - before > 100_000);
+    }
+
     #[test]
     fn reports_the_same_process_group_and_start_second_as_ps() {
         use std::process::{Command, id};
@@ -1241,6 +1325,7 @@ fn main() -> io::Result<()> {
                 process_tree: true,
                 process_identities: cfg!(target_os = "macos"),
                 process_footprints: cfg!(target_os = "macos"),
+                process_cpu_times: cfg!(target_os = "macos"),
             },
         },
     )?;
@@ -1372,6 +1457,7 @@ fn main() -> io::Result<()> {
                     Command::ProcessTable {
                         identities: true,
                         footprints,
+                        cpu_times,
                         request_id,
                         ..
                     } => {
@@ -1381,7 +1467,9 @@ fn main() -> io::Result<()> {
                                 version: PROTOCOL_VERSION,
                                 event_type: "processTable",
                                 request_id: &request_id,
-                                processes: if footprints {
+                                processes: if cpu_times {
+                                    mac_process_identities::read_cpu_times()
+                                } else if footprints {
                                     config.as_ref().map_or_else(Vec::new, |c| {
                                         mac_process_identities::read(Some(c))
                                     })
