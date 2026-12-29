@@ -1,14 +1,17 @@
-import type { HostPressureAgent } from "@t3tools/contracts/resourceTelemetry";
+import type { HostPressureAgent, HostPressureRanking } from "@t3tools/contracts/resourceTelemetry";
 import { formatBytes } from "@t3tools/shared/formatBytes";
 import { part, plural, type useGT } from "gt-react-native";
 
-/** Memory or cores, whichever the server ranked agents by. */
+/** Memory, cores or disk wait, whichever the server ranked agents by. */
 export function hostPressureAgentUsage(
   gt: ReturnType<typeof useGT>,
   agent: HostPressureAgent,
-  rankedBy: "memory" | "cpu",
+  rankedBy: HostPressureRanking,
 ): string {
-  return rankedBy === "memory" || agent.cpuCores === null
+  if (agent.ioWaitPercent !== undefined) {
+    return gt`${{ percent: agent.ioWaitPercent }}% disk wait`;
+  }
+  return rankedBy !== "cpu" || agent.cpuCores === null
     ? formatBytes(agent.memoryBytes)
     : gt`${plural(
         { count: agent.cpuCores },
