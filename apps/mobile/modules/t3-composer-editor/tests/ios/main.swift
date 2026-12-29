@@ -271,7 +271,11 @@ private final class ImmediateImageProvider: NSItemProvider {
   init(image: UIImage) {
     self.image = image
     super.init()
-    registerObject(image, visibility: .all)
+    // Registering the image itself lets the OS pick the encoding, which can be HEIC.
+    registerDataRepresentation(forTypeIdentifier: UTType.png.identifier, visibility: .all) { completion in
+      completion(image.pngData(), nil)
+      return nil
+    }
   }
 
   override func loadObject(
