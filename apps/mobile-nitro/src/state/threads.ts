@@ -390,14 +390,17 @@ export function sendMessage(
   const pick = input.modelSelection ?? settings.modelSelection;
   const modelSelection =
     pick && !modelSelectionsEqual(pick, thread.projection.thread.modelSelection) ? pick : undefined;
-  const running = thread.projection.runs.some((run) => BUSY_THREAD_STATUSES.has(run.status));
+  const running = thread.projection.runs.some(
+    (run) => BUSY_THREAD_STATUSES.has(run.status) && run.startsAfterBackgroundWork !== true,
+  );
   // Queued, since steering a running turn with a compaction is rejected.
   const dispatchMode = input.compactFirst
     ? ("queue" as const)
-    : running && input.followUp !== undefined
+    : (running || input.followUp === "wait") && input.followUp !== undefined
       ? input.followUp
       : resolveComposerDispatchMode({
           running,
+          awaitsBackgroundWork: false,
           alternateModifier: false,
           activeTurnDefault: readPreferences().followUpBehavior,
           ...(input.canSteer === undefined ? {} : { canSteer: input.canSteer }),

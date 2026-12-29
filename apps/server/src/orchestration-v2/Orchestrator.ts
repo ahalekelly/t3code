@@ -150,7 +150,9 @@ import {
   hasPendingBackgroundSubagent,
   isPullRequestWatchTask,
   pendingBackgroundTurnItems,
+  turnItemUpdateCanEndBackgroundWork,
 } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
+import { makeForegroundWorkTracker } from "./foregroundWork.ts";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -1293,10 +1295,22 @@ function worktreeSetupPending(
 
 function nextQueuedRun(
   projection: Pick<OrchestrationV2ThreadProjection, "thread" | "runs" | "messages">,
+  awaitsBackgroundWork: boolean,
 ): OrchestrationV2Run | undefined {
-  return queuedRunsInDeliveryOrder(projection).find(
-    (run) => run.queueHeld !== true && !pullRequestWatchWakeAwaitsRead(projection, run),
+  const ready = queuedRunsInDeliveryOrder(projection).filter(
+    (run) =>
+      run.queueHeld !== true &&
+      !(run.startsAfterBackgroundWork === true && awaitsBackgroundWork) &&
+      !pullRequestWatchWakeAwaitsRead(projection, run),
   );
+  if (ready[0]?.startsAfterBackgroundWork !== true) return ready[0];
+  // The agent handles what its background work reported before a message that waited for it.
+  const wake = ready.find((run) =>
+    projection.messages.some(
+      (message) => message.id === run.userMessageId && message.notification !== undefined,
+    ),
+  );
+  return wake ?? ready[0];
 }
 
 // Delegated completions, monitor notifications and queued messages that name no model never choose a
@@ -2883,6 +2897,28 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     },
   );
 
+  const awaitsBackgroundWork = Effect.fn("Orchestrator.awaitsBackgroundWork")(function* (
+    threadId: ThreadId,
+  ) {
+    // The work ended, and the wake that reports it is on its way.
+    if (continuationRequests.settled?.(threadId) !== undefined) return true;
+    const shell = yield* projectionStore.getThreadShell(threadId);
+    if (backgroundWorkHoldsCompletion(shell?.pendingBackgroundTasks ?? [])) return true;
+    const { runs } = yield* projectionStore.getThreadRecords(threadId, ["runs"], {
+      delegatedDeliveriesOnly: true,
+    });
+    return runs.some(
+      ({ delegatedCompletion }) =>
+        delegatedCompletion?.disposition === "open" &&
+        (delegatedCompletion.delivery?.taskIds.length ?? 0) > 0,
+    );
+  });
+
+  const waitingRunIsBlocked = (threadId: ThreadId, runs: ReadonlyArray<OrchestrationV2Run>) =>
+    runs.some((run) => run.status === "queued" && run.startsAfterBackgroundWork === true)
+      ? awaitsBackgroundWork(threadId)
+      : Effect.succeed(false);
+
   const failQueuedRunStart = Effect.fn("Orchestrator.failQueuedRunStart")(function* (
     threadId: ThreadId,
     cause: unknown,
@@ -2895,7 +2931,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     );
     const queuedRun =
       queuedRunId === undefined
-        ? nextQueuedRun(projection)
+        ? nextQueuedRun(projection, yield* waitingRunIsBlocked(threadId, projection.runs))
         : projection.runs.find((run) => run.id === queuedRunId && run.status === "queued");
     if (queuedRun === undefined) return;
     // A steer that fell back to the queue keeps its user item, hidden while the
@@ -3161,9 +3197,14 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       ) {
         return;
       }
+      const blocksWaitingRuns = yield* waitingRunIsBlocked(threadId, projection.runs);
+      // A wake that is dropped starts no run whose end would try again.
+      if (blocksWaitingRuns && continuationRequests.settled?.(threadId) !== undefined) {
+        yield* startWaitingMessage(threadId);
+      }
       let storedQueuedRun =
         options?.queuedRunId === undefined
-          ? nextQueuedRun(projection)
+          ? nextQueuedRun(projection, blocksWaitingRuns)
           : projection.runs.find(
               (run) => run.id === options.queuedRunId && run.status === "queued",
             );
@@ -3175,7 +3216,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           queuedRunCancellationEvents(projection, storedQueuedRun, yield* DateTime.now),
         );
         projection = yield* readCommandProjection(threadId, recentRuns);
-        storedQueuedRun = nextQueuedRun(projection);
+        storedQueuedRun = nextQueuedRun(projection, blocksWaitingRuns);
       }
       // A wake that outlived some of its pull requests tells only the current ones.
       const currentWake =
@@ -9946,7 +9987,17 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       deferred === undefined || command.restartContinuationOfRunId !== undefined
         ? undefined
         : projection.runs.find((run) => run.id === deferred.runId && run.status === "queued");
-    const queueBehindRun = activeRun ?? worktreeMissingRun ?? steerFollowUpSource ?? deferredRun;
+    const startsAfterBackgroundWork =
+      dispatchMode.type === "queue_after_active" &&
+      dispatchMode.afterBackgroundWork === true &&
+      (activeRun !== undefined ||
+        (yield* awaitsBackgroundWork(command.threadId).pipe(mapDispatchError(command))));
+    const queueBehindRun =
+      activeRun ??
+      worktreeMissingRun ??
+      steerFollowUpSource ??
+      deferredRun ??
+      (startsAfterBackgroundWork ? (latestRun ?? undefined) : undefined);
     const pendingMergeBackTransfers = pendingMergeBackTransfersForThread(projection);
     const startsOrQueuesRun =
       dispatchMode.type === "defer_start" ||
@@ -10197,6 +10248,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         activeAttemptId: attemptId,
         status: "queued",
         ...(command.explicitQueue === true ? { explicitQueue: true as const } : {}),
+        ...(startsAfterBackgroundWork ? { startsAfterBackgroundWork: true as const } : {}),
         ...(steerWhenReadyRunId === undefined ? {} : { steerWhenReadyRunId }),
         // A restart cancels its run; nobody knows whether the provider read the steer, so a person decides.
         ...(worktreeMissingRun !== undefined ||
@@ -21009,6 +21061,45 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   // One thread's reactions run in event order; a reaction waiting on one thread's lock must
   // not hold up another thread's.
   const threadReactions = yield* KeyedLock.makeRunner<ThreadId>();
+  const scope = yield* Effect.scope;
+  const wakeSettled = (threadId: ThreadId): Effect.Effect<void> =>
+    Effect.suspend(() => {
+      const settled = continuationRequests.settled?.(threadId);
+      return settled === undefined
+        ? Effect.void
+        : settled.pipe(Effect.andThen(wakeSettled(threadId)));
+    });
+  // Waits outside the thread's reactions, since the wake's own run needs them.
+  const startWaitingMessage = (threadId: ThreadId): Effect.Effect<void> =>
+    wakeSettled(threadId).pipe(
+      Effect.andThen(
+        threadReactions.run(
+          threadId,
+          threadDispatch
+            .withLock(
+              threadId,
+              Effect.gen(function* () {
+                const { runs } = yield* projectionStore.getThreadRecords(threadId, ["runs"], {
+                  runStatuses: ["queued"],
+                });
+                if (!runs.some((run) => run.startsAfterBackgroundWork === true)) return;
+                yield* startNextQueuedRun(threadId);
+              }),
+            )
+            .pipe(
+              Effect.catchTags({ ProjectionStoreThreadNotFoundError: () => Effect.void }),
+              Effect.catchCause((cause) =>
+                Effect.logWarning("Failed to start a message after background work", {
+                  threadId,
+                  cause,
+                }),
+              ),
+            ),
+        ),
+      ),
+      Effect.forkIn(scope),
+      Effect.asVoid,
+    );
 
   // A failed capture writes no run update, so react again once it gives up; a successful one
   // repeats the update itself.
@@ -21189,6 +21280,35 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     withoutParentSpan,
     Effect.forkScoped,
   );
+
+  // Work that ends without waking the agent leaves no run end to start the message waiting for it.
+  const isForegroundItem = makeForegroundWorkTracker();
+  const canEndBackgroundWork = (event: OrchestrationV2DomainEvent) => {
+    const foreground = isForegroundItem(event);
+    switch (event.type) {
+      case "subagent.updated":
+        return !isOrchestrationV2WorkActive(event.payload.status);
+      case "provider-thread.updated":
+        return !backgroundWorkHoldsCompletion(event.payload.pendingBackgroundTasks ?? []);
+      case "turn-item.updated":
+        return !foreground && turnItemUpdateCanEndBackgroundWork(event.payload);
+      case "thread.pull-request-link-updated":
+      case "thread.pull-request-synced":
+      case "provider-session.detached":
+      case "run.background-work-cancelled":
+        return true;
+      default:
+        return false;
+    }
+  };
+  yield* eventSink
+    .stream({ afterSequence: terminalEventsAfterSequence, reactor: "withTurnItems" })
+    .pipe(
+      Stream.filter(({ event }) => canEndBackgroundWork(event)),
+      Stream.runForEach(({ event }) => startWaitingMessage(event.threadId)),
+      withoutParentSpan,
+      Effect.forkScoped,
+    );
 
   const recoverDelegatedTasks = Effect.gen(function* () {
     // Settle unread steers first. Stop can discard one without another run update to notify the parent.

@@ -49,6 +49,8 @@ interface ComposerPrimaryActionsProps {
   canOperateThread: boolean;
   pendingAction: PendingActionState | null;
   isRunning: boolean;
+  /** Only background work runs: Send starts a turn, and the modifier queues behind that work. */
+  awaitsBackgroundWork: boolean;
   canInterrupt: boolean;
   runId?: string | null;
   followUpBehavior?: "queue" | "steer";
@@ -275,6 +277,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
   canOperateThread,
   pendingAction,
   isRunning,
+  awaitsBackgroundWork,
   canInterrupt,
   runId = null,
   followUpBehavior = "steer",
@@ -345,14 +348,15 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
       clear();
     };
   });
+  const dispatchMode = resolveComposerDispatchMode({
+    running: isRunning,
+    awaitsBackgroundWork,
+    activeTurnDefault: followUpBehavior,
+    canSteer,
+    alternateModifier: pointer ?? keyboard,
+  });
   const isQueuing =
-    !isEditingQueuedMessage &&
-    resolveComposerDispatchMode({
-      running: isRunning,
-      activeTurnDefault: followUpBehavior,
-      canSteer,
-      alternateModifier: pointer ?? keyboard,
-    }) === "queue";
+    !isEditingQueuedMessage && (dispatchMode === "queue" || dispatchMode === "wait");
   const alternateAction = alternateComposerDispatchAction(followUpBehavior);
   const isSendDisabled = !canOperateThread || sendDisabledReason !== null;
   const stageBackdropVariant = useSidebarStageBackdropVariant(environmentIdentificationMode);
@@ -468,10 +472,10 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
     ? gt`Resume thread`
     : isEditingQueuedMessage
       ? gt`Update queued message`
-      : compactsBeforeSend
-        ? gt`Compact and send`
-        : isQueuing
-          ? gt`Queue message`
+      : isQueuing
+        ? gt`Queue message`
+        : compactsBeforeSend
+          ? gt`Compact and send`
           : isRunning
             ? gt`Steer message`
             : gt`Submit message`;
@@ -496,13 +500,18 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
       : alternateShortcutLabel
         ? gt`Click to queue, ${{ modifier }}-click or ${{ shortcut: alternateShortcutLabel }} to steer`
         : gt`Click to queue, ${{ modifier }}-click to steer`;
+  const queueTooltip = alternateShortcutLabel
+    ? gt`Click to send now, ${{ modifier }}-click or ${{ shortcut: alternateShortcutLabel }} to queue until background work finishes`
+    : gt`Click to send now, ${{ modifier }}-click to queue until background work finishes`;
   const submitTooltip =
     submitStatus ??
-    (compactsBeforeSend
+    (compactsBeforeSend && !isQueuing
       ? gt`Summarize ${{ tokens: compactTokens }} tokens of history, then send`
       : isRunning && !isEditingQueuedMessage && canSteer
         ? dispatchTooltip
-        : submitLabel);
+        : awaitsBackgroundWork && !isRunning && !isEditingQueuedMessage && !showResume
+          ? queueTooltip
+          : submitLabel);
 
   const isBusyOrHeld = isSendBusy || isSendHeld;
   const sendButton = (
@@ -548,7 +557,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
         <PlayIcon className="size-4 fill-current" aria-hidden="true" />
       ) : isEditingQueuedMessage ? (
         <CheckIcon className="size-4" aria-hidden="true" />
-      ) : isRunning && isQueuing ? (
+      ) : isQueuing ? (
         <ListPlusIcon className="size-4" aria-hidden="true" />
       ) : isRunning ? (
         <CornerUpRightIcon className="size-4" aria-hidden="true" />

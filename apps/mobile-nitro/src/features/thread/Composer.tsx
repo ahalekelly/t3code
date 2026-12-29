@@ -328,7 +328,9 @@ function RoundButton(props: {
   );
 }
 
-/** Send, with apps/mobile's long-press menu of follow-up modes while a turn runs. */
+const SEND_NOW = "send";
+
+/** Send, with apps/mobile's long-press menu of follow-up modes while the agent works. */
 function SendButton(props: {
   readonly presentation: ComposerSendPresentation;
   readonly large?: boolean;
@@ -354,14 +356,21 @@ function SendButton(props: {
         props.enabled && props.busy !== true && presentation.alternate !== null ? (
           <MenuOverlay
             accessibilityTitle={m(msg("Choose how to send this message"))}
-            items={actions.map((action) => ({
-              id: action,
-              title: m(FOLLOW_UP_ACTION_LABEL[action]),
-              subtitle: m(FOLLOW_UP_ACTION_SUBTITLE[action]),
-              group: "",
-              on: action === presentation.action,
-            }))}
-            onSelect={(id) => props.onSend(id as ActiveTurnComposerAction)}
+            items={[
+              ...(presentation.action === null
+                ? [{ id: SEND_NOW, title: m(msg("Send now")), group: "", on: true }]
+                : []),
+              ...actions.map((action) => ({
+                id: action,
+                title: m(FOLLOW_UP_ACTION_LABEL[action]),
+                subtitle: m(FOLLOW_UP_ACTION_SUBTITLE[action]),
+                group: "",
+                on: action === presentation.action,
+              })),
+            ]}
+            onSelect={(id) =>
+              id === SEND_NOW ? props.onSend() : props.onSend(id as ActiveTurnComposerAction)
+            }
             onPress={() => props.onSend()}
           />
         ) : null
@@ -1226,9 +1235,13 @@ export const Composer = memo(function Composer(props: {
     {
       editingQueuedMessage: queuedEdit !== null,
       running: controls?.busy === true && !draftRunsLocally,
+      awaitsBackgroundWork: controls?.awaitsBackgroundWork === true && !draftRunsLocally,
       canSteer: controls?.canSteer === true,
       followUpBehavior: redirectsApproval ? "steer" : followUpBehavior,
-      deliveryDeferred: !draftRunsLocally && (!connected || (controls?.queuedCount ?? 0) > 0),
+      deliveryDeferred:
+        !draftRunsLocally &&
+        (!connected ||
+          ((controls?.queuedCount ?? 0) > 0 && controls?.awaitsBackgroundWork !== true)),
     },
     m,
   );
