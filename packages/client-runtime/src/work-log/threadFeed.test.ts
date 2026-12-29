@@ -1505,13 +1505,22 @@ describe("buildThreadFeed", () => {
     ]);
   });
 
-  it("splits a settled turn's work fold at a steer", () => {
-    const steer = {
+  it.each([
+    {
       ...userMessage("2026-06-20T00:00:04.000Z"),
       id: TurnItemId.make("item-steer"),
       messageId: MessageId.make("message-steer"),
       inputIntent: "steer" as const,
-    };
+    },
+    {
+      ...base("item-sent", "2026-06-20T00:00:04.000Z", 2),
+      type: "dynamic_tool" as const,
+      toolName: "mcp__t3-code__send_to_user",
+      input: {},
+      output: { sentMessage: "Draft plan" },
+    },
+  ])("splits a settled turn's work fold at $id", (steer) => {
+    const openerRow = steer.type === "user_message" ? "message-steer" : "sent-message";
     const after = { ...command("2026-06-20T00:00:06.000Z"), id: TurnItemId.make("item-after") };
     const progress = {
       ...assistantMessage("2026-06-20T00:00:07.000Z"),
@@ -1533,7 +1542,7 @@ describe("buildThreadFeed", () => {
       deriveThreadFeedPresentation(feed, null, new Set()).map((entry) =>
         entry.type === "message" ? entry.id : entry.type,
       ),
-    ).toEqual(["message-user", "run-fold", "message-steer", "run-fold", "message-assistant"]);
+    ).toEqual(["message-user", "run-fold", openerRow, "run-fold", "message-assistant"]);
     const foldRunId = messageFoldRunId(
       feed,
       "message-progress",
@@ -1546,7 +1555,7 @@ describe("buildThreadFeed", () => {
     ).toEqual([
       "message-user",
       "run-fold",
-      "message-steer",
+      openerRow,
       "run-fold",
       "activity-group",
       "message-progress",
@@ -1563,6 +1572,32 @@ describe("buildThreadFeed", () => {
     expect(hideAll(new Set([hiddenToolsFoldRunId!])).map((entry) => entry.id)).toContain(
       "message-progress",
     );
+  });
+
+  it("gives work below a turn's opening sent messages the turn's own row", () => {
+    const sent = (id: string, at: string): OrchestrationV2TurnItem => ({
+      ...base(id, at, 2),
+      type: "dynamic_tool",
+      toolName: "mcp__t3-code__send_to_user",
+      input: {},
+      output: { sentMessage: id },
+    });
+    const feed = buildThreadFeed(
+      [
+        userMessage(),
+        sent("item-sent-1", "2026-06-20T00:00:02.000Z"),
+        sent("item-sent-2", "2026-06-20T00:00:03.000Z"),
+        command("2026-06-20T00:00:06.000Z"),
+        assistantMessage("2026-06-20T00:00:09.000Z"),
+      ].map((item, position) => projected(item, position)),
+    );
+    expect(deriveThreadFeedPresentation(feed, null, new Set())).toMatchObject([
+      { type: "message" },
+      { type: "sent-message" },
+      { type: "sent-message" },
+      { type: "run-fold", runId, label: "Worked for 8s" },
+      { type: "message" },
+    ]);
   });
 
   it("folds subagents while keeping created-thread and fork cards visible", () => {

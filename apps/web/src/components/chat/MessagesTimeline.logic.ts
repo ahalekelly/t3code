@@ -2,6 +2,7 @@ import * as DateTime from "effect/DateTime";
 import { type M, mSource, msg, plural, part } from "gt-react";
 import {
   selectRetainedTurnFoldAssistantIds,
+  turnFoldSegmentElapsedMs,
   turnItemFoldReplyEntry,
   type TurnFoldReplyEntry,
 } from "@t3tools/client-runtime/turn-fold-replies";
@@ -1221,10 +1222,11 @@ interface TurnGroup {
   startBoundary: string | null;
   anchorEntryId: string;
   /**
-   * Each steer after the turn has produced output starts a new segment at
-   * this index into `entries`, so the steer sits between the work it split.
+   * Each steer or `send_to_user` message after the turn has produced output
+   * starts a new segment at this index into `entries`, so it sits between the
+   * work it split.
    */
-  steerSegments: Array<{ startIndex: number; steer: TimelineEntry }>;
+  steerSegments: Array<{ startIndex: number; opener: TimelineEntry }>;
   /** Each subagent wake run folded into this turn starts at this index into `entries`. */
   wakeSegments: Array<{ startIndex: number; runId: RunId }>;
 }
@@ -1278,19 +1280,25 @@ function groupTimelineEntriesByTurn(
       previousKey = responseKey;
       continue;
     }
-    if (entry.kind === "message" && timelineEntryIsSteer(entry)) {
-      const ownSteerRunId = entry.message.runId ?? responseKey;
+    const isSteer = timelineEntryIsSteer(entry);
+    if (isSteer || entry.kind === "sent-message") {
+      const ownSteerRunId =
+        (entry.kind === "message" ? entry.message.runId : timelineEntryRunId(entry)) ?? responseKey;
       const steerRunId =
         ownSteerRunId === null ? null : (wakeTargetByRunId.get(ownSteerRunId) ?? ownSteerRunId);
       const group = steerRunId === null ? undefined : groupsByRunId.get(steerRunId);
       if (group !== undefined && group.entries.length > 0) {
         // Back-to-back steers split once, after the last of them.
-        if (group.steerSegments.at(-1)?.startIndex === group.entries.length) {
+        if (isSteer && group.steerSegments.at(-1)?.startIndex === group.entries.length) {
           group.steerSegments.pop();
         }
-        group.steerSegments.push({ startIndex: group.entries.length, steer: entry });
+        group.steerSegments.push({ startIndex: group.entries.length, opener: entry });
+      } else if (!isSteer && pendingBoundary !== null) {
+        // The turn opened with this message, so its fold goes below it.
+        const nextEntry = timelineEntries[index + 1];
+        if (nextEntry) pendingBoundary = { ...pendingBoundary, anchorEntryId: nextEntry.id };
       }
-      continue;
+      if (isSteer) continue;
     }
     const ownRunId = foldRunId(entry, runlessKey, responseKey);
     if (!ownRunId) {
@@ -1348,7 +1356,11 @@ function deriveFoldRetainedAssistantEntryIds(
   const retained = new Set<string>();
   for (const group of groupsByRunId.values()) {
     if (turnGroupIsStreaming(group)) continue;
-    const steerIndexes = new Set(group.steerSegments.map((segment) => segment.startIndex));
+    const steerIndexes = new Set(
+      group.steerSegments.flatMap(({ startIndex, opener }) =>
+        opener.kind === "message" ? [startIndex] : [],
+      ),
+    );
     const wakeIndexes = new Set(group.wakeSegments.map((segment) => segment.startIndex));
     const replies: TurnFoldReplyEntry[] = [];
     for (let index = 0; index <= group.entries.length; index += 1) {
@@ -1566,37 +1578,55 @@ function deriveTurnFolds(input: {
         : resolve(msg("Worked"));
 
     // The top row keeps the whole turn's time, steers included. Work after a
-    // steer folds under its own row below that steer, keyed apart from the run
-    // so each segment opens on its own.
+    // steer or sent message folds under its own row below it, keyed apart from
+    // the run so each segment opens on its own.
     const segmentHiddenIds = (entries: ReadonlyArray<TimelineEntry>) =>
       new Set(entries.flatMap((entry) => (hiddenEntryIds.has(entry.id) ? [entry.id] : [])));
-    const firstSegment = group.entries.slice(0, group.steerSegments[0]?.startIndex);
-    foldsByAnchorEntryId.set(group.anchorEntryId, {
+    // Sent messages with no folded work above them leave the turn's row to the work below.
+    const steerSegments = [...group.steerSegments];
+    let anchorEntryId = group.anchorEntryId;
+    while (
+      steerSegments[0]?.opener.kind === "sent-message" &&
+      !hidesNonCompactionWork(group.entries.slice(0, steerSegments[0].startIndex))
+    ) {
+      const { startIndex } = steerSegments.shift()!;
+      anchorEntryId = group.entries[startIndex]?.id ?? anchorEntryId;
+    }
+    const firstSegment = group.entries.slice(0, steerSegments[0]?.startIndex);
+    foldsByAnchorEntryId.set(anchorEntryId, {
       runId,
-      anchorEntryId: group.anchorEntryId,
+      anchorEntryId,
       createdAt: group.startBoundary ?? firstEntry.createdAt,
       hiddenEntryIds: segmentHiddenIds(firstSegment),
       entryIds: new Set(firstSegment.map((entry) => entry.id)),
       label,
     });
-    for (const [index, { startIndex, steer }] of group.steerSegments.entries()) {
-      const entries = group.entries.slice(startIndex, group.steerSegments[index + 1]?.startIndex);
+    for (const [index, { startIndex, opener }] of steerSegments.entries()) {
+      const next = steerSegments[index + 1];
+      const entries = group.entries.slice(startIndex, next?.startIndex);
       const anchorEntry = entries[0];
       if (anchorEntry === undefined || !hidesNonCompactionWork(entries)) continue;
-      const segmentMs = computeElapsedMs(
-        steer.createdAt,
-        entries
-          .filter((entry) => !lateSubagentIds.has(entry.id))
-          .map(timelineEntryEnd)
-          .reduce<string | null>(
-            maxIsoTimestamp,
-            index === group.steerSegments.length - 1 ? stoppedAt : null,
-          ) ?? steer.createdAt,
+      const end =
+        next === undefined
+          ? stoppedAt
+          : next.opener.kind === "sent-message"
+            ? next.opener.createdAt
+            : null;
+      const segmentMs = turnFoldSegmentElapsedMs(
+        opener.createdAt,
+        [
+          ...entries.map((entry) => ({
+            start: entry.createdAt,
+            end: lateSubagentIds.has(entry.id) ? opener.createdAt : timelineEntryEnd(entry),
+          })),
+          ...(end === null ? [] : [{ start: end, end }]),
+        ],
+        new Set(group.wakeSegments.map((wake) => wake.startIndex - startIndex)),
       );
       foldsByAnchorEntryId.set(anchorEntry.id, {
-        runId: RunId.make(`${runId}:steer:${steer.id}`),
+        runId: RunId.make(`${runId}:steer:${opener.id}`),
         anchorEntryId: anchorEntry.id,
-        createdAt: steer.createdAt,
+        createdAt: opener.createdAt,
         hiddenEntryIds: segmentHiddenIds(entries),
         entryIds: new Set(entries.map((entry) => entry.id)),
         label:
