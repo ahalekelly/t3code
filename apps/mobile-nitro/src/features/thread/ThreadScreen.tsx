@@ -1879,7 +1879,7 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
         type: "pendingGuest",
         key: `pending-guest:${pending.id}`,
         data: {
-          guestName: guestShare?.guestName ?? m(msg("Guest")),
+          guestName: pending.guestName,
           message: pending,
         },
       });
@@ -2051,7 +2051,6 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
     failedAnchorsByRun,
     feedCache,
     foldExpansion,
-    guestShare?.guestName,
     hasMoreHistory,
     childThreadInputs,
     hasSubagents,
