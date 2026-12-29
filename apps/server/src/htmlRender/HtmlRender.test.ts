@@ -53,7 +53,7 @@ const layerTest = layerHtmlRender();
 const PNG_BYTES = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 describe("HtmlRender", () => {
-  it.effect("refuses to read an existing local image for a caller without local images", () =>
+  it.effect("refuses to read an existing local image outside the roots", () =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
@@ -69,7 +69,7 @@ describe("HtmlRender", () => {
         `<svg><mi><title/></mi></svg><img src="${png}">`,
       ]) {
         const error = yield* htmlRender.prepare(html, { roots: [] }).pipe(Effect.flip);
-        expect(error._tag, html).toBe("HtmlRenderLocalImagesDeniedError");
+        expect(error._tag, html).toBe("HtmlRenderImagesOutsideRootsError");
       }
       yield* htmlRender.prepare(`<div title="Saved to '/t3-missing/a.png'"></div>`, { roots: [] });
       yield* htmlRender.prepare(`<${"a".repeat(1_000_000)}<p>`, { roots: [] });
@@ -545,6 +545,47 @@ describe("HtmlRender", () => {
       yield* publish(path.join(alias, "page.html"));
       const error = yield* publish(path.join(alias, "..", "outside.html")).pipe(Effect.flip);
       expect(error).toBeInstanceOf(HtmlRender.HtmlRenderFileOutsideRootsError);
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.effect.skipIf(!symlinksSupported)("inlines only images that stay inside the roots", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const config = yield* ServerConfig.ServerConfig;
+      const htmlRender = yield* HtmlRender.HtmlRender;
+      const directory = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-html-roots-" });
+      const workspace = path.join(directory, "workspace");
+      yield* fileSystem.makeDirectory(workspace);
+      const inside = path.join(workspace, "inside.png");
+      const alias = path.join(workspace, "alias.png");
+      const outside = path.join(directory, "outside.png");
+      const linkedOut = path.join(workspace, "linked-out.png");
+      const hardLinked = path.join(workspace, "hard-linked.png");
+      const internal = path.join(config.secretsDir, "internal.png");
+      yield* fileSystem.makeDirectory(config.secretsDir, { recursive: true });
+      yield* Effect.forEach([inside, outside, internal], (file) =>
+        fileSystem.writeFile(file, PNG_BYTES),
+      );
+      yield* fileSystem.symlink(inside, alias);
+      yield* fileSystem.symlink(outside, linkedOut);
+      yield* fileSystem.link(outside, hardLinked);
+      const prepare = (image: string, root = workspace) =>
+        htmlRender.prepare(`<img src="${image}">`, { roots: [root] });
+
+      for (const image of [inside, alias]) {
+        expect(yield* prepare(image), image).toContain("data:image/png;base64,");
+      }
+      for (const image of [outside, path.join(directory, "missing.png"), linkedOut]) {
+        const error = yield* prepare(image).pipe(Effect.flip);
+        expect(error, image).toBeInstanceOf(HtmlRender.HtmlRenderImagesOutsideRootsError);
+        expect(error.message).toContain(workspace);
+      }
+      const unreadable = [prepare(hardLinked), prepare(internal, config.secretsDir)];
+      for (const attempt of unreadable) {
+        const error = yield* attempt.pipe(Effect.flip);
+        expect(error).toBeInstanceOf(HtmlRender.HtmlRenderImagesNotFoundError);
+      }
     }).pipe(Effect.provide(layerTest)),
   );
 

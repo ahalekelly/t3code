@@ -369,7 +369,7 @@ it.effect("returns an HTML render reference that Codex and Claude tool rows both
     for (const name of ["html_preview", "html_render"]) {
       for (const html of localImagePages) {
         expect(yield* withLocalImage(name, scope, html), `${name}: ${html}`).toContain(
-          "Only full-access threads may pass a local image path",
+          "outside this thread's workspace",
         );
       }
     }
@@ -386,7 +386,9 @@ it.effect("returns an HTML render reference that Codex and Claude tool rows both
     const page = path.join(worktreePath, "revenue.html");
     const outsidePage = path.join(outsideDir, "outside.html");
     const linkedPage = path.join(worktreePath, "linked.html");
-    yield* fileSystem.writeFileString(page, "<!doctype html><p>Revenue</p>");
+    const chart = path.join(worktreePath, "chart.svg");
+    yield* fileSystem.writeFileString(chart, "<svg/>");
+    yield* fileSystem.writeFileString(page, `<!doctype html><img src="${chart}">`);
     yield* fileSystem.writeFileString(outsidePage, "<!doctype html><p>Outside</p>");
     yield* fileSystem.symlink(outsidePage, linkedPage);
     const renderFromWorktree = (pagePath: string) =>

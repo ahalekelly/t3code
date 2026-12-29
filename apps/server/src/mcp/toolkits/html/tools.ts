@@ -28,7 +28,7 @@ const HtmlPath = Schema.String.annotate({
 });
 
 const PAGE_RULES = [
-  "Self-contained: inline <style> and <script>. Local images as absolute paths are inlined in full-access threads. Remote URLs load as-is.",
+  "Self-contained: inline <style> and <script>. Workspace or temp-directory images are inlined by absolute path. Remote URLs load as-is.",
   "Relative paths do not load; embed fonts and other local files as data: URIs.",
   "Let content set height: vh, vb, vmax and their s/d/l variants are rejected; height:100% on html/body loops.",
 ].join(" ");

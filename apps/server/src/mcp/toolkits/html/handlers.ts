@@ -23,7 +23,7 @@ const INVALID_PAGE_ERRORS = new Set([
 const toFailure = (error: { readonly _tag: string; readonly message: string }) =>
   new OrchestratorMcpFailure({
     code:
-      error._tag === "HtmlRenderLocalImagesDeniedError" ||
+      error._tag === "HtmlRenderImagesOutsideRootsError" ||
       error._tag === "HtmlRenderFileOutsideRootsError"
         ? "capability_denied"
         : INVALID_PAGE_ERRORS.has(error._tag)
@@ -33,8 +33,8 @@ const toFailure = (error: { readonly _tag: string; readonly message: string }) =
   });
 
 // The server reads the page file, and each local image the page names, for the caller. A
-// full-access thread may name any file. Another may name a page in its workspace or its
-// provider's temp directory, which it can already read, and passes image data inline.
+// full-access thread may name any file. Another may name files in its workspace or its
+// provider's temp directory, which it can already read.
 const readableRoots = Effect.fn("HtmlToolkit.readableRoots")(function* (
   caller: OrchestrationV2ThreadShell,
 ) {
@@ -54,10 +54,7 @@ const pageSource = Effect.fn("HtmlToolkit.pageSource")(function* (input: {
   const anywhere = limits.runtimeMode === "full-access";
   // Some models fill the unused html with a space and repeat the call when it is refused.
   const html = input.path !== undefined && input.html?.trim() === "" ? undefined : input.html;
-  if (html !== undefined && input.path === undefined) {
-    return { html, fileAccess: anywhere ? ("anywhere" as const) : { roots: [] } };
-  }
-  if (input.path === undefined || html !== undefined) {
+  if ((input.path === undefined) === (html === undefined)) {
     return yield* new OrchestratorMcpFailure({
       code: "invalid_request",
       message: "Pass exactly one of html or path.",
@@ -66,7 +63,7 @@ const pageSource = Effect.fn("HtmlToolkit.pageSource")(function* (input: {
   const fileAccess: HtmlRender.HtmlRenderFileAccess = anywhere
     ? "anywhere"
     : { roots: caller === undefined ? [] : yield* readableRoots(caller) };
-  return { path: input.path, fileAccess };
+  return input.path === undefined ? { html: html!, fileAccess } : { path: input.path, fileAccess };
 });
 
 const handlers = {
