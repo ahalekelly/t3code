@@ -31,13 +31,14 @@ import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
-import { openMediaFile } from "../assets/MediaFile.ts";
+import { openMediaFile, streamMediaFile } from "../assets/MediaFile.ts";
 import { extractedTextPath, resolveAttachmentRelativePath } from "../attachmentPaths.ts";
 import { createAttachmentId, removeAttachmentFiles } from "../attachmentStore.ts";
 import { makeIsServerInternalPath } from "../auth/serverInternalPaths.ts";
 import { resolveRootCliCommand } from "../cli/invocation.ts";
 import * as ServerConfig from "../config.ts";
 import { decodeHtmlAttribute } from "../project/ProjectFaviconResolver.ts";
+import { isWithinRoot } from "../workspace/KnownWorkspaces.ts";
 import * as HeadlessChrome from "./headlessChrome.ts";
 import * as ThreadViewers from "../orchestration-v2/ThreadViewers.ts";
 import * as PreviewBrowser from "../preview/PreviewBrowser.ts";
@@ -84,16 +85,27 @@ export class HtmlRenderImagesNotFoundError extends Schema.TaggedError<HtmlRender
   { paths: Schema.Array(Schema.String) },
 ) {
   override get message(): string {
-    return `These local images could not be read: ${this.paths.join(", ")}. Use absolute paths to existing image files, or remove them.`;
+    return `These local images could not be read: ${this.paths.join(", ")}. Use absolute paths to existing image files, copy any that are hard links (common in node_modules), or remove them.`;
   }
 }
 
-export class HtmlRenderLocalImagesDeniedError extends Schema.TaggedError<HtmlRenderLocalImagesDeniedError>()(
-  "HtmlRenderLocalImagesDeniedError",
-  { paths: Schema.Array(Schema.String) },
+export class HtmlRenderImagesOutsideRootsError extends Schema.TaggedError<HtmlRenderImagesOutsideRootsError>()(
+  "HtmlRenderImagesOutsideRootsError",
+  { paths: Schema.Array(Schema.String), roots: Schema.Array(Schema.String) },
 ) {
   override get message(): string {
-    return `Embed these images as data: URIs instead of local paths: ${this.paths.join(", ")}. Only full-access threads may pass a local image path.`;
+    const roots = this.roots.length === 0 ? "" : `copy them under ${this.roots.join(" or ")}, or `;
+    return `These images are outside this thread's workspace and temp directory: ${this.paths.join(", ")}. To show them, ${roots}embed them as data: URIs.`;
+  }
+}
+
+export class HtmlRenderFileOutsideRootsError extends Schema.TaggedError<HtmlRenderFileOutsideRootsError>()(
+  "HtmlRenderFileOutsideRootsError",
+  { path: Schema.String, roots: Schema.Array(Schema.String) },
+) {
+  override get message(): string {
+    const roots = this.roots.length === 0 ? "" : ` under ${this.roots.join(" or ")}`;
+    return `${this.path} is outside this thread's workspace and temp directory. Write the page${roots}, or pass html instead.`;
   }
 }
 
@@ -205,12 +217,15 @@ export class HtmlRenderStoreError extends Schema.TaggedError<HtmlRenderStoreErro
 
 export type HtmlRenderPrepareError =
   | HtmlRenderImagesNotFoundError
-  | HtmlRenderLocalImagesDeniedError
+  | HtmlRenderImagesOutsideRootsError
   | HtmlRenderImageTooLargeError
   | HtmlRenderPageTooLargeError
   | HtmlRenderViewportHeightError;
 
 export type HtmlRenderSource = { readonly html: string } | { readonly path: string };
+
+/** Files the server may read for the caller: anywhere, or only pages and images under `roots`. */
+export type HtmlRenderFileAccess = "anywhere" | { readonly roots: ReadonlyArray<string> };
 
 export interface HtmlPreview {
   readonly png: string;
@@ -224,23 +239,23 @@ export interface HtmlPreview {
 export class HtmlRender extends Context.Service<
   HtmlRender,
   {
-    /** `localImages`: whether the caller may have local image files read for it. */
     readonly prepare: (
       html: string,
-      localImages: boolean,
+      fileAccess: HtmlRenderFileAccess,
     ) => Effect.Effect<string, HtmlRenderPrepareError>;
     readonly publish: (
       input: HtmlRenderSource & {
         readonly threadId: ThreadId;
         readonly title: string;
         readonly height: number;
-        readonly localImages: boolean;
+        readonly fileAccess: HtmlRenderFileAccess;
       },
     ) => Effect.Effect<
       HtmlRenderReference,
       | HtmlRenderFileError
       | HtmlRenderFileNotFoundError
       | HtmlRenderFileTooLargeError
+      | HtmlRenderFileOutsideRootsError
       | HtmlRenderPrepareError
       | HtmlRenderStoreError
     >;
@@ -249,13 +264,14 @@ export class HtmlRender extends Context.Service<
         readonly threadId?: ThreadId | undefined;
         readonly width?: number | undefined;
         readonly appearance?: ThemeAppearance | undefined;
-        readonly localImages: boolean;
+        readonly fileAccess: HtmlRenderFileAccess;
       },
     ) => Effect.Effect<
       HtmlPreview,
       | HtmlRenderFileError
       | HtmlRenderFileNotFoundError
       | HtmlRenderFileTooLargeError
+      | HtmlRenderFileOutsideRootsError
       | Exclude<HtmlRenderPrepareError, HtmlRenderImagesNotFoundError>
       | PreviewBrowser.PreviewBrowserInstallError
       | PreviewBrowser.PreviewBrowserInstallingError
@@ -444,30 +460,40 @@ const afterDoctype = (text: string, from: number) => {
 
 const inlineLocalImages = Effect.fn("HtmlRender.inlineLocalImages")(function* (
   html: string,
-  localImages: boolean,
+  fileAccess: HtmlRenderFileAccess,
+  allowed: (candidate: string) => boolean,
+  isServerInternalPath: (realPath: string) => Effect.Effect<boolean>,
 ) {
   const fileSystem = yield* FileSystem.FileSystem;
   const references = findLocalImages(html);
-  // Decided on the exact references read below, before any file is touched.
-  if (!localImages && references.length > 0) {
-    return yield* new HtmlRenderLocalImagesDeniedError({
-      paths: [...new Set(references.map((reference) => reference.path))],
-    });
-  }
+  const paths = [...new Set(references.map((reference) => reference.path))];
+  const rejectOutside = (outside: ReadonlyArray<string>) =>
+    fileAccess === "anywhere" || outside.length === 0
+      ? Effect.void
+      : Effect.fail(
+          new HtmlRenderImagesOutsideRootsError({ paths: outside, roots: fileAccess.roots }),
+        );
+  // Refuse paths outside the roots before touching any file.
+  yield* rejectOutside(paths.filter((path) => !filePathCandidatesFor(path).some(allowed)));
   const files = yield* Effect.forEach(
-    [...new Set(references.map((reference) => reference.path))],
+    paths,
     (path) =>
       Effect.gen(function* () {
-        for (const candidate of filePathCandidatesFor(path)) {
-          const info = yield* fileSystem.stat(candidate).pipe(Effect.option);
+        for (const candidate of filePathCandidatesFor(path).filter(allowed)) {
+          const realPath = yield* fileSystem.realPath(candidate).pipe(Effect.option);
+          if (Option.isNone(realPath)) continue;
+          if (!allowed(realPath.value)) return { path, outside: true };
+          if (fileAccess !== "anywhere" && (yield* isServerInternalPath(realPath.value))) continue;
+          const info = yield* fileSystem.stat(realPath.value).pipe(Effect.option);
           if (Option.isSome(info) && info.value.type === "File") {
-            return { path, filePath: candidate, size: Number(info.value.size) };
+            return { path, filePath: realPath.value, size: Number(info.value.size) };
           }
         }
-        return { path, filePath: undefined, size: undefined };
+        return { path };
       }),
     { concurrency: 8 },
   );
+  yield* rejectOutside(files.filter((file) => file.outside).map((file) => file.path));
   const oversized = files.find((file) => file.size !== undefined && file.size > MAX_IMAGE_BYTES);
   if (oversized?.size !== undefined) {
     return yield* new HtmlRenderImageTooLargeError({
@@ -494,12 +520,19 @@ const inlineLocalImages = Effect.fn("HtmlRender.inlineLocalImages")(function* (
     files.filter((file) => file.size !== undefined),
     (file) =>
       Effect.gen(function* () {
-        if (file.filePath === undefined) return [];
-        const read = yield* fileSystem
-          .stream(file.filePath, { bytesToRead: MAX_IMAGE_BYTES + 1 })
-          .pipe(Stream.mkUint8Array, Effect.option);
-        if (Option.isNone(read) || !isImageBytes(read.value)) return [];
-        const bytes = read.value;
+        const { filePath } = file;
+        if (filePath === undefined) return [];
+        // As for a page: no swapped-in link or FIFO, and no second hard link from a sandboxed caller.
+        const read = yield* Effect.gen(function* () {
+          const opened = yield* openMediaFile(filePath);
+          if (opened === null || (fileAccess !== "anywhere" && opened.info.nlink !== 1n)) {
+            return undefined;
+          }
+          const stream = streamMediaFile(opened, 0n, BigInt(MAX_IMAGE_BYTES + 1));
+          return stream === null ? undefined : yield* Stream.mkUint8Array(stream);
+        }).pipe(Effect.scoped, Effect.option);
+        const bytes = Option.getOrUndefined(read);
+        if (bytes === undefined || !isImageBytes(bytes)) return [];
         if (bytes.byteLength > MAX_IMAGE_BYTES) {
           return yield* new HtmlRenderImageTooLargeError({
             path: file.path,
@@ -637,12 +670,36 @@ const make = Effect.gen(function* () {
     ),
   );
 
-  const readPageFile = Effect.fn("HtmlRender.readPageFile")(function* (filePath: string) {
+  // Checks each root as given and as resolved, so either spelling of a path under it matches.
+  const allowedBy = Effect.fn("HtmlRender.allowedBy")(function* (fileAccess: HtmlRenderFileAccess) {
+    if (fileAccess === "anywhere") return () => true;
+    const resolved = yield* Effect.forEach(fileAccess.roots, (root) =>
+      fileSystem.realPath(root).pipe(Effect.option),
+    );
+    const roots = [
+      ...fileAccess.roots,
+      ...resolved.flatMap((root) => (Option.isSome(root) ? [root.value] : [])),
+    ];
+    return (candidate: string) => roots.some((root) => isWithinRoot(path, candidate, root));
+  });
+
+  const readPageFile = Effect.fn("HtmlRender.readPageFile")(function* (
+    filePath: string,
+    fileAccess: HtmlRenderFileAccess,
+  ) {
     const unreadable = new HtmlRenderFileError({ path: filePath });
-    const [primary, fallback] = filePathCandidatesFor(filePath).filter((candidate) =>
+    const allowed = yield* allowedBy(fileAccess);
+    const outside = new HtmlRenderFileOutsideRootsError({
+      path: filePath,
+      roots: fileAccess === "anywhere" ? [] : fileAccess.roots,
+    });
+    const absolute = filePathCandidatesFor(filePath).filter((candidate) =>
       path.isAbsolute(candidate),
     );
-    if (primary === undefined) return yield* unreadable;
+    if (absolute.length === 0) return yield* unreadable;
+    // Refuse a path outside the roots before touching it, so its existence stays private.
+    const [primary, fallback] = absolute.filter(allowed);
+    if (primary === undefined) return yield* outside;
     // Check the resolved file, so a symlink named .html cannot reach another file.
     const realPath = yield* fileSystem.realPath(primary).pipe(
       Effect.catchIf(
@@ -663,6 +720,7 @@ const make = Effect.gen(function* () {
     if (!HTML_FILE_EXTENSION.test(realPath) || (yield* isServerInternalPath(realPath))) {
       return yield* unreadable;
     }
+    if (!allowed(realPath)) return yield* outside;
     // Open without following links and recheck the path, so a link or FIFO swapped in is refused.
     const html = yield* Effect.scoped(
       Effect.gen(function* () {
@@ -697,18 +755,29 @@ const make = Effect.gen(function* () {
     return HTML_DOCUMENT_START.test(html) ? html : yield* unreadable;
   });
 
-  const readSource = (input: HtmlRenderSource) =>
-    "path" in input ? readPageFile(input.path) : Effect.succeed(input.html);
+  const readSource = (input: HtmlRenderSource & { readonly fileAccess: HtmlRenderFileAccess }) =>
+    "path" in input ? readPageFile(input.path, input.fileAccess) : Effect.succeed(input.html);
 
   // The bootstrap goes in first so its head scan never runs over inlined image data.
-  const inline = (html: string, localImages: boolean) =>
-    inlineLocalImages(injectHtmlRenderBootstrap(html), localImages).pipe(
+  const inline = (html: string, fileAccess: HtmlRenderFileAccess) =>
+    allowedBy(fileAccess).pipe(
+      Effect.flatMap((allowed) =>
+        inlineLocalImages(
+          injectHtmlRenderBootstrap(html),
+          fileAccess,
+          allowed,
+          isServerInternalPath,
+        ),
+      ),
       Effect.provideContext(services),
     );
 
-  const prepare = Effect.fn("HtmlRender.prepare")(function* (html: string, localImages: boolean) {
+  const prepare = Effect.fn("HtmlRender.prepare")(function* (
+    html: string,
+    fileAccess: HtmlRenderFileAccess,
+  ) {
     yield* rejectViewportHeight(html);
-    const inlined = yield* inline(html, localImages);
+    const inlined = yield* inline(html, fileAccess);
     if (inlined.missing.length > 0) {
       return yield* new HtmlRenderImagesNotFoundError({ paths: inlined.missing });
     }
@@ -720,11 +789,11 @@ const make = Effect.gen(function* () {
       readonly threadId: ThreadId;
       readonly title: string;
       readonly height: number;
-      readonly localImages: boolean;
+      readonly fileAccess: HtmlRenderFileAccess;
     },
   ) {
     const source = yield* readSource(input);
-    const html = yield* prepare(source, input.localImages);
+    const html = yield* prepare(source, input.fileAccess);
     // The `-html` id suffix makes the asset route serve it as a sandboxed text/html document.
     const attachmentId = createAttachmentId(input.threadId, "html");
     const filePath =
@@ -794,7 +863,7 @@ const make = Effect.gen(function* () {
       readonly threadId?: ThreadId | undefined;
       readonly width?: number | undefined;
       readonly appearance?: ThemeAppearance | undefined;
-      readonly localImages: boolean;
+      readonly fileAccess: HtmlRenderFileAccess;
     },
   ) {
     const width = Math.min(
@@ -806,7 +875,7 @@ const make = Effect.gen(function* () {
     const appearance = input.appearance ?? viewerTheme?.appearance ?? "dark";
     const source = yield* readSource(input);
     yield* rejectViewportHeight(source);
-    const inlined = yield* inline(source, input.localImages);
+    const inlined = yield* inline(source, input.fileAccess);
     const executable = yield* previewBrowser.executable;
     const baseTheme = htmlRenderTheme(
       appearance === "light" ? T3_CODE_LIGHT_THEME_COLORS : T3_CODE_DARK_THEME_COLORS,
