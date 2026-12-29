@@ -39,7 +39,7 @@ Add a second Claude instance with **Add provider** in **Settings → Providers**
 
 ## Steering, usage limits, and tasks
 
-- **Steering**: When you steer, T3 immediately asks Claude to move eligible shell commands and subagents to the background. T3 sends your message once Claude finishes the reply it is writing, and Claude can read it while that work continues. Other tools may need to finish first. If Claude exits or drops the message, T3 queues it for the next turn.
+- **Steering**: Claude finishes what it is thinking or writing, then reads your steer. If it is already running shell commands, it reads the steer right away: the commands keep going in the background, and Claude decides again on any tool calls that had not started. A steer waits for tools that would be lost if interrupted, such as MCP calls. If Claude exits or drops the message, T3 queues it for the next turn.
 - **Usage limits**: Mid-turn limit hits display the window and reset time; Claude holds the turn until reset, or you can stop and resume later.
 - **Task lists**: Add `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` in the instance's **Environment variables** to show Claude's task list progress in web and desktop threads.
 - **Auto mode**: Uses Claude Code's native auto mode (disabled if `disableAutoMode` is set in Claude's managed, user, or project settings). See [Permission modes](./permission-modes.md).

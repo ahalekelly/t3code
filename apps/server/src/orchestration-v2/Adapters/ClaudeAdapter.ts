@@ -497,6 +497,18 @@ const CLAUDE_SUBAGENT_TRANSCRIPT_LOCATE_ATTEMPTS = 10;
 // Claude Code can take about three seconds to register a shell as a movable task.
 const STEER_TOOL_GRACE_MS = 3_000;
 const STEER_MOVE_RETRY_WINDOW = "15 seconds";
+// Calls a "now" steer can cut into: Claude Code lets a shell command run on, and the others
+// only read. It kills any other running tool, such as an MCP call or a forked skill.
+const CLAUDE_INTERRUPTIBLE_TOOLS = new Set([
+  "Bash",
+  "PowerShell",
+  "Read",
+  "Grep",
+  "Glob",
+  "ToolSearch",
+  "WebFetch",
+  "WebSearch",
+]);
 // How long a Stop waits for the CLI to exit before the user is offered Force stop.
 const CLAUDE_STOP_CONFIRM_TIMEOUT_MS = 10_000;
 // A wake turn waits at most this long for the CLI to apply a changed model selection.
@@ -2992,7 +3004,7 @@ To wait for background work (not dev servers), call \`t3_background_wait\` befor
 // Claude Code words every `Query.backgroundTasks` move as the user's, and only T3 calls it.
 const CLAUDE_BACKGROUND_MOVE_INSTRUCTIONS = `
 
-"Manually backgrounded by user" means T3 Code moved it to deliver a message, not the user.`;
+"Manually backgrounded by user" means T3 Code moved it to deliver a message, not the user. Tool calls that failed with "The user doesn't want to take this action right now" just before a user message, with no "[Request interrupted by user" between, were cancelled by T3 Code to deliver it: the user did not decline them. Follow the message, then make the calls the task still needs and finish the task, without asking.`;
 
 // Claude 5.1+ returns text written before a tool call as a progress update, which the API
 // returns only as a summary.
@@ -4117,7 +4129,6 @@ const withClaudeAppContext = (
 const makeClaudeUserMessageWithAttachments = Effect.fnUntraced(function* (input: {
   readonly text: string;
   readonly attachments: ReadonlyArray<ChatAttachment>;
-  readonly priority?: SDKUserMessage["priority"];
   readonly uuid?: SDKUserMessage["uuid"];
   readonly attachmentsDir: string;
   readonly fileSystem: FileSystem.FileSystem;
@@ -4132,7 +4143,6 @@ const makeClaudeUserMessageWithAttachments = Effect.fnUntraced(function* (input:
       ...(input.skillMentionsFrom === undefined
         ? {}
         : { skillMentionsFrom: input.skillMentionsFrom }),
-      ...(input.priority === undefined ? {} : { priority: input.priority }),
       ...(input.uuid === undefined ? {} : { uuid: input.uuid }),
     });
     const bytes = Buffer.byteLength(encodeClaudeJson(message.message.content));
@@ -4301,7 +4311,6 @@ const makeClaudeUserMessageWithAttachments = Effect.fnUntraced(function* (input:
       content,
     },
     parent_tool_use_id: null,
-    ...(input.priority === undefined ? {} : { priority: input.priority }),
     ...(input.uuid === undefined ? {} : { uuid: input.uuid }),
   } satisfies SDKUserMessage;
 });
@@ -6389,9 +6398,8 @@ interface ActiveClaudeTurnContext {
   // Set as finalization starts: a steer admitted later would stay pending
   // forever, so it fails and the orchestrator follows up instead.
   steersClosed: boolean;
-  // Open from the root message's first text block to its end. Claude Code aborts a
-  // streaming response when a "next" message arrives, so steers wait for this to
-  // close. Thinking before any text may still be cut, which keeps steers prompt.
+  // Open from the root message's first text block to its end. Steers wait for this to
+  // close, since a "now" message cuts off the reply being written.
   textStreamEnd: Deferred.Deferred<void> | null;
   // Ledger growth of the steered segments; undefined once any segment's growth is unknown.
   steeredLedgerUsage: ClaudeLedgerUsage | undefined;
@@ -6417,6 +6425,7 @@ interface ActiveClaudeTurnContext {
       /** The orchestrator requeues this steer if it stays unread, so nobody is asked to resend it. */
       readonly requeuedIfUnread: boolean;
       readonly direct: boolean;
+      readonly priority: "now" | "next";
       readonly liveQuery: ClaudeLiveQueryContext;
       readonly pdfReservation: Effect.Success<ReturnType<typeof reserveClaudePdfBudget>>;
       readonly appContextOffered: ReadonlyMap<string, string> | undefined;
@@ -6426,8 +6435,8 @@ interface ActiveClaudeTurnContext {
   // Claude may settle a turn with a result that echoes only a steer's uuid.
   readonly steerUuids: Set<string>;
   readonly steerBackgroundMoves: Map<string, Deferred.Deferred<void>>;
-  // Top-level tool uses without a result yet, in arrival order, keyed to their assistant message id.
-  readonly unresolvedToolUseBatches: Map<string, string>;
+  // Top-level tool uses without a result yet, in arrival order. The batch is their assistant message id.
+  readonly unresolvedToolUses: Map<string, { readonly batch: string; readonly toolName: string }>;
   // A completed result whose turn stays open while Claude still holds a steer; it settles the
   // turn if Claude drops that steer instead of starting it.
   heldResult: SDKResultMessage | undefined;
@@ -11743,15 +11752,34 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
         // Claude Code starts the next call of a batch as soon as one moves to the background,
         // so a call that later calls in its batch wait on has to finish in the foreground.
         const hasLaterCallInBatch = (context: ActiveClaudeTurnContext, toolUseId: string) => {
-          const batch = context.unresolvedToolUseBatches.get(toolUseId);
+          const batch = context.unresolvedToolUses.get(toolUseId)?.batch;
           if (batch === undefined) return false;
           let after = false;
-          for (const [id, other] of context.unresolvedToolUseBatches) {
-            if (after && other === batch) return true;
+          for (const [id, other] of context.unresolvedToolUses) {
+            if (after && other.batch === batch) return true;
             if (id === toolUseId) after = true;
           }
           return false;
         };
+
+        const steerPriority = Effect.fnUntraced(function* (
+          context: ActiveClaudeTurnContext,
+          direct: boolean,
+        ) {
+          const interruptible =
+            direct &&
+            context.promptEcho === "confirmed" &&
+            context.heldResult === undefined &&
+            context.compaction === null &&
+            // While Claude thinks or writes, "now" would discard that work.
+            context.reasoning.messageId === null &&
+            context.unresolvedToolUses.size > 0 &&
+            (yield* Ref.get(pendingRuntimeRequests)).size === 0 &&
+            Array.from(context.unresolvedToolUses.values()).every(({ toolName }) =>
+              CLAUDE_INTERRUPTIBLE_TOOLS.has(toolName),
+            );
+          return interruptible ? ("now" as const) : ("next" as const);
+        });
 
         // Share each delayed move across unread steers. A false reply can mean the CLI
         // has shown the tool call but has not registered its background task yet.
@@ -11761,6 +11789,10 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
         ) {
           if (context.pendingSteers.size === 0) return;
           const direct = Array.from(context.pendingSteers.values()).some((steer) => steer.direct);
+          // A "now" steer cancels the batch's later calls, so a command no longer has to stay in
+          // the foreground for them.
+          const interrupts = () =>
+            Array.from(context.pendingSteers.values()).some((steer) => steer.priority === "now");
           const schedule = Effect.fnUntraced(function* (
             toolUseId: string,
             startedAt: DateTime.Utc,
@@ -11769,7 +11801,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           ) {
             if (!isForeground()) return;
             // A later tool in the same message can still be streaming. Recheck at message_stop.
-            const batch = context.unresolvedToolUseBatches.get(toolUseId);
+            const batch = context.unresolvedToolUses.get(toolUseId)?.batch;
             const streaming = context.reasoning.messageId;
             if (streaming !== null && (batch === undefined || batch === streaming)) return;
             const scheduled = context.steerBackgroundMoves.get(toolUseId);
@@ -11792,7 +11824,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                 (yield* Ref.get(queryContext)) !== live ||
                 (yield* Ref.get(interruptedTurns)).has(context.providerTurnId) ||
                 !isForeground() ||
-                hasLaterCallInBatch(context, toolUseId)
+                (!interrupts() && hasLaterCallInBatch(context, toolUseId))
               ) {
                 return;
               }
@@ -14886,7 +14918,10 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           const toolUses = claudeToolUseBlocksFromAssistantMessage(message);
           for (const toolUse of toolUses) {
             if (message.type === "assistant" && parentToolUseIdFromSdkMessage(message) === null) {
-              context.unresolvedToolUseBatches.set(toolUse.id, message.message.id);
+              context.unresolvedToolUses.set(toolUse.id, {
+                batch: message.message.id,
+                toolName: toolUse.name,
+              });
             }
             const nativeToolInput = claudeNativeToolInputFromUnknown(toolUse.input);
             if (toolUse.name === "Agent") {
@@ -14939,7 +14974,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           for (const { toolResult, output } of claudeToolResultEntriesFromMessage(message)) {
             // A foreground fork's stream opens with a placeholder result for its own launch call.
             if (parentToolUseIdFromSdkMessage(message) === toolResult.tool_use_id) continue;
-            context.unresolvedToolUseBatches.delete(toolResult.tool_use_id);
+            context.unresolvedToolUses.delete(toolResult.tool_use_id);
             const subagent = yield* resolveSubagentByToolUseId(context, toolResult.tool_use_id);
             const runHandles = parseClaudeWorkflowRunHandles(claudeNativeToolOutputValue(output));
             if (subagent !== undefined && runHandles !== undefined) {
@@ -17549,7 +17584,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               pendingSteers: new Map(),
               steerUuids: new Set(),
               steerBackgroundMoves: new Map(),
-              unresolvedToolUseBatches: new Map(),
+              unresolvedToolUses: new Map(),
               heldResult: undefined,
               executedModel: undefined,
               fastRequested: querySession.selection.settings.fastMode === true,
@@ -18083,8 +18118,6 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             const prompt = yield* makeClaudeUserMessageWithAttachments({
               text: promptText,
               attachments: turnInput.message.attachments,
-              // "now" can interrupt a reply or a tool that cannot move to the background.
-              priority: "next",
               uuid: steerUuid,
               attachmentsDir,
               fileSystem,
@@ -18145,17 +18178,20 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                   providerTurnId: turnInput.providerTurnId,
                 });
               }
+              const direct =
+                turnInput.message.scheduledTaskId === undefined &&
+                turnInput.message.createdBy === "user" &&
+                (turnInput.message.creationSource === "web" ||
+                  turnInput.message.creationSource === "mobile");
+              const priority = yield* steerPriority(currentTurn, direct);
               // Register before offering: Claude can start the steer and end the turn before offer returns.
               currentTurn.steerUuids.add(steerUuid);
               currentTurn.pendingSteers.set(steerUuid, {
                 messageId,
                 text: turnInput.message.text,
                 requeuedIfUnread,
-                direct:
-                  turnInput.message.scheduledTaskId === undefined &&
-                  turnInput.message.createdBy === "user" &&
-                  (turnInput.message.creationSource === "web" ||
-                    turnInput.message.creationSource === "mobile"),
+                direct,
+                priority,
                 liveQuery: existing,
                 pdfReservation,
                 appContextOffered,
@@ -18167,7 +18203,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                 return next;
               });
               yield* emitSteerStatus(currentTurn, messageId, "pending");
-              yield* existing.query.offer(userMessage, commitOffer);
+              yield* existing.query.offer({ ...userMessage, priority }, commitOffer);
             }).pipe(Effect.provideService(Scheduler.MaxOpsBeforeYield, Number.POSITIVE_INFINITY));
             yield* Effect.uninterruptibleMask((restore) =>
               restore(send).pipe(Effect.tap(() => Effect.sync(commitOffer))),
