@@ -6,6 +6,7 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as OtlpExporter from "effect/observability/OtlpExporter";
 import * as OtlpSerialization from "effect/observability/OtlpSerialization";
 
+import { ENVIRONMENT_OTLP_TRACES_PATH } from "@t3tools/contracts/environmentHttp";
 import { settleAsyncResult, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { safeErrorLogAttributes } from "@t3tools/client-runtime/errors";
 import { resolvePrimaryEnvironmentHttpUrl } from "../environments/primary";
@@ -86,7 +87,7 @@ export function configureClientTracing(): Promise<void> {
 }
 
 async function applyClientTracingConfig(): Promise<void> {
-  const otlpTracesUrl = resolvePrimaryEnvironmentHttpUrl("/api/observability/v1/traces");
+  const otlpTracesUrl = resolvePrimaryEnvironmentHttpUrl(ENVIRONMENT_OTLP_TRACES_PATH);
   const exportIntervalMs = DEFAULT_EXPORT_INTERVAL_MS;
   const nextConfigKey = `${otlpTracesUrl}|${exportIntervalMs}`;
 
