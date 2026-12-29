@@ -126,6 +126,7 @@
     "./rpc": "./src/rpc/index.ts",
     "./state/resume-thread": "./src/state/resumeThread.ts",
     "./operations": "./src/operations/index.ts",
+    "./observability/connection-traces": "./src/observability/connectionTraces.ts",
     "./operations/projects": "./src/operations/projects.ts",
     "./platform": "./src/platform/index.ts",
     "./providerSkills": "./src/providerSkills.ts",
