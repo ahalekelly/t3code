@@ -106,7 +106,6 @@ function presentation(
   const link = resolveMarkdownLinkPresentation(url);
   if (link.kind === "file" && props.localFileLinks !== false)
     return {
-      label: link.label,
       icon: markdownFileIconSource(link.icon),
       chip: { accent: contextChipPresentation("mention").accent, tintsIcon: false },
     };
