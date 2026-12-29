@@ -25,12 +25,15 @@ const ACTION_LABEL: Record<ActiveTurnComposerAction, string | Msg> = {
   queue: msg({ context: "verb, sends the message after the current turn" })`Queue`,
   steer: msg({ context: "verb, sends the message into the running turn" })`Steer`,
   restart: msg({ context: "verb, restarts the turn with the message" })`Restart`,
+  wait: msg({ context: "verb, sends the message after the current turn" })`Queue`,
 };
 
 export function resolveComposerSendPresentation(
   input: {
     readonly editingQueuedMessage: boolean;
     readonly running: boolean;
+    /** Only background work runs: Send starts a turn, and its menu offers waiting for that work. */
+    readonly awaitsBackgroundWork: boolean;
     readonly canSteer: boolean;
     readonly followUpBehavior: FollowUpBehavior;
     readonly deliveryDeferred: boolean;
@@ -53,8 +56,8 @@ export function resolveComposerSendPresentation(
         : resolve(msg({ context: "verb, sends the message" })`Send`),
       icon: input.deliveryDeferred ? "tray.and.arrow.up" : "arrow.up",
       action: null,
-      alternate: null,
-      offersFollowUpChoice: false,
+      alternate: input.awaitsBackgroundWork ? "wait" : null,
+      offersFollowUpChoice: input.awaitsBackgroundWork,
     };
   }
   const action: ActiveTurnComposerAction = input.canSteer ? input.followUpBehavior : "queue";

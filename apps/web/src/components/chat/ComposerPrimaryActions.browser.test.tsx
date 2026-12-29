@@ -25,6 +25,7 @@ function setup() {
     canOperateThread: true,
     pendingAction: null,
     isRunning: true,
+    awaitsBackgroundWork: false,
     canInterrupt: true,
     canResume: false,
     isSendBusy: false,
