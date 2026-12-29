@@ -489,7 +489,7 @@ it("saves without the queued file after deleting its last inline chip", async ()
   setComposerDraftText(key, "Summarize ");
   const text = readComposerDraft(key).text.trim();
   expect(text).toBe("Summarize");
-  expect(await saveQueuedRunEdit(ref, text, [], composerDraftContext(key, text))).toBeNull();
+  expect(await saveQueuedRunEdit(ref, text, false, [], composerDraftContext(key, text))).toBeNull();
   expect(saved?.edit?.attachments).toEqual([]);
   expect(saved?.edit?.context?.records).toEqual([]);
 });

@@ -165,14 +165,19 @@ function VoiceActionButton(props: {
   readonly disabled?: boolean;
   readonly icon: AppSymbolName;
   readonly loading?: boolean;
+  readonly variant?: "muted" | "primary";
   readonly onPress: () => void;
-  readonly onCancel?: (() => void) | undefined;
 }) {
   const { scale } = useAndroidControlSizing();
-  const gt = useGT();
   const loading = props.loading === true;
   const touchIcon = useRef<AppSymbolName | null>(null);
-  const iconSize = Math.round((props.size === "large" ? 24 : 20) * scale);
+  const large = props.size === "large";
+  const primary = props.variant === "primary";
+  const muted = props.variant === "muted";
+  const circled = primary || muted;
+  // The same circles as ComposerActionButton, so cancel and the checkmark match Send beside them.
+  const circleSize = Math.round((large ? 44 : 30) * scale);
+  const iconSize = Math.round((circled ? (large ? 20 : 16) : large ? 24 : 20) * scale);
 
   return (
     <Pressable
@@ -183,13 +188,6 @@ function VoiceActionButton(props: {
         "size-[44px] shrink-0 items-center justify-center",
         !props.disabled && "active:opacity-70",
       )}
-      accessibilityActions={
-        props.onCancel ? [{ name: "cancel", label: gt`Cancel dictation` }] : undefined
-      }
-      onAccessibilityAction={(event) => {
-        if (event.nativeEvent.actionName === "cancel") props.onCancel?.();
-      }}
-      onLongPress={props.onCancel}
       disabled={props.disabled && !loading}
       onTouchStart={() => {
         touchIcon.current = props.disabled ? null : props.icon;
@@ -200,17 +198,34 @@ function VoiceActionButton(props: {
           return;
         if (!props.disabled) props.onPress();
       }}
-      style={{ opacity: props.disabled && !props.loading ? 0.4 : 1 }}
+      style={{
+        opacity: props.disabled && !props.loading ? 0.4 : 1,
+        // Large circles fill the 44px target, so cancel needs its own gap before the checkmark.
+        marginRight: muted && large ? 9 : 0,
+      }}
     >
       {props.loading ? (
         <AppActivityIndicator size="small" colorClassName="accent-icon-muted" />
       ) : (
-        <SymbolView
-          name={props.icon}
-          size={iconSize}
-          tintColorClassName="accent-icon"
-          type="monochrome"
-        />
+        <View
+          className={cn(
+            "items-center justify-center",
+            circled && "rounded-full",
+            primary && "bg-primary",
+            muted && "bg-foreground/12",
+          )}
+          style={circled ? { width: circleSize, height: circleSize } : undefined}
+        >
+          <SymbolView
+            name={props.icon}
+            size={iconSize}
+            weight={circled ? "semibold" : "regular"}
+            tintColorClassName={
+              primary ? "accent-primary-foreground" : muted ? "accent-icon-muted" : "accent-icon"
+            }
+            type="monochrome"
+          />
+        </View>
       )}
     </Pressable>
   );
@@ -225,6 +240,7 @@ export function ComposerDictationError(props: {
   readonly code?: VoiceInputErrorCode | undefined;
   readonly floating?: boolean;
   readonly onDismiss: () => void;
+  readonly onTranscribeAgain: (() => void) | null;
 }) {
   const gt = useGT();
   const heardNothing = props.error !== null && props.code === "no-speech";
@@ -254,6 +270,22 @@ export function ComposerDictationError(props: {
       >
         {props.error}
       </Text>
+      {props.onTranscribeAgain ? (
+        <Pressable
+          accessibilityLabel={gt`Transcribe the recording again`}
+          accessibilityRole="button"
+          className="size-7 items-center justify-center active:opacity-70"
+          hitSlop={8}
+          onPress={props.onTranscribeAgain}
+        >
+          <SymbolView
+            name="arrow.clockwise"
+            size={14}
+            tintColorClassName="accent-icon"
+            type="monochrome"
+          />
+        </Pressable>
+      ) : null}
       {heardNothing ? null : (
         <Pressable
           accessibilityLabel={gt`Dismiss voice input error`}
@@ -275,8 +307,8 @@ export function ComposerDictationError(props: {
 }
 
 /**
- * Single-slot dictation button: mic when idle or errored, stop while recording,
- * and a non-tappable spinner while preparing or finishing.
+ * The mic when idle or errored, a checkmark while recording, and a non-tappable spinner while
+ * preparing or finishing. Cancel sits before it while dictation is active.
  */
 export function ComposerDictationButton(props: {
   readonly size?: "regular" | "large";
@@ -311,33 +343,44 @@ export function ComposerDictationButton(props: {
   const recording = phase === "recording";
 
   return (
-    <VoiceActionButton
-      size={props.size}
-      accessibilityLabel={
-        busy
-          ? (props.statusLabel ?? gt`Preparing voice input`)
-          : recording
-            ? gt`Stop voice input`
+    <>
+      {busy || recording ? (
+        <VoiceActionButton
+          size={props.size}
+          accessibilityLabel={gt`Cancel dictation`}
+          icon="xmark"
+          variant="muted"
+          onPress={props.onCancel}
+        />
+      ) : null}
+      <VoiceActionButton
+        size={props.size}
+        accessibilityLabel={
+          busy
+            ? (props.statusLabel ?? gt`Preparing voice input`)
+            : recording
+              ? gt`Stop voice input`
+              : openSettings
+                ? gt`Open microphone settings`
+                : props.rawAudio
+                  ? gt`Raw audio`
+                  : gt`Start dictation`
+        }
+        disabled={busy || (!recording && props.disabled)}
+        icon={recording ? "checkmark" : "mic"}
+        variant={recording ? "primary" : undefined}
+        loading={busy}
+        onPress={
+          recording
+            ? props.onStop
             : openSettings
-              ? gt`Open microphone settings`
-              : props.rawAudio
-                ? gt`Raw audio`
-                : gt`Start dictation`
-      }
-      disabled={busy || (!recording && props.disabled)}
-      icon={recording ? "stop.fill" : "mic"}
-      loading={busy}
-      onCancel={busy || recording ? props.onCancel : undefined}
-      onPress={
-        recording
-          ? props.onStop
-          : openSettings
-            ? () => {
-                props.onCancel();
-                void Linking.openSettings();
-              }
-            : props.onStart
-      }
-    />
+              ? () => {
+                  props.onCancel();
+                  void Linking.openSettings();
+                }
+              : props.onStart
+        }
+      />
+    </>
   );
 }
