@@ -229,29 +229,33 @@ describe("OtelEnvironment", () => {
 });
 
 describe("isRelayTracingEnabled", () => {
+  const isRelayTracingEnabled = (env: Record<string, string>) =>
+    OtelEnvironment.isRelayTracingEnabled(env, { configuredTier: "minimal" });
+
   it("turns off for DO_NOT_TRACK, even when T3 telemetry is on", () => {
-    assert.isFalse(OtelEnvironment.isRelayTracingEnabled({ DO_NOT_TRACK: "1" }));
+    assert.isFalse(isRelayTracingEnabled({ DO_NOT_TRACK: "1" }));
     assert.isFalse(
-      OtelEnvironment.isRelayTracingEnabled({
+      isRelayTracingEnabled({
         DO_NOT_TRACK: "true",
         T3CODE_TELEMETRY_ENABLED: "1",
       }),
     );
-    assert.isTrue(OtelEnvironment.isRelayTracingEnabled({ DO_NOT_TRACK: "0" }));
-    assert.isTrue(OtelEnvironment.isRelayTracingEnabled({ DO_NOT_TRACK: "" }));
+    assert.isTrue(isRelayTracingEnabled({ DO_NOT_TRACK: "0" }));
+    assert.isTrue(isRelayTracingEnabled({ DO_NOT_TRACK: "" }));
   });
 
-  it("defaults on and respects the T3CODE SDK override of the standard kill switch", () => {
-    assert.isTrue(OtelEnvironment.isRelayTracingEnabled({}));
-    assert.isFalse(OtelEnvironment.isRelayTracingEnabled({ OTEL_SDK_DISABLED: "true" }));
+  it("is off by default and respects the T3CODE SDK override of the standard kill switch", () => {
+    assert.isFalse(OtelEnvironment.isRelayTracingEnabled({}));
+    assert.isTrue(isRelayTracingEnabled({}));
+    assert.isFalse(isRelayTracingEnabled({ OTEL_SDK_DISABLED: "true" }));
     assert.isTrue(
-      OtelEnvironment.isRelayTracingEnabled({
+      isRelayTracingEnabled({
         OTEL_SDK_DISABLED: "true",
         T3CODE_OTEL_SDK_DISABLED: "false",
       }),
     );
     assert.isFalse(
-      OtelEnvironment.isRelayTracingEnabled({
+      isRelayTracingEnabled({
         OTEL_SDK_DISABLED: "false",
         T3CODE_OTEL_SDK_DISABLED: "true",
       }),
@@ -266,7 +270,7 @@ describe("isRelayTracingEnabled", () => {
         OTEL_SDK_DISABLED: "true",
         OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: "https://user.example.test/v1/traces",
       };
-      assert.isFalse(OtelEnvironment.isRelayTracingEnabled(env));
+      assert.isFalse(isRelayTracingEnabled(env));
 
       const otel = yield* load(env);
       assert.isFalse(otel.disabled);
@@ -293,8 +297,8 @@ describe("resolveTelemetryStatus", () => {
     return [status.effectiveTier, status.lockDetail ?? null] as const;
   };
 
-  it("uses the saved choice, with Minimal as the default", () => {
-    assert.deepStrictEqual(tierOf({}), ["minimal", null]);
+  it("uses the saved choice, with Off as the default", () => {
+    assert.deepStrictEqual(tierOf({}), ["off", null]);
     assert.deepStrictEqual(tierOf({}, "full"), ["full", null]);
     assert.deepStrictEqual(tierOf({}, "off"), ["off", null]);
   });
