@@ -127,18 +127,18 @@ it("keeps local as the default and never reuses consent for an offline or resele
     expect(appAtomRegistry.get(voiceRouteAtom)).toBeNull();
     expect(mocks.probe).not.toHaveBeenCalled();
     chooseVoiceDestination(EnvironmentId.make("offline"));
-    expect(appAtomRegistry.get(voiceRouteAtom)).toEqual({ transcriber: null });
+    expect(appAtomRegistry.get(voiceRouteAtom)).toEqual({ createTranscriber: null });
     const host = EnvironmentId.make("my-server");
     chooseVoiceDestination(host);
-    const first = appAtomRegistry.get(voiceRouteAtom)?.transcriber;
+    const first = appAtomRegistry.get(voiceRouteAtom)?.createTranscriber?.(undefined);
     expect(first).toBeTruthy();
     chooseVoiceDestination(null);
     expect(appAtomRegistry.get(voiceRouteAtom)).toBeNull();
     chooseVoiceDestination(host);
-    const current = appAtomRegistry.get(voiceRouteAtom)?.transcriber;
-    await expect(first!.prepare({ signal: new AbortController().signal })).rejects.toThrow(
-      "Your transcription choice changed.",
-    );
+    const current = appAtomRegistry.get(voiceRouteAtom)?.createTranscriber?.(undefined);
+    await expect(
+      first!.prepare({ signal: new AbortController().signal, audio: "live" }),
+    ).rejects.toThrow("Your transcription choice changed.");
     expect(mocks.fetch).not.toHaveBeenCalled();
     mocks.fetch
       .mockResolvedValueOnce(
@@ -157,7 +157,7 @@ it("keeps local as the default and never reuses consent for an offline or resele
         }),
       )
       .mockResolvedValueOnce(Response.json({ text: "hello" }));
-    const options = { signal: new AbortController().signal };
+    const options = { signal: new AbortController().signal, audio: "live" as const };
     const recording = await current!.prepare(options);
     await expect(recording.transcribe("file:///voice.m4a", options)).resolves.toBe("hello");
     expect(mocks.fetch.mock.calls.map(([url, init]) => [String(url), init?.redirect])).toEqual([
@@ -165,7 +165,7 @@ it("keeps local as the default and never reuses consent for an offline or resele
       ["https://my-server.test/api/voice/transcribe", "error"],
     ]);
     chooseVoiceDestination(host, "openai");
-    const cloud = appAtomRegistry.get(voiceRouteAtom)!.transcriber!;
+    const cloud = appAtomRegistry.get(voiceRouteAtom)!.createTranscriber!(undefined);
     mocks.fetch.mockResolvedValueOnce(Response.json({ openai: false, xai: true }));
     const missingKey = await cloud.prepare(options);
     await expect(missingKey.start?.("file:///voice.m4a", options)).rejects.toMatchObject({
@@ -181,7 +181,8 @@ it("keeps local as the default and never reuses consent for an offline or resele
     mocks.fetch
       .mockResolvedValueOnce(Response.json({ openai: true, xai: true }))
       .mockResolvedValueOnce(Response.json({ text: "cloud" }));
-    const next = await appAtomRegistry.get(voiceRouteAtom)!.transcriber!.prepare(options);
+    const next =
+      await appAtomRegistry.get(voiceRouteAtom)!.createTranscriber!(undefined).prepare(options);
     await expect(next.transcribe("file:///voice.m4a", options)).resolves.toBe("cloud");
     mocks.fetch.mockResolvedValueOnce(
       Response.json(
@@ -212,7 +213,8 @@ it("keeps local as the default and never reuses consent for an offline or resele
     mocks.fetch
       .mockResolvedValueOnce(Response.json({ openai: true, xai: true, openrouter: true }))
       .mockResolvedValueOnce(Response.json({ text: "routed" }));
-    const routed = await appAtomRegistry.get(voiceRouteAtom)!.transcriber!.prepare(options);
+    const routed =
+      await appAtomRegistry.get(voiceRouteAtom)!.createTranscriber!(undefined).prepare(options);
     await expect(routed.transcribe("file:///voice.m4a", options)).resolves.toBe("routed");
     const upload = new URL(String(mocks.fetch.mock.lastCall![0]));
     expect(upload.pathname).toBe("/api/voice/cloud/openrouter/transcribe");

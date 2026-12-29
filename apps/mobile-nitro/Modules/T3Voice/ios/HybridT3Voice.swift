@@ -23,6 +23,9 @@ final class HybridT3Voice: HybridT3VoiceSpec {
   func configureRecordingSession(allowBluetooth: Bool) throws -> any Promise<Void> {
     return .async {
       let session = AVAudioSession.sharedInstance()
+      // Allowing HFP on an active session puts a headset in call mode; an inactive one only lists
+      // its microphone. Deactivation takes effect even when it throws because a player is stopping.
+      try? session.setActive(false, options: .notifyOthersOnDeactivation)
       // Omitting .mixWithOthers adds ~800 ms to setActive(true) on iOS even when idle.
       var options: AVAudioSession.CategoryOptions = [.defaultToSpeaker, .mixWithOthers]
       if allowBluetooth {
@@ -31,7 +34,12 @@ final class HybridT3Voice: HybridT3VoiceSpec {
         options.insert(.allowBluetoothA2DP)
       }
       try session.setCategory(.playAndRecord, mode: .spokenAudio, options: options)
-      try session.setActive(true)
+    }
+  }
+
+  func activateRecordingSession() throws -> any Promise<Void> {
+    return .async {
+      try AVAudioSession.sharedInstance().setActive(true)
       self.sessionConfigured = true
     }
   }

@@ -27,7 +27,8 @@ import { AUTH_SCOPE_OPTIONS } from "@t3tools/shared/authScopeOptions";
 import * as DateTime from "effect/DateTime";
 import { T, useGT, useMessages } from "gt-react-native";
 import { useRef, useState } from "react";
-import { Keyboard, type ScrollViewInstance } from "react-native";
+import { Keyboard } from "react-native";
+import type { KeyboardAwareScrollViewRef } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppText as Text } from "../../../components/ui/AppText";
@@ -53,7 +54,7 @@ export function SettingsPairingLinkRouteScreen({
   const gt = useGT();
   const insets = useSafeAreaInsets();
   const contentTopInset = useContentTopInset();
-  const scroll = useRef<ScrollViewInstance | null>(null);
+  const scroll = useRef<KeyboardAwareScrollViewRef | null>(null);
   const navigation = useNavigation();
   const [createdId, setCreatedId] = useState<string | null>(null);
   const created = useAtomValue(createdPairingLinksAtom).find(({ id }) => id === createdId) ?? null;

@@ -10,7 +10,7 @@ import {
 } from "@t3tools/contracts/speech";
 import { makeVoiceDecoder } from "@t3tools/shared/m4a";
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import { speechPcm16ToFloat32 } from "@t3tools/shared/speech";
+import { speechPcm16ToFloat32, speechRecognitionWords } from "@t3tools/shared/speech";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -30,7 +30,7 @@ import * as ServerSettings from "../serverSettings.ts";
 import {
   makeSpeechTextCorrector,
   normalizeSpeechCustomWords,
-  speechRecognitionWords,
+  soundMatchedWords,
 } from "./customWords.ts";
 import * as SpeechCleanupTagger from "./cleanup/CleanupTagger.ts";
 import { removeSpeechFillerWords } from "./fillerWords.ts";
@@ -779,7 +779,10 @@ const make = Effect.gen(function* () {
             });
             const vadPath = yield* silenceModelPath(loaded, options, false);
             const customWords = normalizeSpeechCustomWords(options.speechCustomWords).terms;
-            const recognitionWords = speechRecognitionWords(options.speechHints, customWords);
+            const recognitionWords = speechRecognitionWords({
+              ...options,
+              speechCustomWords: customWords.map((term) => ({ term, aliases: [] })),
+            });
             // The vocabulary capability guarantees plain transcription, not translation.
             const vocabularyFor = (inference: LoadedModel) =>
               inference.supportsVocabulary && !translateToEnglish ? recognitionWords : [];
@@ -833,7 +836,7 @@ const make = Effect.gen(function* () {
               }),
             );
             const correct = makeSpeechTextCorrector(
-              vocabularyFor(inference).length > 0 ? [] : customWords,
+              vocabularyFor(inference).length > 0 ? [] : soundMatchedWords(customWords),
               options.speechCustomWords,
             );
             return yield* finalizeTranscript(
@@ -914,7 +917,10 @@ const make = Effect.gen(function* () {
     if (downloading?.modelId === definition.id) return yield* new SpeechBusyError({ operation });
     const language = effectiveSpeechLanguage(definition, options.speechLanguage);
     const customWords = normalizeSpeechCustomWords(options.speechCustomWords).terms;
-    const recognitionWords = speechRecognitionWords(options.speechHints, customWords);
+    const recognitionWords = speechRecognitionWords({
+      ...options,
+      speechCustomWords: customWords.map((term) => ({ term, aliases: [] })),
+    });
     let correct: (text: string) => string = (text) => text;
     const [modelPath, installedVadPath] = yield* Effect.all(
       [installedModelPath(definition), store.installedPath(SILERO_VAD)],
@@ -926,11 +932,13 @@ const make = Effect.gen(function* () {
     loaded = streamModel;
     const vadPath = yield* silenceModelPath(streamModel, options, streamModel.supportsStreaming);
     let translateToEnglish = false;
-    // Native streaming decoders ignore vocabulary, so a stream with dictionary terms decodes
-    // the finished recording once more the way a batch transcription would. Hints alone
-    // (sent with nearly every recording) are not worth a second decode.
+    // Native streaming decoders ignore vocabulary, so a stream with added dictionary terms decodes
+    // the finished recording once more the way a batch transcription would. Hints and the
+    // default terms (sent with nearly every recording) are not worth a second decode.
     const finalPass = () =>
-      streamModel.supportsStreaming && streamModel.supportsVocabulary && customWords.length > 0;
+      streamModel.supportsStreaming &&
+      streamModel.supportsVocabulary &&
+      soundMatchedWords(customWords).length > 0;
     const finalVadPath = finalPass()
       ? yield* silenceModelPath(streamModel, options, false)
       : undefined;
@@ -953,7 +961,10 @@ const make = Effect.gen(function* () {
         ...(vocabulary ? { vocabulary } : {}),
       };
       await streamModel.begin(nativeOptions, options.speechSilenceFiltering, vadPath);
-      correct = makeSpeechTextCorrector(vocabulary ? [] : customWords, options.speechCustomWords);
+      correct = makeSpeechTextCorrector(
+        vocabulary ? [] : soundMatchedWords(customWords),
+        options.speechCustomWords,
+      );
       started = true;
     };
     // Audio already fed is kept only for the final pass or while a CPU restart is still possible.
