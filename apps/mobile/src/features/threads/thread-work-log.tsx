@@ -525,7 +525,7 @@ export type ViewedImageRenderer = (
   path: string,
   storedSize: AssetImageDimensions | undefined,
   /** Defaults to the feed's content width, which an expanded row spans. */
-  availableWidth?: number,
+  thumbnailWidth?: number,
 ) => ReactNode;
 
 export type RenderReasoning = (
