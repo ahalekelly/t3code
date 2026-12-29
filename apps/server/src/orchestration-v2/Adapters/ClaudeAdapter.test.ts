@@ -4438,11 +4438,6 @@ describe("ClaudeAdapter skills, steering & model/selection updates", () => {
       });
       const turn = yield* h.startTurn("Run the slow curl in the foreground.");
       const messageId = "msg-curl";
-      if (readBy === "assistant") {
-        yield* h.claude.emitAndWait(
-          F.streamDelta({ type: "message_start", message: { id: messageId } }),
-        );
-      }
       yield* h.claude.emitAndWait(
         F.assistantToolUse(
           {
@@ -4459,16 +4454,10 @@ describe("ClaudeAdapter skills, steering & model/selection updates", () => {
         ...(requeued ? { requeuedIfUnread: true, creationSource: "server" as const } : {}),
       });
       const steerUuid = h.claude.promptUuid(1);
-      assert.equal(h.claude.offers()[1]?.priority, "next");
       if ("creationSource" in row || "scheduledTaskId" in row) {
         yield* TestClock.adjust("1 second");
         assert.deepEqual(moves, []);
         yield* h.steerTurn(turn, "Please answer now.", { creationSource: "mobile" });
-      }
-      if (readBy === "assistant") {
-        yield* TestClock.adjust(0);
-        assert.deepEqual(moves, []);
-        yield* h.claude.emitAndWait(F.streamDelta({ type: "message_stop" }));
       }
       yield* TestClock.adjust(requeued ? "3 seconds" : 0);
       assert.deepEqual(moves, [toolUseId]);
@@ -4574,7 +4563,7 @@ describe("ClaudeAdapter skills, steering & model/selection updates", () => {
           { messageId, userMessageUuids: [h.claude.promptUuid(0)] },
         ),
       );
-      yield* h.steerTurn(turn, "hi");
+      yield* h.steerTurn(turn, "hi", { creationSource: "server" });
       yield* TestClock.adjust(0);
       assert.deepEqual(moves, []);
       yield* h.claude.emitAndWait(
@@ -4586,6 +4575,62 @@ describe("ClaudeAdapter skills, steering & model/selection updates", () => {
       yield* h.claude.emitAndWait(F.streamDelta({ type: "message_stop" }));
       yield* TestClock.adjust("10 seconds");
       assert.deepEqual(moves, []);
+    }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect.each([
+    { running: "Bash", creationSource: "mobile", priority: "now", moves: ["toolu-running"] },
+    { running: "Bash", creationSource: "server", priority: "next", moves: [] },
+    { running: "mcp__mail__send", creationSource: "mobile", priority: "next", moves: [] },
+    { running: "Skill", creationSource: "mobile", priority: "next", moves: [] },
+  ] as const)(
+    "sends a $creationSource steer as $priority while a batch runs $running",
+    ({ running, creationSource, priority, moves: expected }) =>
+      Effect.gen(function* () {
+        const moves: Array<string> = [];
+        const h = yield* makeClaudeHarness({
+          query: { onBackgroundTasks: (id) => Effect.sync(() => (moves.push(id), true)) },
+        });
+        const turn = yield* h.startTurn("Do both.");
+        yield* h.claude.emitAndWait(
+          F.assistantToolUse(
+            [
+              { id: "toolu-running", name: running, input: {} },
+              { id: "toolu-later", name: "Read", input: { file_path: "result.txt" } },
+            ],
+            { userMessageUuids: [h.claude.promptUuid(0)] },
+          ),
+        );
+        yield* h.steerTurn(turn, "Also do a third thing.", { creationSource });
+        yield* TestClock.adjust("10 seconds");
+        assert.equal(h.claude.offers()[1]?.priority, priority);
+        assert.deepEqual(moves, [...expected]);
+      }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect("holds a steer until streamed text ends so the reply is not cut off", () =>
+    Effect.gen(function* () {
+      const h = yield* makeClaudeHarness();
+      const turn = yield* h.startTurn("Summarize the audit.");
+      yield* h.claude.emitAndWait(
+        F.streamDelta({ type: "message_start", message: { id: "steer-text-stream" } }),
+      );
+      yield* h.claude.emitAndWait(
+        F.streamDelta({
+          type: "content_block_start",
+          index: 0,
+          content_block: { type: "text", text: "The audit" },
+        }),
+      );
+      const steer = yield* h.steerTurn(turn, "Also list open questions.").pipe(Effect.forkScoped);
+      yield* h.claude.emitAndWait(F.streamDelta({ type: "content_block_stop", index: 0 }));
+      yield* TestClock.adjust("10 seconds");
+      assert.isUndefined(steer.pollUnsafe());
+      assert.lengthOf(h.claude.offers(), 1);
+
+      yield* h.claude.emitAndWait(F.streamDelta({ type: "message_stop" }));
+      yield* Fiber.join(steer);
+      assert.lengthOf(h.claude.offers(), 2);
     }).pipe(Effect.provide(layerAdapterTest)),
   );
 
@@ -6597,7 +6642,16 @@ describe("ClaudeAdapter streaming, thinking, tool outputs, errors, usage & compa
                     delta: { type: "text_delta", text: partialText },
                   }),
                   F.streamDelta({ type: "content_block_stop", index: 1 }),
-                  F.streamDelta({ type: "message_stop" }),
+                  F.streamDelta({
+                    type: "content_block_start",
+                    index: 2,
+                    content_block: {
+                      type: "tool_use",
+                      id: "toolu-cut-off",
+                      name: "Bash",
+                      input: {},
+                    },
+                  }),
                 ]
               : [F.assistantText(partialText)]),
           ]);
@@ -6648,6 +6702,8 @@ describe("ClaudeAdapter streaming, thinking, tool outputs, errors, usage & compa
               .find((i) => i.type === "assistant_message" && i.text === partialText);
             assert.exists(partial);
             if (!streamed) assert.equal(partial?.status, "interrupted");
+            const cutOffCall = h.harness.turnItems().find((i) => i.type === "command_execution");
+            assert.equal(cutOffCall?.status, streamed ? "cancelled" : undefined);
           }
         }
         if (steered) {
