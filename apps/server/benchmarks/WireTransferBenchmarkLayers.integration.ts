@@ -47,6 +47,7 @@ import * as PairingGrantStore from "../src/auth/PairingGrantStore.ts";
 import * as ServerSecretStore from "../src/auth/ServerSecretStore.ts";
 import * as SessionStore from "../src/auth/SessionStore.ts";
 import * as BackgroundPolicy from "../src/background/BackgroundPolicy.ts";
+import * as PhoneNotifications from "../src/notifications/PhoneNotifications.ts";
 import * as HostPowerMonitor from "../src/background/HostPowerMonitor.ts";
 import * as CheckpointStore from "../src/checkpointing/CheckpointStore.ts";
 import * as ServerConfigModule from "../src/config.ts";
@@ -454,6 +455,18 @@ export function makeWireBenchmarkServicesLayer(input: WireBenchmarkServicesInput
   const stageAuthAndDrivers = Layer.mergeAll(
     SecretResolver.layer,
     BackgroundPolicy.layer,
+    Layer.succeed(
+      PhoneNotifications.PhoneNotifications,
+      PhoneNotifications.PhoneNotifications.of({
+        registerDevice: Effect.fn("wireBench.PhoneNotifications.registerDevice")(() =>
+          Effect.die(new Error("Unexpected call to registerDevice")),
+        ),
+        notify: Effect.fn("wireBench.PhoneNotifications.notify")(() =>
+          Effect.die(new Error("Unexpected call to notify")),
+        ),
+        start: Effect.void,
+      }),
+    ),
     LegacyV1ThreadImporter.layer,
     SourceControlBuiltInDrivers.layer,
     PullRequestProviderRegistry.layer,
