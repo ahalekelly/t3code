@@ -951,6 +951,7 @@ const UserMessage = memo(function UserMessage(props: {
         ) : null}
         <View layout={USER_META_LAYOUT}>
           <DeliveryBadge message={message} continuesSteer={props.continuesSteer} />
+          {message.context?.dictated ? <Icon name="mic" size={12} color={theme.secondary} /> : null}
           <Text fontSize={12} fontWeight="medium" color={theme.secondary}>
             {formatMessageTime(message.createdAt)}
           </Text>

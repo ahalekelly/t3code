@@ -19,7 +19,7 @@ describe("createEnvironmentTranscriber", () => {
     });
 
     const signal = new AbortController().signal;
-    const prepared = await transcriber.prepare({ signal });
+    const prepared = await transcriber.prepare({ signal, audio: "live" });
     const text = await prepared.transcribe("/tmp/test.m4a", { signal });
     expect(text).toBe("hello world");
     expect(prepared.locale).toBe("en");
@@ -44,7 +44,7 @@ describe("createEnvironmentTranscriber", () => {
     });
 
     const signal = new AbortController().signal;
-    const prepared = await transcriber.prepare({ signal });
+    const prepared = await transcriber.prepare({ signal, audio: "live" });
     await expect(prepared.transcribe("/tmp/test.m4a", { signal })).rejects.toThrow(
       "Your transcription choice changed.",
     );
@@ -60,7 +60,7 @@ describe("createEnvironmentTranscriber", () => {
     });
 
     const signal = new AbortController().signal;
-    const prepared = await transcriber.prepare({ signal });
+    const prepared = await transcriber.prepare({ signal, audio: "live" });
     await expect(prepared.transcribe("/tmp/test.m4a", { signal })).rejects.toThrow(
       "This recording couldn’t be read",
     );

@@ -4,7 +4,7 @@ import {
   type VoiceRecorder,
   type VoiceStreamingSession,
   type VoiceInputFailure,
-  type VoiceTranscriptionOptions,
+  type VoicePreparationOptions,
 } from "@t3tools/client-runtime/voice-input";
 import * as Schema from "effect/Schema";
 import { requestMicrophone } from "./requestMicrophone";
@@ -32,7 +32,7 @@ export function createBrowserPcmCapture(
     readonly onError: (failure: VoiceInputFailure) => void;
   },
   prepare: (
-    options: VoiceTranscriptionOptions,
+    options: VoicePreparationOptions,
     canStream: () => boolean,
     /** Settles once audio flows, or once it never will; `canStream` tells which. */
     recording: Promise<void>,
@@ -218,7 +218,7 @@ export function createBrowserPcmCapture(
       if (recordingUri === uri) recordingUri = null;
     },
     transcriber: {
-      prepare: async (options: VoiceTranscriptionOptions): Promise<PreparedVoiceTranscription> => {
+      prepare: async (options: VoicePreparationOptions): Promise<PreparedVoiceTranscription> => {
         signal = options.signal;
         let acceptingAudio = true;
         stopAcceptingAudio = () => {

@@ -86,6 +86,8 @@ export function IssueCommentComposer(props: {
     Math.min(bodyText.lineHeight * 4, draft.length === 0 ? 0 : contentHeight),
   );
   const voiceInput = useVoiceInputController({
+    project: null,
+    threadRef: null,
     ownerKey: props.ownerKey,
     label: props.label,
     readDraftMessage: () => registry.get(draftAtom).body,
@@ -298,6 +300,9 @@ export function IssueCommentComposer(props: {
                 error={voiceInput.state.phase === "error" ? voiceInput.state.error : null}
                 code={voiceInput.state.errorCode}
                 onDismiss={voiceInput.cancel}
+                onTranscribeAgain={
+                  voiceInput.canTranscribeAgain ? voiceInput.transcribeAgain : null
+                }
               />
               {props.audiences ? (
                 <View>
