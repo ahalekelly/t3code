@@ -9,7 +9,7 @@ import {
   ThreadId,
   TurnItemId,
 } from "@t3tools/contracts/baseSchemas";
-import { IssueTrackerKind } from "@t3tools/contracts/issue";
+import { IssueTrackerKind, IssueDetail } from "@t3tools/contracts/issue";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import {
@@ -25,6 +25,7 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Queue from "effect/Queue";
+import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
@@ -35,6 +36,7 @@ import * as AgentPullRequestEnds from "./AgentPullRequestEnds.ts";
 import * as EffectWorker from "./EffectWorker.ts";
 import * as EventSink from "./EventSink.ts";
 import * as EventStore from "./EventStore.ts";
+import * as IssueWatchReactor from "./IssueWatchReactor.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectStore from "./ProjectStore.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
@@ -90,6 +92,7 @@ const layerTest = Layer.mergeAll(
   ProjectionStore.layer.pipe(Layer.provide(layerDatabase)),
   layerProjectionReplayTest,
   AgentPullRequestEnds.layer,
+  layerDatabase,
 ).pipe(Layer.provide(NodeCrypto.layer));
 
 const layerWatchSource = (
@@ -1988,6 +1991,193 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
       assert.isUndefined(yield* watchOf);
       const { messages } = yield* orchestrator.getThreadRecords(threadId, ["messages"]);
       assert.deepEqual(messages, []);
+    }),
+  );
+
+  it.effect("wakes a thread on others' comments on a watched issue and on its closing", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const threadId = ThreadId.make("runtime-issue-watch");
+      const projectId = ProjectId.make("issue-watch-project");
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        createdBy: "user",
+        creationSource: "web",
+        commandId: CommandId.make("issue-watch-create"),
+        threadId,
+        projectId,
+        title: "Issue watch",
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+      });
+      const key = {
+        tracker: IssueTrackerKind.make("github"),
+        host: "github.com",
+        scope: "pingdotgg/t3code",
+        key: "7",
+      };
+      yield* orchestrator.dispatch({
+        type: "thread.issue.link",
+        commandId: CommandId.make("issue-watch-link"),
+        threadId,
+        ...key,
+        projectId,
+        url: "https://github.com/pingdotgg/t3code/issues/7",
+        displayKey: "#7",
+        title: "Watched issue",
+        source: "agent",
+      });
+      yield* TestClock.setTime(Date.parse("2026-10-01T00:00:00.000Z"));
+      yield* orchestrator.dispatch({
+        type: "thread.issue.watch",
+        commandId: CommandId.make("issue-watch-start"),
+        threadId,
+        ...key,
+        watching: true,
+      });
+      const comment = (id: string, login: string, createdAt: string, body: string) => ({
+        id,
+        author: { login, name: null, avatarUrl: null },
+        body,
+        createdAt,
+        url: `https://github.com/pingdotgg/t3code/issues/7#${id}`,
+      });
+      const open: IssueDetail = {
+        ...key,
+        displayKey: "#7",
+        title: "Watched issue",
+        url: "https://github.com/pingdotgg/t3code/issues/7",
+        author: null,
+        state: { category: "open", name: "Open" },
+        createdAt: "2026-09-30T00:00:00.000Z",
+        updatedAt: "2026-10-01T00:02:00Z",
+        closedAt: null,
+        assignees: [],
+        labels: [],
+        commentCount: 3,
+        projectId,
+        projectTitle: "Issue watch",
+        writable: false,
+        capabilities: {
+          create: true,
+          edit: true,
+          comment: true,
+          labels: true,
+          assignees: true,
+          reactions: true,
+          templates: false,
+          linkedPullRequests: true,
+          events: true,
+          search: true,
+        },
+        viewerPermissions: {
+          setState: false,
+          comment: true,
+          edit: false,
+          labels: false,
+          assignees: false,
+        },
+        states: [],
+        viewer: "agent-user",
+        body: "",
+        comments: [
+          comment("c0", "maintainer", "2026-09-30T12:00:00Z", "Before the watch"),
+          comment("c1", "agent-user", "2026-10-01T00:01:00Z", "My own follow-up"),
+          comment("c2", "maintainer", "2026-10-01T00:02:00Z", "Can you share a repro?"),
+        ],
+        commentsCursor: null,
+        events: [],
+        linkedPullRequests: [],
+      };
+      const closed: IssueDetail = {
+        ...open,
+        state: { category: "closed", name: "Closed as duplicate", closeReason: "duplicate" },
+        comments: [
+          ...open.comments,
+          comment("c3", "maintainer", "2026-10-01T00:03:00Z", "Duplicate of #6"),
+        ],
+        events: [
+          {
+            id: "e1",
+            kind: "closed",
+            actor: { login: "maintainer", name: null, avatarUrl: null },
+            createdAt: "2026-10-01T00:03:00Z",
+            detail: null,
+          },
+        ],
+      };
+      const current = yield* Ref.make(open);
+      const reactor = yield* IssueWatchReactor.makeWithSource({
+        detail: () => Ref.get(current),
+      }).pipe(Effect.provide(NodeCrypto.layer));
+      const wakes = Effect.map(orchestrator.getThreadRecords(threadId, ["messages"]), (records) =>
+        records.messages.filter((message) => message.notification != null),
+      );
+
+      yield* reactor.sweep;
+      yield* reactor.sweep;
+      yield* Ref.set(current, closed);
+      yield* reactor.sweep;
+      yield* orchestrator.dispatch({
+        type: "thread.issue.watch",
+        commandId: CommandId.make("issue-watch-stop"),
+        threadId,
+        ...key,
+        watching: false,
+      });
+      assert.isUndefined((yield* orchestrator.getThreadShell(threadId))?.issues?.[0]?.watch);
+      const late = [
+        ...closed.comments,
+        comment("c4", "maintainer", "2026-10-01T00:04:00Z", "Late"),
+      ];
+      yield* Ref.set(current, { ...closed, comments: late });
+      yield* reactor.sweep;
+
+      // A reopening stamped in the second the watch starts, before its first read, is news.
+      yield* TestClock.setTime(Date.parse("2026-10-01T00:05:00.500Z"));
+      yield* orchestrator.dispatch({
+        type: "thread.issue.watch",
+        commandId: CommandId.make("issue-watch-restart"),
+        threadId,
+        ...key,
+        watching: true,
+      });
+      yield* Ref.set(current, {
+        ...open,
+        comments: late,
+        events: [
+          ...closed.events,
+          {
+            id: "e2",
+            kind: "reopened",
+            actor: { login: "maintainer", name: null, avatarUrl: null },
+            createdAt: "2026-10-01T00:05:00Z",
+            detail: null,
+          },
+        ],
+      });
+      yield* reactor.sweep;
+
+      // The wakes can land at the same test clock time, so their order is not asserted.
+      const texts = Object.fromEntries(
+        (yield* wakes).map((message) => [message.notification?.summary, message.text]),
+      );
+      assert.sameMembers(Object.keys(texts), [
+        "#7: 1 new comment",
+        "#7: closed, 1 new comment",
+        "#7: reopened",
+      ]);
+      assert.notInclude(texts["#7: reopened"]!, "Late");
+      const commented = texts["#7: 1 new comment"]!;
+      assert.include(commented, 'maintainer: "Can you share a repro?"');
+      assert.notInclude(commented, "My own follow-up");
+      assert.notInclude(commented, "Before the watch");
+      const closedText = texts["#7: closed, 1 new comment"]!;
+      assert.include(closedText, 'Closed by maintainer; it is now "Closed as duplicate".');
+      assert.include(closedText, 'maintainer: "Duplicate of #6"');
     }),
   );
 });
