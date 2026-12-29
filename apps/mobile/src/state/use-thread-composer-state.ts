@@ -52,6 +52,7 @@ import {
   type CodexFeedbackSubmission,
 } from "@t3tools/client-runtime/state/threads";
 import {
+  threadAwaitsBackgroundWork,
   resolveThreadWorkingStartedAt,
   type ThreadStructure,
   type ThreadStructureVisibleTurnItem,
@@ -507,6 +508,7 @@ export function useThreadComposerState(input: {
   );
 
   const activeThreadBusy = threadRuntimeIsActive(selectedThreadRuntime);
+  const awaitsBackgroundWork = threadAwaitsBackgroundWork(selectedThreadRuntime);
   const threadIdle =
     !activeThreadBusy &&
     !runlessWorkActive &&
@@ -964,11 +966,16 @@ export function useThreadComposerState(input: {
     // Resolve at send time because outbox delivery may be delayed.
     // An approval redirect must steer the waiting turn instead of queueing behind it.
     const activeTurnDefault = beforeDispatch !== undefined ? "steer" : followUpBehavior;
-    const followUpAction = resolveComposerDispatchMode({
-      running: activeThreadBusy && canSteerActiveTurn,
-      alternateModifier: followUpOverride !== undefined && followUpOverride !== activeTurnDefault,
-      activeTurnDefault,
-    });
+    const followUpAction =
+      followUpOverride === "wait"
+        ? "wait"
+        : resolveComposerDispatchMode({
+            running: activeThreadBusy && canSteerActiveTurn,
+            awaitsBackgroundWork: false,
+            alternateModifier:
+              followUpOverride !== undefined && followUpOverride !== activeTurnDefault,
+            activeTurnDefault,
+          });
     const setupRunning = [selectedThreadActivityRun?.status, selectedThreadRuntime?.status].some(
       (status) => status === "preparing" || status === "starting",
     );
@@ -1190,6 +1197,7 @@ export function useThreadComposerState(input: {
     runtimeMode,
     interactionMode,
     activeThreadBusy,
+    awaitsBackgroundWork,
     interruptibleRunId,
     onChangeDraftMessage,
     onPickDraftMedia,

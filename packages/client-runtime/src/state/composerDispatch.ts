@@ -13,17 +13,22 @@ export const FORK_UNAVAILABLE = msg("Cannot fork from the last response.");
 /** History can load after navigation or another edit. Only consume the original command. */
 export type ForkLatest = (consumeCommand: () => boolean) => Promise<void>;
 
-export type ComposerDispatchMode = "auto" | "queue" | "steer" | "restart";
+/** `wait` queues until the agent has handled its background work. */
+export type ComposerDispatchMode = "auto" | "queue" | "steer" | "restart" | "wait";
 export type ActiveTurnComposerAction = Exclude<ComposerDispatchMode, "auto">;
 
 export function resolveComposerDispatchMode(input: {
   readonly running: boolean;
+  /** Nothing runs to steer: a plain send starts a turn, and the alternate waits for the work. */
+  readonly awaitsBackgroundWork: boolean;
   readonly alternateModifier: boolean;
   readonly activeTurnDefault?: ActiveTurnComposerAction;
   /** False while the active turn cannot take steering input, such as an explicit /compact. */
   readonly canSteer?: boolean;
 }): ComposerDispatchMode {
-  if (!input.running) return "auto";
+  if (!input.running) {
+    return input.awaitsBackgroundWork && input.alternateModifier ? "wait" : "auto";
+  }
   if (input.canSteer === false) return "queue";
   const defaultAction = input.activeTurnDefault ?? "steer";
   if (input.alternateModifier) return defaultAction === "queue" ? "steer" : "queue";
@@ -60,6 +65,7 @@ export function alternateComposerDispatchAction(
 ): ActiveTurnComposerAction {
   return resolveComposerDispatchMode({
     running: true,
+    awaitsBackgroundWork: false,
     alternateModifier: true,
     ...(activeTurnDefault === undefined ? {} : { activeTurnDefault }),
   }) as ActiveTurnComposerAction;

@@ -150,6 +150,13 @@ export function threadRuntimeIsActive(runtime: ThreadStructureRuntime | null | u
   return runtime !== null && runtime !== undefined && threadRunStatusIsActive(runtime.status);
 }
 
+/** No turn runs, but the agent still waits on work such as subagents that will wake it. */
+export function threadAwaitsBackgroundWork(
+  runtime: ThreadStructureRuntime | null | undefined,
+): boolean {
+  return runtime?.status === "idle";
+}
+
 /** Whether the thread is at work, so its row shows its environment's connection. */
 export function threadFollowsConnection(
   thread: Pick<EnvironmentThreadShell, "runtime"> & {
