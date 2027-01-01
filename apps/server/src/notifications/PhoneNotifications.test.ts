@@ -271,7 +271,7 @@ describe("PhoneNotifications", () => {
       yield* TestClock.adjust("1 minute");
       assert.deepEqual(
         sent.map(({ body }) => body),
-        [`Done. ${"a".repeat(494)}...`],
+        [`Done. ${"a".repeat(244)}...`],
       );
     }).pipe(Effect.scoped),
   );

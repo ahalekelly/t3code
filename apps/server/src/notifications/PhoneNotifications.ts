@@ -33,7 +33,7 @@ const DEVICES_SECRET = "phone-notification-devices";
 // Lets a client that is showing the thread mark it read, and quick follow-up runs start.
 const SETTLE_DELAY = "5 seconds";
 const DESKTOP_RECHECK = "15 seconds";
-const REPLY_PREVIEW_LENGTH = 500;
+const REPLY_PREVIEW_LENGTH = 250;
 
 const Devices = Schema.fromJsonString(Schema.Array(PhoneNotificationDevice));
 const decodeDevices = Schema.decodeUnknownEffect(Devices);
