@@ -3902,6 +3902,8 @@
   "4af9786a4a690041": ["클릭하면 방향 조정, ", ["modifier"], "-클릭하면 대기열에 추가"],
   "1d299a360bcea728": ["클릭하면 대기열에 추가, ", ["modifier"], "-클릭 또는 ", ["shortcut"], "을(를) 누르면 방향 조정"],
   "6535a3ef7ba9a4f6": ["클릭하면 대기열에 추가, ", ["modifier"], "-클릭하면 방향 조정"],
+  "dd0e883e44c0eaeb": ["Click to send now, ", ["modifier"], "-click or ", ["shortcut"], " to queue until background work finishes"],
+  "f139ae9d0f220b55": ["Click to send now, ", ["modifier"], "-click to queue until background work finishes"],
   "5bd30d8401172eb3": ["기록의 토큰 ", ["tokens"], "개를 요약한 후 보내기"],
   "b0ddc339e97e7f96": ["보내기 전에 기록의 토큰 ", ["tokens"], "개 압축"],
   "5f76b92791b4a117": ["다음 전송 시 토큰 ", ["tokens"], "개를 모두 유지합니다."],
