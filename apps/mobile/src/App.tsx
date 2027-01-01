@@ -39,6 +39,7 @@ import {
   pruneIncomingShareImports,
   startIncomingShareInbox,
 } from "./features/sharing/IncomingShareProvider";
+import { installPhoneNotificationRegistration } from "./features/agent-awareness/phoneNotifications";
 import {
   installAgentNotificationNavigation,
   setAgentNotificationPathname,
@@ -313,6 +314,7 @@ const appServiceDisposers = [
   installComposerAttachmentUploads(),
   startIncomingShareInbox(),
   installAgentNotificationNavigation(linkToAppPath),
+  installPhoneNotificationRegistration(),
   installAppShortcuts(linkToAppPath),
   installAppUpdateChecks(),
   installStoreUpdateChecks(),
