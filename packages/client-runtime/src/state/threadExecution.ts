@@ -859,6 +859,8 @@ export interface PendingBackgroundWorkItem {
 }
 
 export interface PendingBackgroundWorkPresentation {
+  /** The number of tasks of each kind, such as "2 subagents and 1 command". */
+  readonly groups: string;
   readonly title: string;
   readonly items: ReadonlyArray<PendingBackgroundWorkItem>;
   readonly waiting: boolean;
@@ -1023,6 +1025,12 @@ export function presentPendingBackgroundWork(
         Number(right.needsUserAction) - Number(left.needsUserAction) ||
         BACKGROUND_WORK_KINDS[left.kind].order - BACKGROUND_WORK_KINDS[right.kind].order,
     );
+  const counts = new Map<BackgroundWorkKind, number>();
+  for (const item of items) counts.set(item.kind, (counts.get(item.kind) ?? 0) + 1);
+  const groups = joinWithAnd(
+    Array.from(counts, ([kind, count]) => resolve(BACKGROUND_WORK_KINDS[kind].count({ count }))),
+    resolve,
+  );
   const [only] = items;
   if (items.length === 1 && only !== undefined) {
     const noun = resolve(BACKGROUND_WORK_KINDS[only.kind].singular);
@@ -1032,16 +1040,11 @@ export function presentPendingBackgroundWork(
         ? resolve(msg`Waiting · ${{ label: only.label }}`)
         : resolve(msg`Running · ${{ label: only.label }}`)
       : backgroundWorkSingleTitle(only.kind, waiting, resolve);
-    return { title, items, waiting };
+    return { title, groups, items, waiting };
   }
-  const counts = new Map<BackgroundWorkKind, number>();
-  for (const item of items) counts.set(item.kind, (counts.get(item.kind) ?? 0) + 1);
-  const groups = joinWithAnd(
-    Array.from(counts, ([kind, count]) => resolve(BACKGROUND_WORK_KINDS[kind].count({ count }))),
-    resolve,
-  );
   return {
     title: waiting ? resolve(msg`Waiting on ${{ groups }}`) : resolve(msg`Running ${{ groups }}`),
+    groups,
     items,
     waiting,
   };
