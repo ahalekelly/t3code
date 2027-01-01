@@ -8,7 +8,11 @@ import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { deriveEffectiveComposerModelState } from "./composerDraftStore";
 import { getComposerProviderState } from "./components/chat/composerProviderState";
 import { resolveComposerProviderSelection } from "./components/ChatView.logic";
-import { NO_PROVIDER_MODEL_SELECTION, providerInstanceEntriesFor } from "./providerInstances";
+import {
+  NO_PROVIDER_MODEL_SELECTION,
+  providerInstanceEntriesFor,
+  resolveDefaultProviderModelSelection,
+} from "./providerInstances";
 import { resolveModelPickerSelectedModel } from "./components/chat/ModelPickerContent";
 import { deriveProviderInstanceEntries } from "./providerInstances";
 import {
@@ -69,6 +73,32 @@ function settingsWithProviderInstances(): UnifiedSettings {
 }
 
 describe("instance-scoped model selection", () => {
+  it("keeps a model class on its provider when resolving picks and defaults", () => {
+    const claude = provider({ instanceId: "claudeAgent", models: ["latest:opus"] });
+    const codex = provider({ instanceId: "codex", models: ["latest:sol"] });
+    const settings = settingsWithProviderInstances();
+    const selection = { instanceId: claude.instanceId, model: "latest:opus" };
+    expect(
+      resolveAppModelSelectionForInstance(
+        claude.instanceId,
+        settings,
+        [claude, codex],
+        selection.model,
+      ),
+    ).toBe(selection.model);
+    expect(
+      resolveAppModelSelectionForInstance(
+        codex.instanceId,
+        settings,
+        [claude, codex],
+        selection.model,
+      ),
+    ).toBe("latest:sol");
+    expect(
+      resolveDefaultProviderModelSelection([{ ...claude, enabled: false }, codex], selection),
+    ).toEqual({ instanceId: codex.instanceId, model: "latest:sol" });
+  });
+
   it("falls back when the selected model is hidden", () => {
     const providers = [
       provider({
