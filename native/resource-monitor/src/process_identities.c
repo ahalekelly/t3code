@@ -1,6 +1,7 @@
 // Read all four identity fields from the same Darwin kernel snapshot.
 #include <errno.h>
 #include <libproc.h>
+#include <mach/mach_time.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <sys/sysctl.h>
@@ -10,6 +11,17 @@ uint64_t t3_physical_footprint(int pid) {
     struct rusage_info_v2 usage;
     if (proc_pid_rusage(pid, RUSAGE_INFO_V2, (rusage_info_t *)&usage) != 0) return 0;
     return usage.ri_phys_footprint;
+}
+
+// Includes reaped children, so work done by short-lived compilers stays with their parent.
+int64_t t3_process_cpu_micros(int pid) {
+    static mach_timebase_info_data_t timebase;
+    if (timebase.denom == 0) mach_timebase_info(&timebase);
+    struct rusage_info_v2 usage;
+    if (proc_pid_rusage(pid, RUSAGE_INFO_V2, (rusage_info_t *)&usage) != 0) return -1;
+    uint64_t ticks = usage.ri_user_time + usage.ri_system_time + usage.ri_child_user_time +
+                     usage.ri_child_system_time;
+    return (int64_t)((double)ticks * timebase.numer / timebase.denom / 1000);
 }
 
 typedef void (*identity_visitor)(void *, int, int, int, int64_t, const char *);
