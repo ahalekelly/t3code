@@ -582,84 +582,140 @@ describe("deriveMessagesTimelineRows", () => {
     }
   });
 
-  it("splits a settled turn's work at each steer and keeps the total time on top", () => {
+  it.each(["steer", "sent"] as const)(
+    "splits settled work at each %s, total time on top",
+    (opener) => {
+      const runId = RunId.make("steered-run");
+      const time = (second: number) => new Date(Date.UTC(2026, 0, 1, 0, 0, second)).toISOString();
+      const message = (
+        id: string,
+        second: number,
+        role: "user" | "assistant",
+        inputIntent?: "turn_start" | "steer",
+      ): TimelineEntry => ({
+        kind: "message",
+        id,
+        createdAt: time(second),
+        message: {
+          id: MessageId.make(id),
+          role,
+          text: id,
+          runId,
+          ...(inputIntent ? { inputIntent } : {}),
+          createdAt: time(second),
+          updatedAt: time(second),
+          streaming: false,
+        },
+      });
+      const work = (id: string, second: number): TimelineEntry => ({
+        kind: "work",
+        id,
+        createdAt: time(second),
+        entry: { id, createdAt: time(second), runId, label: "Ran command", tone: "tool" },
+      });
+      const rows = (expandedRunIds: ReadonlySet<RunId>) =>
+        deriveMessagesTimelineRows({
+          timelineEntries: [
+            message("prompt", 0, "user", "turn_start"),
+            work("work-before-steer", 4),
+            opener === "steer"
+              ? message("opener", 10, "user", "steer")
+              : { kind: "sent-message", id: "opener", createdAt: time(10), runId, text: "Draft" },
+            work("work-after-steer", 15),
+            message("final", 30, "assistant"),
+            {
+              kind: "event",
+              id: "late-subagent",
+              createdAt: time(50),
+              projectedItem: { item: { type: "subagent", status: "completed", runId } } as never,
+            },
+          ],
+          // A later wake run is the latest, so this turn's times come from its entries.
+          latestRun: {
+            runId: RunId.make("wake-run"),
+            status: "completed",
+            startedAt: time(55),
+            completedAt: time(58),
+          },
+          isWorking: false,
+          expandedRunIds,
+          turnDiffSummaries: [],
+          supportsConversationRollback: false,
+        });
+
+      const segmentKey = RunId.make(`${runId}:steer:opener`);
+      const collapsed = rows(new Set());
+      expect(collapsed.map((row) => row.id)).toEqual([
+        "prompt",
+        `turn-fold:${runId}`,
+        "opener",
+        `turn-fold:${segmentKey}`,
+        "final",
+        "late-subagent",
+      ]);
+      expect(collapsed[1]).toMatchObject({ label: "Worked for 30s" });
+      expect(collapsed[3]).toMatchObject({ label: "Continued for 20s", createdAt: time(10) });
+
+      expect(rows(new Set([segmentKey])).map((row) => row.id)).toEqual([
+        "prompt",
+        `turn-fold:${runId}`,
+        "opener",
+        `turn-fold:${segmentKey}`,
+        "work-after-steer",
+        "final",
+        "late-subagent",
+      ]);
+    },
+  );
+
+  it("keeps the answer before a steer when a sent message follows the steer", () => {
     const runId = RunId.make("steered-run");
-    const time = (second: number) => new Date(Date.UTC(2026, 0, 1, 0, 0, second)).toISOString();
-    const message = (
-      id: string,
-      second: number,
-      role: "user" | "assistant",
-      inputIntent?: "turn_start" | "steer",
-    ): TimelineEntry => ({
-      kind: "message",
+    const createdAt = "2026-01-01T00:00:00.000Z";
+    const message = (id: string, text: string, inputIntent?: "turn_start" | "steer") => ({
+      kind: "message" as const,
       id,
-      createdAt: time(second),
+      createdAt,
       message: {
         id: MessageId.make(id),
-        role,
-        text: id,
+        role: inputIntent ? ("user" as const) : ("assistant" as const),
+        text,
         runId,
         ...(inputIntent ? { inputIntent } : {}),
-        createdAt: time(second),
-        updatedAt: time(second),
+        createdAt,
+        updatedAt: createdAt,
         streaming: false,
       },
     });
-    const work = (id: string, second: number): TimelineEntry => ({
+    const work = (id: string): TimelineEntry => ({
       kind: "work",
       id,
-      createdAt: time(second),
-      entry: { id, createdAt: time(second), runId, label: "Ran command", tone: "tool" },
+      createdAt,
+      entry: { id, createdAt, runId, label: "Ran command", tone: "tool" },
     });
-    const rows = (expandedRunIds: ReadonlySet<RunId>) =>
-      deriveMessagesTimelineRows({
-        timelineEntries: [
-          message("prompt", 0, "user", "turn_start"),
-          work("work-before-steer", 4),
-          message("steer", 10, "user", "steer"),
-          work("work-after-steer", 15),
-          message("final", 30, "assistant"),
-          {
-            kind: "event",
-            id: "late-subagent",
-            createdAt: time(50),
-            projectedItem: { item: { type: "subagent", status: "completed", runId } } as never,
-          },
-        ],
-        // A later wake run is the latest, so this turn's times come from its entries.
-        latestRun: {
-          runId: RunId.make("wake-run"),
-          status: "completed",
-          startedAt: time(55),
-          completedAt: time(58),
-        },
-        isWorking: false,
-        expandedRunIds,
-        turnDiffSummaries: [],
-        supportsConversationRollback: false,
-      });
-
-    const segmentKey = RunId.make(`${runId}:steer:steer`);
-    const collapsed = rows(new Set());
-    expect(collapsed.map((row) => row.id)).toEqual([
+    const rows = deriveMessagesTimelineRows({
+      timelineEntries: [
+        message("prompt", "Go", "turn_start"),
+        work("work-1"),
+        message("answer", "The cache keeps each parsed file until it changes on disk. ".repeat(4)),
+        message("steer", "And now?", "steer"),
+        { kind: "sent-message", id: "sent", createdAt, runId, text: "Checking." },
+        work("work-2"),
+        message("final", "The cache keeps each parsed file until it changes on disk. ".repeat(4)),
+      ],
+      latestRun: null,
+      isWorking: false,
+      expandedRunIds: new Set(),
+      turnDiffSummaries: [],
+      supportsConversationRollback: false,
+    });
+    expect(rows.map((row) => row.id)).toEqual([
       "prompt",
       `turn-fold:${runId}`,
+      "answer",
       "steer",
-      `turn-fold:${segmentKey}`,
+      "sent",
+      `turn-fold:${runId}:steer:sent`,
       "final",
-      "late-subagent",
-    ]);
-    expect(collapsed[1]).toMatchObject({ label: "Worked for 30s" });
-    expect(collapsed[3]).toMatchObject({ label: "Continued for 20s", createdAt: time(10) });
-
-    expect(rows(new Set([segmentKey])).map((row) => row.id)).toEqual([
-      "prompt",
-      `turn-fold:${runId}`,
-      "steer",
-      `turn-fold:${segmentKey}`,
-      "work-after-steer",
-      "final",
-      "late-subagent",
     ]);
   });
 
@@ -3171,16 +3227,17 @@ it.each([false, true])(
     const ids = rows.map((row) => row.id);
     expect(ids.filter((id) => id.startsWith("turn-fold:"))).toEqual(["turn-fold:initial"]);
     expect(ids).toContain("monitor-notice");
-    for (const hidden of ["launch-tools", "launched", "wake-a", "read-a"]) {
+    for (const hidden of ["launch-tools", "launched", "read-a"]) {
       expect(ids).not.toContain(hidden);
     }
+    // Each wake's notice says what brought the agent back.
+    expect(ids).toContain("wake-a");
+    expect(ids).toContain("wake-b");
     if (isWorking) {
-      // The wake still answering stays itemized; the reply before it stays in view.
+      // The reply before the wake still answering stays in view.
       expect(ids).toContain("ack-a");
-      expect(ids).toContain("wake-b");
     } else {
       expect(ids).not.toContain("ack-a");
-      expect(ids).not.toContain("wake-b");
       expect(ids).toContain("summary");
       expect(rows.find((row) => row.id === "turn-fold:initial")).toMatchObject({
         label: "Worked for 14s",
