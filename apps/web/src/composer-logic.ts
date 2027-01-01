@@ -5,10 +5,7 @@ import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
 import { composerRequiresModifier } from "@t3tools/client-runtime/composer-shortcut-context";
 import type { ComposerPathSearchTarget } from "@t3tools/client-runtime/state/threads";
-import {
-  serializeAssistantCitation,
-  withAssistantCitationComment,
-} from "@t3tools/shared/assistantCitations";
+import { serializeAssistantCitation } from "@t3tools/shared/assistantCitations";
 import type { ComposerContextReferenceOccurrence } from "@t3tools/shared/composerContextReferences";
 import { detectComposerTrigger, type ComposerTrigger } from "@t3tools/shared/composerTrigger";
 import {
@@ -59,8 +56,8 @@ export function isPathSuggestionCurrent(
   );
 }
 
-export function formatAssistantCitationForComposer(citation: AssistantCitation, comment = "") {
-  return `${serializeAssistantCitation(withAssistantCitationComment(citation, comment))} `;
+export function formatAssistantCitationForComposer(citation: AssistantCitation) {
+  return `${serializeAssistantCitation(citation)} `;
 }
 
 /**
