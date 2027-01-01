@@ -19,7 +19,7 @@ Get push alerts, Live Activities, and home-screen widgets on iOS and Android whe
 An iPhone app you signed with your own Apple team gets its notifications straight from your server, without T3 Connect. It has no Live Activities or Agent Activity widget updates.
 
 1. In your Apple developer account, create a key with **Apple Push Notifications service** enabled and download it. Put the `AuthKey_<key id>.p8` file, under its original name, in `~/.t3/userdata/secrets/` on the server, readable only by you.
-2. In the iPhone app, open a thread, tap its title, and choose **Notify me**. Only the threads you choose notify you: when a reply arrives or fails, or when the thread needs your answer or approval.
+2. In the iPhone app, open a thread, tap its title, and choose **Notify me**. Only the threads you choose notify you: when a reply arrives or fails, or when the thread needs your answer or approval. A reply's notification shows its first 500 characters; to keep them off a locked phone, set **Show Previews** to **When Unlocked** in iOS notification settings.
 
 To notify yourself from a script on the server, run `t3 notify "Take out the bins" --title Reminder --open https://example.com`. A tap opens the link.
 

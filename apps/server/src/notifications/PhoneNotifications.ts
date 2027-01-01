@@ -1,4 +1,4 @@
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type {
   OrchestrationV2DomainEvent,
   OrchestrationV2ThreadShell,
@@ -10,6 +10,7 @@ import {
   type PhoneNotificationResult,
 } from "@t3tools/contracts/phoneNotifications";
 import { projectThreadAwarenessV2 } from "@t3tools/shared/agentAwareness";
+import { truncate } from "@t3tools/shared/String";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -32,6 +33,7 @@ const DEVICES_SECRET = "phone-notification-devices";
 // Lets a client that is showing the thread mark it read, and quick follow-up runs start.
 const SETTLE_DELAY = "5 seconds";
 const DESKTOP_RECHECK = "15 seconds";
+const REPLY_PREVIEW_LENGTH = 500;
 
 const Devices = Schema.fromJsonString(Schema.Array(PhoneNotificationDevice));
 const decodeDevices = Schema.decodeUnknownEffect(Devices);
@@ -72,6 +74,7 @@ function threadAttention(environmentId: EnvironmentId, thread: OrchestrationV2Th
   const alert = (key: string, at: DateTime.Utc, body: string) => ({
     key,
     at,
+    repliedRunId: state.phase === "completed" ? thread.latestRunId : null,
     notification: {
       title: thread.title.trim().slice(0, 200) || "T3 Code",
       body,
@@ -101,7 +104,7 @@ function threadAttention(environmentId: EnvironmentId, thread: OrchestrationV2Th
 
 type ThreadSource = Pick<
   ThreadManagement.ThreadManagementService["Service"],
-  "getThreadShell" | "streamDomainEvents"
+  "getThreadRecords" | "getThreadShell" | "streamDomainEvents"
 >;
 
 /** @public */
@@ -213,6 +216,23 @@ export const makeWithThreads = Effect.fn("PhoneNotifications.make")(function* (
       Effect.map(({ phoneNotificationThreadIds }) => phoneNotificationThreadIds.includes(threadId)),
     );
 
+  /** The start of a completed run's last reply, or null when it wrote none. */
+  const replyPreview = Effect.fn("PhoneNotifications.replyPreview")(function* (
+    threadId: ThreadId,
+    runId: RunId,
+  ) {
+    const { messages } = yield* threads.getThreadRecords(threadId, ["messages"], {
+      messageRunIds: [runId],
+      messageRoles: ["assistant"],
+    });
+    const reply = messages.findLast(({ text }) => text.trim() !== "");
+    if (reply === undefined) return null;
+    const { markdownPlainText } = yield* Effect.promise(
+      () => import("@t3tools/shared/markdownPlainText"),
+    );
+    return truncate(markdownPlainText(reply.text), REPLY_PREVIEW_LENGTH) || null;
+  });
+
   // Held while the user is at the desktop app: they may be in another thread, or have just
   // walked away. It goes out once they leave, unless they read the thread first.
   const alertThread = Effect.fn("PhoneNotifications.alertThread")(function* (threadId: ThreadId) {
@@ -231,11 +251,16 @@ export const makeWithThreads = Effect.fn("PhoneNotifications.make")(function* (
         return;
       }
       if (!(yield* isAtDesktop)) {
+        const preview =
+          attention.repliedRunId === null
+            ? null
+            : yield* replyPreview(threadId, attention.repliedRunId);
         // Recorded first, so an event during the send does not alert twice.
         alerted.set(threadId, attention.key);
-        yield* send(attention.notification).pipe(
-          Effect.onError(() => Effect.sync(() => alerted.delete(threadId))),
-        );
+        yield* send({
+          ...attention.notification,
+          body: preview ?? attention.notification.body,
+        }).pipe(Effect.onError(() => Effect.sync(() => alerted.delete(threadId))));
         return;
       }
       yield* Effect.sleep(DESKTOP_RECHECK);

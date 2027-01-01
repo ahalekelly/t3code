@@ -172,6 +172,7 @@ const setup = Effect.fn("setup")(function* () {
   const sent: Array<PhoneNotification> = [];
   const tokenIsDead = yield* Ref.make(false);
   const shells = new Map([CHOSEN, OTHER].map((id) => [id, finishedThread(id)]));
+  const replies = new Map<ThreadId, string>();
   let events: ReadonlyArray<OrchestrationV2DomainEvent> = [];
 
   const layerSettings = ServerSettings.layerTest({ phoneNotificationThreadIds: [CHOSEN] });
@@ -200,6 +201,17 @@ const setup = Effect.fn("setup")(function* () {
   );
   const service = yield* PhoneNotifications.makeWithThreads({
     getThreadShell: (threadId) => Effect.sync(() => shells.get(threadId) ?? null),
+    getThreadRecords: (threadId, _fields, filter) =>
+      Effect.sync(
+        () =>
+          ({
+            messages: [replies.get(threadId) ?? "", ""].map((text) => ({
+              runId: filter?.messageRunIds?.[0],
+              role: "assistant",
+              text,
+            })),
+          }) as never,
+      ),
     streamDomainEvents: Stream.suspend(() => Stream.fromIterable(events)),
   }).pipe(Effect.provide(services));
   yield* service.registerDevice(PHONE);
@@ -212,6 +224,7 @@ const setup = Effect.fn("setup")(function* () {
     sent,
     tokenIsDead,
     shells,
+    replies,
     environmentId,
     /** The desktop app's own report: its window stays open and focused after the user leaves. */
     reportDesktop: (recentlyInteracted: boolean) =>
@@ -245,6 +258,21 @@ describe("PhoneNotifications", () => {
       assert.deepEqual(sent, [
         { title: "Thread chosen", body: "New message", link: `/threads/${environmentId}/chosen` },
       ]);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("shows the start of the reply without its Markdown", () =>
+    Effect.gen(function* () {
+      const { sent, finish, replies } = yield* setup();
+      replies.set(CHOSEN, `**Done.** ${"a".repeat(600)}`);
+      yield* finish(CHOSEN);
+      // The first import of the Markdown parser takes real time, which the test clock skips.
+      yield* Effect.promise(() => import("@t3tools/shared/markdownPlainText"));
+      yield* TestClock.adjust("1 minute");
+      assert.deepEqual(
+        sent.map(({ body }) => body),
+        [`Done. ${"a".repeat(494)}...`],
+      );
     }).pipe(Effect.scoped),
   );
 
