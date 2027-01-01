@@ -58,7 +58,9 @@ import {
   evaluatePullRequestWatch,
   PULL_REQUEST_WATCH_NO_CHECKS_MS,
   pullRequestWatchEndMessage,
+  isReviewAcknowledgement,
   pullRequestWatchMessage,
+  unreportedRemarks,
 } from "./pullRequestWatch.ts";
 
 /**
@@ -619,6 +621,7 @@ export const makeWithSource = Effect.fn("PullRequestWatchReactor.makeWithSource"
     groupKey: string,
     target: WatchTarget,
     detail: Pick<PullRequestDetail, "state" | "baseBranch" | "mergeCommitSha" | "mergedBy">,
+    remarks: ReadonlyArray<PullRequestComment>,
   ) => {
     const reason = detail.state === "merged" ? "merged" : "closed";
     const agentCommands = agentEndsOf(target);
@@ -627,7 +630,8 @@ export const makeWithSource = Effect.fn("PullRequestWatchReactor.makeWithSource"
     const endedByAgent = agentCommands.some(({ succeeded }) => succeeded);
     // A running command can still fail because someone else ended it first. Its end reads again.
     if (!endedByAgent && agentCommands.length > 0) return Effect.void;
-    return endedByAgent
+    // An agent that ended the pull request itself still hears comments it has not seen.
+    return endedByAgent && remarks.length === 0
       ? record(target, null).pipe(Effect.tap(() => ended(target, reason)))
       : hold({
           groupKey,
@@ -637,6 +641,7 @@ export const makeWithSource = Effect.fn("PullRequestWatchReactor.makeWithSource"
             number: target.link.number,
             url: target.link.url,
             detail,
+            remarks,
           }),
           reason,
         });
@@ -671,7 +676,7 @@ export const makeWithSource = Effect.fn("PullRequestWatchReactor.makeWithSource"
   const endMergedSnapshots = (group: WatchGroup) => {
     const merged = group.targets.filter((target) => target.link.snapshot?.state === "merged");
     return eachTarget({ ...group, targets: merged }, (target) =>
-      target.link.snapshot ? finished(group.key, target, target.link.snapshot) : Effect.void,
+      target.link.snapshot ? finished(group.key, target, target.link.snapshot, []) : Effect.void,
     ).pipe(
       Effect.as({ ...group, targets: group.targets.filter((target) => !merged.includes(target)) }),
     );
@@ -768,11 +773,6 @@ export const makeWithSource = Effect.fn("PullRequestWatchReactor.makeWithSource"
           : {}),
       });
     }
-    if (detail.state !== "open") {
-      lastReads.delete(group.key);
-      return yield* eachTarget(group, (target) => finished(group.key, target, detail));
-    }
-
     // A failed comments read leaves remarks incomplete, so the next pass reads them again;
     // checks, head and conflicts from the detail still reach the evaluator.
     const readFailed = (cause: Cause.Cause<PullRequestService.PullRequestError>) => {
@@ -841,7 +841,7 @@ export const makeWithSource = Effect.fn("PullRequestWatchReactor.makeWithSource"
         if (Exit.isFailure(result)) yield* readFailed(result.cause);
         else if (result.value === null) pending = undefined;
         else remarks = result.value;
-        if (pending && remarks) {
+        if (pending && remarks && detail.state === "open") {
           // A newer tail must not advance past an edit to a page read in an earlier sweep.
           const { startedAt } = pending;
           const snapshot = remarks.filter((comment) => {
@@ -855,6 +855,21 @@ export const makeWithSource = Effect.fn("PullRequestWatchReactor.makeWithSource"
           pending = undefined;
         }
       }
+    }
+    if (detail.state !== "open") {
+      lastReads.delete(group.key);
+      // No later pass finishes a scan that still has pages left, so deliver what it found.
+      const found = remarks ?? [...(pending?.comments.values() ?? [])];
+      return yield* eachTarget(group, (target) =>
+        finished(
+          group.key,
+          target,
+          detail,
+          unreportedRemarks(target.watch, detail, found).filter(
+            (remark) => !isReviewAcknowledgement(remark, target.watch.reportedPreMergeFailures),
+          ),
+        ),
+      );
     }
     // A fresh host read can still show the commit before the push. Leave those watches
     // unread so the next pass also fetches any remarks they missed.
