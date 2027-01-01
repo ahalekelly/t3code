@@ -16,6 +16,7 @@ import { hastPlainTextDeep } from "./markdownHast.logic";
 export interface MarkdownLinkBase {
   readonly cwd: string | undefined;
   readonly dir: string | undefined;
+  /** The server user's home directory, which file chips write as `~`. */
   readonly homeDirectory?: string | undefined;
   readonly windowsDrivePaths?: boolean | undefined;
 }
