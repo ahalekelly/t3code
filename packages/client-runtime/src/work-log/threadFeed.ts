@@ -4,6 +4,7 @@ import type { ThreadHistoryRow } from "../state/threadHistoryMerge.ts";
 import { linkRequestTargetName } from "../linkRequest.ts";
 import {
   selectRetainedTurnFoldAssistantIds,
+  turnFoldSegmentElapsedMs,
   turnItemFoldReplyEntry,
   type TurnFoldReplyEntry,
 } from "../turnFoldReplies.ts";
@@ -1486,7 +1487,7 @@ export function threadFeedEntryMatchesSource(
 /**
  * The key a run fold uses for the source `entryId`: its run, or for an
  * imported message with no run, the runless key of the user message before
- * it, or the segment after its run's last steer when `presented` shows that
+ * it, or the segment after its run's last steer or sent message when `presented` shows that
  * fold. Null for user messages, which never fold.
  */
 export function messageFoldRunId(
@@ -1520,6 +1521,9 @@ export function messageFoldRunId(
       return presented.some((row) => row.type === "run-fold" && row.runId === steerKey)
         ? steerKey
         : runId;
+    } else if (entry.type === "sent-message") {
+      const ownRunId = feedEntryFoldRunId(entry, runlessKey);
+      if (ownRunId !== null) lastSteerIdByRunId.set(foldKey(ownRunId), entry.id);
     }
   }
   return null;
@@ -1588,8 +1592,8 @@ interface FeedRunGroup {
   /** An imported V1 turn, keyed by its prompt instead of a run. */
   runless: boolean;
   startBoundary: string | null;
-  /** Each steer after the run has output starts a segment at this index into `entries`. */
-  steerSegments: Array<{ startIndex: number; steer: ThreadFeedEntry }>;
+  /** Each steer or `send_to_user` message after the run has output starts a segment at this index into `entries`. */
+  steerSegments: Array<{ startIndex: number; opener: ThreadFeedEntry }>;
   /** Each subagent wake run folded into this run starts at this index into `entries`. */
   wakeSegments: Array<{ startIndex: number; runId: RunId }>;
 }
@@ -1603,7 +1607,7 @@ function separateSubagentWakeRunIds(latestRun: ThreadFeedLatestRun | null): Read
 
 /**
  * Groups each run's output under the run it folds with. Also returns the last prompt's runless key
- * and the settled subagent wakes that fold with the response above them.
+ * and the run each settled subagent wake folds with.
  */
 function groupFeedEntriesByRun(
   feed: ReadonlyArray<ThreadFeedEntry>,
@@ -1612,7 +1616,6 @@ function groupFeedEntriesByRun(
   groupsByRunId: Map<RunId, FeedRunGroup>;
   runlessKey: RunId | null;
   wakeTargetByRunId: ReadonlyMap<RunId, RunId>;
-  wakeEntryIds: ReadonlySet<string>;
 } {
   const promptIndexByRunId = new Map<RunId, number>();
   for (const [index, entry] of feed.entries()) {
@@ -1631,7 +1634,6 @@ function groupFeedEntriesByRun(
   let responseKey: RunId | null = null;
   let pendingUserBoundary: string | null = null;
   const wakeTargetByRunId = new Map<RunId, RunId>();
-  const wakeEntryIds = new Set<string>();
   const wakes = createSubagentWakeMatcher();
   let previousKey: RunId | null = null;
   for (const [index, entry] of feed.entries()) {
@@ -1645,7 +1647,7 @@ function groupFeedEntriesByRun(
         if (steerGroup.steerSegments.at(-1)?.startIndex === steerGroup.entries.length) {
           steerGroup.steerSegments.pop();
         }
-        steerGroup.steerSegments.push({ startIndex: steerGroup.entries.length, steer: entry });
+        steerGroup.steerSegments.push({ startIndex: steerGroup.entries.length, opener: entry });
       }
       pendingUserBoundary = entry.message.createdAt;
       runlessKey = entry.message.runId == null ? RunId.make(`runless:${entry.id}`) : null;
@@ -1663,7 +1665,6 @@ function groupFeedEntriesByRun(
       wakes.matches(entry.activities[0]?.projectedItem.item, previousKey)
     ) {
       wakeTargetByRunId.set(ownRunId, previousKey);
-      wakeEntryIds.add(entry.id);
     }
     // Resumed subagents keep their original turn position and fold, leaving later run folds under their own prompts.
     const resolvedRunId =
@@ -1696,8 +1697,11 @@ function groupFeedEntriesByRun(
       group.wakeSegments.push({ startIndex: group.entries.length, runId: resolvedRunId });
     }
     group.entries.push(entry);
+    if (entry.type === "sent-message") {
+      group.steerSegments.push({ startIndex: group.entries.length, opener: entry });
+    }
   }
-  return { groupsByRunId, runlessKey, wakeTargetByRunId, wakeEntryIds };
+  return { groupsByRunId, runlessKey, wakeTargetByRunId };
 }
 
 function feedRunGroupIsStreaming(group: FeedRunGroup): boolean {
@@ -1714,7 +1718,11 @@ function deriveFeedFoldRetainedAssistantIds(
   const retained = new Set<string>();
   for (const group of groupsByRunId.values()) {
     if (feedRunGroupIsStreaming(group)) continue;
-    const steerIndexes = new Set(group.steerSegments.map((segment) => segment.startIndex));
+    const steerIndexes = new Set(
+      group.steerSegments.flatMap(({ startIndex, opener }) =>
+        opener.type === "message" ? [startIndex] : [],
+      ),
+    );
     const wakeIndexes = new Set(group.wakeSegments.map((segment) => segment.startIndex));
     const replies: TurnFoldReplyEntry[] = [];
     for (let index = 0; index <= group.entries.length; index += 1) {
@@ -1775,7 +1783,7 @@ function deriveThreadFeedRunFolds(
   retainedAnswerIds: ReadonlySet<string>,
   foldAgents: boolean,
 ): ReadonlyMap<string, ThreadFeedRunFold> {
-  const { groupsByRunId, runlessKey, wakeEntryIds } = groupFeedEntriesByRun(
+  const { groupsByRunId, runlessKey } = groupFeedEntriesByRun(
     feed,
     separateSubagentWakeRunIds(latestRun),
   );
@@ -1827,7 +1835,7 @@ function deriveThreadFeedRunFolds(
           return (
             !(entry.type === "message" && retainedAnswerIds.has(entry.message.id)) &&
             entry.id !== visibleCompactionId &&
-            (!staysOutOfFold(entry) || wakeEntryIds.has(entry.id))
+            !staysOutOfFold(entry)
           );
         })
         .map((entry) => entry.id),
@@ -1885,22 +1893,31 @@ function deriveThreadFeedRunFolds(
       : duration
         ? resolve(msg`Worked for ${{ duration }}`)
         : resolve(msg("Worked"));
-    // The top row keeps the whole turn's time. Work after a steer folds under
-    // its own row below that steer, keyed apart so each segment opens alone.
+    // The top row keeps the whole turn's time. Work after a steer or sent
+    // message folds under its own row below it, keyed apart so each segment opens alone.
+    // Sent messages with no folded work above them leave the turn's row to the work below.
+    const steerSegments = [...group.steerSegments];
+    while (
+      steerSegments[0]?.opener.type === "sent-message" &&
+      !hidesNonCompactionWork(group.entries.slice(0, steerSegments[0].startIndex))
+    ) {
+      steerSegments.shift();
+    }
     const segments = [
       {
         runId,
-        entries: group.entries.slice(0, group.steerSegments[0]?.startIndex),
+        entries: group.entries.slice(0, steerSegments[0]?.startIndex),
         label,
       },
-      ...group.steerSegments.map(({ startIndex, steer }, index) => {
-        const entries = group.entries.slice(startIndex, group.steerSegments[index + 1]?.startIndex);
-        const segmentMs = computeElapsedMs(
-          steer.createdAt,
-          entries.map(feedEntryEnd).reduce<string | null>(maxIsoTimestamp, null) ?? steer.createdAt,
+      ...steerSegments.map(({ startIndex, opener }, index) => {
+        const entries = group.entries.slice(startIndex, steerSegments[index + 1]?.startIndex);
+        const segmentMs = turnFoldSegmentElapsedMs(
+          opener.createdAt,
+          entries.map((entry) => ({ start: entry.createdAt, end: feedEntryEnd(entry) })),
+          new Set(group.wakeSegments.map((wake) => wake.startIndex - startIndex)),
         );
         return {
-          runId: steerFoldRunId(runId, steer.id),
+          runId: steerFoldRunId(runId, opener.id),
           entries,
           label:
             segmentMs !== null

@@ -260,3 +260,23 @@ export function selectRetainedTurnFoldAssistantIds(
   }
   return retained;
 }
+
+/** Time worked from `start` through the entries, leaving out the wait before each wake. */
+export function turnFoldSegmentElapsedMs(
+  start: string,
+  entries: ReadonlyArray<{ readonly start: string; readonly end: string }>,
+  wakeIndexes: ReadonlySet<number>,
+): number | null {
+  let cursor = Date.parse(start);
+  if (!Number.isFinite(cursor)) return null;
+  let elapsed = 0;
+  for (const [index, entry] of entries.entries()) {
+    if (wakeIndexes.has(index)) cursor = Math.max(cursor, Date.parse(entry.start));
+    const end = Date.parse(entry.end);
+    if (end > cursor) {
+      elapsed += end - cursor;
+      cursor = end;
+    }
+  }
+  return elapsed;
+}
