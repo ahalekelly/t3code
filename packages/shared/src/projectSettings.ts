@@ -149,6 +149,14 @@ function resolveProjectOverrides(
     // Sparse per-name overrides: the project adds to and switches the
     // environment's entries instead of replacing the whole value, so a server
     // or skill added to the environment later still reaches the project.
+    if (key === "speechProjectCustomWords") {
+      effective[key] = [
+        ...(overrides.speechProjectCustomWords ?? []),
+        ...settings.speechProjectCustomWords,
+      ];
+      sources[key] = "project";
+      continue;
+    }
     if (key === "mcpServers") {
       effective[key] = mergeProjectMcpServers(settings.mcpServers, overrides.mcpServers);
       sources[key] = "project";

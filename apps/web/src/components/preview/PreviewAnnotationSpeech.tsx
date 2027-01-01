@@ -65,6 +65,7 @@ export function PreviewAnnotationSpeech({
     environmentId: threadRef.environmentId,
     projectId,
     projectName: project?.title,
+    threadRef: workspace ? threadRef : null,
     ownerKey: JSON.stringify(["preview-annotation", threadRef, tabId, config.sessionId]),
     offerSetup: false,
     readsLevel: true,

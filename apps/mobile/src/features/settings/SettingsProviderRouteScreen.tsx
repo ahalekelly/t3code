@@ -42,7 +42,8 @@ import { PROJECT_ICON_COLORS } from "@t3tools/shared/mobileTheme";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { T, useGT, useMessages } from "gt-react-native";
 import { type ReactNode, type RefObject, useRef, useState } from "react";
-import { Keyboard, Pressable, type ScrollViewInstance, View } from "react-native";
+import { Keyboard, Pressable, View } from "react-native";
+import type { KeyboardAwareScrollViewRef } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppText as Text } from "../../components/ui/AppText";
@@ -172,7 +173,7 @@ function ProviderPage({
   readonly title: string;
   readonly guarded: boolean;
   readonly confirm?: AppBarConfirm | undefined;
-  readonly scroll?: RefObject<ScrollViewInstance | null>;
+  readonly scroll?: RefObject<KeyboardAwareScrollViewRef | null>;
   readonly children: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
@@ -249,7 +250,7 @@ function ProviderDetail(props: {
     | null
   >(null);
   const showReason = useReasonAlert();
-  const scroll = useRef<ScrollViewInstance | null>(null);
+  const scroll = useRef<KeyboardAwareScrollViewRef | null>(null);
   const sectionTops = useRef(new Map<ProviderTextId, number>());
   const barOverlap = useBarOverlap();
   if (!row) {
