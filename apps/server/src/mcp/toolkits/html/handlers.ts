@@ -1,3 +1,4 @@
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
 import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import * as Effect from "effect/Effect";
 
@@ -5,6 +6,8 @@ import * as HtmlRender from "../../../htmlRender/HtmlRender.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import { loadCaller } from "../../threadAccess.ts";
+import { threadWorkspaceRoot } from "../../../project/threadWorkspaceRoot.ts";
+import * as ProviderInstanceRegistry from "../../../provider/ProviderInstanceRegistry.ts";
 import { HtmlPreviewToolkit, HtmlRenderToolkit, type HtmlToolkit } from "./tools.ts";
 
 const INVALID_PAGE_ERRORS = new Set([
@@ -20,7 +23,8 @@ const INVALID_PAGE_ERRORS = new Set([
 const toFailure = (error: { readonly _tag: string; readonly message: string }) =>
   new OrchestratorMcpFailure({
     code:
-      error._tag === "HtmlRenderLocalImagesDeniedError"
+      error._tag === "HtmlRenderImagesOutsideRootsError" ||
+      error._tag === "HtmlRenderFileOutsideRootsError"
         ? "capability_denied"
         : INVALID_PAGE_ERRORS.has(error._tag)
           ? "invalid_request"
@@ -28,33 +32,38 @@ const toFailure = (error: { readonly _tag: string; readonly message: string }) =
     message: error.message,
   });
 
-// The server reads the file, and each local image the page names, for the caller, so only a thread
-// that reads files without asking may pass a path or name a local image; a supervised thread
-// passes the HTML and image data its provider already let it read.
+// The server reads the page file, and each local image the page names, for the caller. A
+// full-access thread may name any file. Another may name files in its workspace or its
+// provider's temp directory, which it can already read.
+const readableRoots = Effect.fn("HtmlToolkit.readableRoots")(function* (
+  caller: OrchestrationV2ThreadShell,
+) {
+  const workspaceRoot = yield* threadWorkspaceRoot(caller.id);
+  if (workspaceRoot === undefined) return [];
+  const registry = yield* ProviderInstanceRegistry.ProviderInstanceRegistry;
+  const instance = yield* registry.getInstance(caller.providerInstanceId);
+  const tempDirectory = instance?.tempDirectoryForCwd?.(workspaceRoot);
+  return tempDirectory === undefined ? [workspaceRoot] : [workspaceRoot, tempDirectory];
+});
+
 const pageSource = Effect.fn("HtmlToolkit.pageSource")(function* (input: {
   readonly html?: string | undefined;
   readonly path?: string | undefined;
 }) {
-  const { limits } = yield* loadCaller();
-  const localImages = limits.runtimeMode === "full-access";
+  const { limits, caller } = yield* loadCaller();
+  const anywhere = limits.runtimeMode === "full-access";
   // Some models fill the unused html with a space and repeat the call when it is refused.
   const html = input.path !== undefined && input.html?.trim() === "" ? undefined : input.html;
-  if (html !== undefined && input.path === undefined) {
-    return { html, localImages };
-  }
-  if (input.path === undefined || html !== undefined) {
+  if ((input.path === undefined) === (html === undefined)) {
     return yield* new OrchestratorMcpFailure({
       code: "invalid_request",
       message: "Pass exactly one of html or path.",
     });
   }
-  if (!localImages) {
-    return yield* new OrchestratorMcpFailure({
-      code: "capability_denied",
-      message: "Pass html instead of path: only full-access threads may pass a path.",
-    });
-  }
-  return { path: input.path, localImages };
+  const fileAccess: HtmlRender.HtmlRenderFileAccess = anywhere
+    ? "anywhere"
+    : { roots: caller === undefined ? [] : yield* readableRoots(caller) };
+  return input.path === undefined ? { html: html!, fileAccess } : { path: input.path, fileAccess };
 });
 
 const handlers = {
