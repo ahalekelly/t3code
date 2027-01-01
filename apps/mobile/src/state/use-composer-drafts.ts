@@ -141,6 +141,24 @@ export function waitForComposerContextImport(draftKey: string, signal: AbortSign
   });
 }
 
+/** Picked photos and videos still being processed, per draft. */
+export const composerPendingMediaAtom = Atom.make<Record<string, number>>({}).pipe(Atom.keepAlive);
+
+export function changeComposerPendingMedia(draftKey: string, delta: number): void {
+  const next = { ...appAtomRegistry.get(composerPendingMediaAtom) };
+  const count = (next[draftKey] ?? 0) + delta;
+  if (count > 0) next[draftKey] = count;
+  else delete next[draftKey];
+  appAtomRegistry.set(composerPendingMediaAtom, next);
+}
+
+export function composerDraftBusy(draftKey: string): boolean {
+  return (
+    appAtomRegistry.get(composerContextImportsAtom)[draftKey] === true ||
+    appAtomRegistry.get(composerPendingMediaAtom)[draftKey] !== undefined
+  );
+}
+
 interface ComposerDraftSelection {
   readonly text: string;
   readonly start: number;
