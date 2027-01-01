@@ -33,9 +33,9 @@ const DEVICES_SECRET = "phone-notification-devices";
 // Lets a client that is showing the thread mark it read, and quick follow-up runs start.
 const SETTLE_DELAY = "5 seconds";
 const DESKTOP_RECHECK = "15 seconds";
-// What an iPhone shows of a notification: four lines at first, about 250 characters expanded.
+// What an iPhone shows of a notification before it is expanded.
 const REPLY_PREVIEW_LINES = 4;
-const REPLY_PREVIEW_LENGTH = 250;
+const REPLY_PREVIEW_LENGTH = 170;
 
 const Devices = Schema.fromJsonString(Schema.Array(PhoneNotificationDevice));
 const decodeDevices = Schema.decodeUnknownEffect(Devices);
