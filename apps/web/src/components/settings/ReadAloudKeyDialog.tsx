@@ -11,7 +11,12 @@ import {
   isSecretReference,
   type SettingsSecretValue,
 } from "@t3tools/contracts/settingsSecretValue";
-import { CloudSpeechApiKey, CLOUD_SPEECH_PROVIDER_NAMES } from "@t3tools/contracts/speech";
+import {
+  CloudSpeechApiKey,
+  CloudSpeechProvider,
+  SPEECH_KEY_NAMES,
+  type SpeechKeyProvider,
+} from "@t3tools/contracts/speech";
 import { T, useGT, useMessages, Var } from "gt-react";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -40,15 +45,20 @@ import { SecretSourceSelect } from "./SecretSourceInput";
 const isApiKey = Schema.is(CloudSpeechApiKey);
 
 /** Confirms a hosted read-aloud provider, saving the environment's shared key when it has none. */
+const isDictationKey = Schema.is(CloudSpeechProvider);
+
 export function ReadAloudKeyDialog({
   environment,
   provider,
+  keyProvider,
   active,
   onEnable,
   close,
 }: {
   environment: Pick<EnvironmentPresentation, "environmentId" | "label" | "serverConfig">;
   provider: CloudSpeechSynthesisProvider;
+  /** The environment key this dialog saves; MAI-Voice has two. */
+  keyProvider: SpeechKeyProvider;
   /** Read-aloud already uses this provider here, so the dialog only manages its key. */
   active: boolean;
   onEnable: () => void;
@@ -56,7 +66,8 @@ export function ReadAloudKeyDialog({
 }) {
   const id = environment.environmentId;
   const name = READ_ALOUD_LABELS[provider];
-  const company = CLOUD_SPEECH_PROVIDER_NAMES[provider];
+  const company = SPEECH_KEY_NAMES[keyProvider];
+  const dictationKey = isDictationKey(keyProvider);
   const gt = useGT();
   const messages = useMessages();
   const formId = useId();
@@ -67,8 +78,8 @@ export function ReadAloudKeyDialog({
   const [remove, setRemove] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const saved = AsyncResult.isSuccess(presence) ? presence.value?.[provider] : undefined;
-  const existing = environment.serverConfig?.settings?.cloudSpeechCredentials?.[provider];
+  const saved = AsyncResult.isSuccess(presence) ? presence.value?.[keyProvider] : undefined;
+  const existing = environment.serverConfig?.settings?.cloudSpeechCredentials?.[keyProvider];
   const sources =
     hasFeatureFlag(environment.serverConfig, "secretProviders") &&
     environment.serverConfig?.secretReferences
@@ -95,7 +106,7 @@ export function ReadAloudKeyDialog({
     setError("");
     setBusy(true);
     try {
-      await runEnvironmentSpeech(setCloudSpeechKey(prepared, provider, value));
+      await runEnvironmentSpeech(setCloudSpeechKey(prepared, keyProvider, value));
       refresh();
       if (thenEnable) onEnable();
       close();
@@ -122,7 +133,25 @@ export function ReadAloudKeyDialog({
                 : gt`Read replies aloud with ${{ name }}?`}
           </DialogTitle>
           <DialogDescription>
-            {remove ? (
+            {!dictationKey ? (
+              remove ? (
+                <T>
+                  Everyone using <Var>{company}</Var> for read aloud on{" "}
+                  <strong className="font-medium text-foreground">
+                    <Var>{environment.label}</Var>
+                  </strong>{" "}
+                  will lose access.
+                </T>
+              ) : (
+                <T>
+                  Replies you play are sent to <Var>{company}</Var> through{" "}
+                  <strong className="font-medium text-foreground">
+                    <Var>{environment.label}</Var>
+                  </strong>
+                  , which bills its API key.
+                </T>
+              )
+            ) : remove ? (
               <T>
                 Everyone using <Var>{company}</Var> for dictation or read aloud on{" "}
                 <strong className="font-medium text-foreground">

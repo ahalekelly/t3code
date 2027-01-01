@@ -1,4 +1,5 @@
-const MICROPHONE_KINDS = ["wired", "bluetooth", "builtIn", "carPlay"] as const;
+// The default order. Bluetooth ranks last because recording from a headset puts it in call mode.
+const MICROPHONE_KINDS = ["carPlay", "builtIn", "wired", "bluetooth"] as const;
 
 export type MicrophoneKind = (typeof MICROPHONE_KINDS)[number];
 
@@ -95,6 +96,10 @@ export function rememberMicrophones(
     next.splice(kindRow === -1 ? next.length : kindRow, 0, device);
   }
   return next ?? order;
+}
+
+export function microphoneKind(input: MicrophoneInput): MicrophoneKind | null {
+  return KIND_BY_PORT_TYPE[input.type] ?? null;
 }
 
 /** The connected input of the first entry that has one, or null for the system default. */
