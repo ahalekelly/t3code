@@ -261,7 +261,7 @@ it.live("negotiates compact guest SSE snapshots and history pages on the wire", 
         ],
       });
 
-      const { url } = yield* realGuestShares.create({ threadId });
+      const { url } = yield* realGuestShares.create({ threadId, open: false });
       const credential = url.slice(url.indexOf("#") + 1);
       const { token, shareId } = yield* realGuestShares.redeem({ credential, name: "Sam" });
 
