@@ -2,6 +2,7 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import {
   CLI_RELEASE_BASE_URL_ENV,
   CLI_RELEASE_CHANNELS,
+  CLI_RELEASE_INDEX_PAGE_SIZE,
   cliReleaseIndexPageUrl,
   cliReleaseChannelOf,
   newestCliReleaseVersion,
@@ -69,12 +70,11 @@ export class CliUpdateError extends Schema.TaggedError<CliUpdateError>()("CliUpd
   }
 }
 
-const ReleaseIndex = Schema.Array(
-  Schema.Struct({
-    tag_name: Schema.String,
-    draft: Schema.optional(Schema.Boolean),
-  }),
-);
+const Release = Schema.Struct({
+  tag_name: Schema.String,
+  draft: Schema.optional(Schema.Boolean),
+});
+const ReleaseIndex = Schema.Array(Release);
 const decodeReleaseIndex = Schema.decodeUnknownEffect(Schema.fromJsonString(ReleaseIndex));
 
 const RELEASE_INDEX_TIMEOUT = Duration.seconds(30);
@@ -117,12 +117,9 @@ export const resolveNewestVersion = Effect.fn("cli.update.resolve_newest")(funct
   const httpClient = yield* HttpClient.HttpClient;
   const environment = yield* HostProcess.Environment;
   const githubToken = resolveGithubToken(explicitGithubToken, environment);
-  // GitHub includes every asset and release note. Try a short first page for frequent
-  // background checks, then restart at page one at full size to avoid skipping releases.
-  const recentCount = channel === "nightly" ? 5 : 20;
-  for (let page = channel === "preview" ? 1 : 0; page <= RELEASE_INDEX_MAX_PAGES; page += 1) {
-    const url = page === 0 ? cliReleaseIndexPageUrl(1, recentCount) : cliReleaseIndexPageUrl(page);
-    const request = HttpClientRequest.get(url).pipe(
+  const releases: Array<typeof Release.Type> = [];
+  for (let page = 1; page <= RELEASE_INDEX_MAX_PAGES; page += 1) {
+    const request = HttpClientRequest.get(cliReleaseIndexPageUrl(page)).pipe(
       HttpClientRequest.setHeader("Accept", "application/vnd.github+json"),
     );
     const authenticatedRequest =
@@ -151,18 +148,19 @@ export const resolveNewestVersion = Effect.fn("cli.update.resolve_newest")(funct
         orElse: () => Effect.fail(new CliUpdateError({ reason: "Timed out listing t3 releases." })),
       }),
     );
-    const releases = yield* decodeReleaseIndex(body).pipe(
+    const pageReleases = yield* decodeReleaseIndex(body).pipe(
       Effect.mapError(
         (cause) =>
           new CliUpdateError({ reason: "The t3 release index had an unexpected shape.", cause }),
       ),
     );
-    const version = newestCliReleaseVersion(releases, channel, {
-      includeDrafts: channel === "preview" && githubToken !== undefined,
-    });
-    if (version !== undefined) return version;
-    if (releases.length === 0) break;
+    releases.push(...pageReleases);
+    if (pageReleases.length < CLI_RELEASE_INDEX_PAGE_SIZE) break;
   }
+  const version = newestCliReleaseVersion(releases, channel, {
+    includeDrafts: channel === "preview" && githubToken !== undefined,
+  });
+  if (version !== undefined) return version;
   if (channel === "preview") {
     const command = retryCommand ?? buildAuthenticatedUpdateCommand({ channel: "preview" });
     return yield* new CliUpdateError({
