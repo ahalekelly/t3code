@@ -42,7 +42,6 @@ function setup(prompt: string, composerRichTextEnabled: boolean) {
         captureAttachmentInsertion: () => undefined,
         waitForComposition: () => undefined,
         requestSelectionRange: vi.fn(),
-        requestCitationComment: vi.fn(),
         readSnapshot: () => ({
           value: prompt,
           cursor: prompt.length,
