@@ -2,7 +2,11 @@ import { AuthFilesystemReadScope } from "@t3tools/contracts/auth";
 import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { OrchestrationSearchThreadsResult } from "@t3tools/contracts/threadSearch";
 import { RegistryContext } from "@effect/atom-react";
-import { nextShownOrder, type ShownOrder } from "@t3tools/client-runtime/state/thread-search";
+import {
+  nextShownOrder,
+  THREAD_SEARCH_SETTLE_MS,
+  type ShownOrder,
+} from "@t3tools/client-runtime/state/thread-search";
 import type { VcsRefTarget } from "@t3tools/client-runtime/state/vcs";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
@@ -341,9 +345,9 @@ it("keeps ordering unlocked through the final environment response and resets af
   expect(latestSearch!.isSettled).toBe(false);
   expect(latestOrder!.keys.slice(0, latestOrder!.shown)).toEqual(["env-a:a-weak"]);
 
-  // Env B answers 80ms later (inside the 250ms settle window, flipping isLoading -> false):
-  // final render stays unlocked so Env B takes slot 0.
-  act(() => vi.advanceTimersByTime(80));
+  // Env B, a slower remote server, answers a second later (inside the settle window,
+  // flipping isLoading -> false): final render stays unlocked so Env B takes slot 0.
+  act(() => vi.advanceTimersByTime(1000));
   act(() => {
     registry.set(
       atomB,
@@ -365,7 +369,7 @@ it("keeps ordering unlocked through the final environment response and resets af
   act(() => vi.advanceTimersByTime(0));
   expect(latestSearch!.isSettled).toBe(true);
 
-  // Clearing and retyping the exact same query starts unlocked again and locks after the 250ms settle window.
+  // Clearing and retyping the exact same query starts unlocked again and locks after the settle window.
   act(() => {
     registry.set(atomB, AsyncResult.initial(true));
   });
@@ -373,6 +377,6 @@ it("keeps ordering unlocked through the final environment response and resets af
   render("redis");
   act(() => vi.advanceTimersByTime(180));
   expect(latestSearch!.isSettled).toBe(false);
-  act(() => vi.advanceTimersByTime(250));
+  act(() => vi.advanceTimersByTime(THREAD_SEARCH_SETTLE_MS));
   expect(latestSearch!.isSettled).toBe(true);
 });
