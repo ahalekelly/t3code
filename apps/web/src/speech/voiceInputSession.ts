@@ -56,6 +56,7 @@ export type VoiceRecordingContext = {
   readonly environmentId: EnvironmentId;
   readonly projectName: string | null;
   readonly projectWords: SpeechCustomWords;
+  readonly threadTerms: ReadonlyArray<string>;
   readonly clientSettings: ClientSettings;
   readonly cleanup: boolean;
   readonly cleanupPrepared: PreparedConnection | null;
@@ -173,10 +174,11 @@ export class VoiceInputSession {
         const cleanupGrant = context.cleanup ? readCleanupGrant() : null;
         const cleanupEnabled = cleanupGrant !== null;
         const cue = cleanupEnabled && context.cleanupPrepared ? settings.speechCorrectionWord : "";
-        const { speechCustomWords, speechHints } = resolveSpeechVocabulary({
+        const { speechCustomWords, speechHints, speechThreadTerms } = resolveSpeechVocabulary({
           personal: settings.speechCustomWords,
           project: context.projectWords,
           hints: [cue, context.projectName ?? ""],
+          threadTerms: context.threadTerms,
         });
         recordingPreferences = {
           cleanupGrant,
@@ -194,6 +196,7 @@ export class VoiceInputSession {
           speechTranslateToEnglish: settings.speechTranslateToEnglish,
           speechCustomWords,
           ...(speechHints.length > 0 ? { speechHints } : {}),
+          ...(speechThreadTerms.length > 0 ? { speechThreadTerms } : {}),
           speechRemoveFillerWords: settings.speechRemoveFillerWords,
           ...(cue.trim() ? { speechCorrectionWord: cue } : {}),
           speechSilenceFiltering: settings.speechSilenceFiltering,

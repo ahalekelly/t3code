@@ -49,6 +49,19 @@ describe("resolveProjectSettings", () => {
     expect(resolveProjectSettings(settings, otherProjectId).settings.defaultAutoPull).toBe(true);
   });
 
+  it("adds a project's dictionary to the shared one", () => {
+    const shared = { term: "Claude", aliases: [] };
+    const own = { term: "Kubernetes", aliases: ["cooper netties"] };
+    const settings = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
+      speechProjectCustomWords: [shared],
+      projectSettingsOverrides: { [projectId]: { speechProjectCustomWords: [own] } },
+    });
+    expect(resolveProjectSettings(settings, projectId).settings.speechProjectCustomWords).toEqual([
+      own,
+      shared,
+    ]);
+  });
+
   it("honours the aggregate's own fields only until the server has folded them", () => {
     const aggregateModel = createModelSelection(ProviderInstanceId.make("codex"), "gpt-5.5");
     const project = {
