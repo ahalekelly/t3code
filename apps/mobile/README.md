@@ -103,8 +103,9 @@ vp run ios:release
 
 To sign with your own paid Apple team, set a bundle identifier you control. Development and
 preview builds append `.dev` and `.preview` to it. Personal builds install alongside the App Store
-app and omit push notifications, associated domains, and native
-Sign in with Apple, which depend on T3's team.
+app and omit T3 Connect push notifications, associated domains, and native
+Sign in with Apple, which depend on T3's team. Your own server can
+[push to them directly](../../docs/user/mobile-notifications.md#personally-signed-iphone-builds).
 
 ```bash
 T3CODE_IOS_SIGNING=personal \
