@@ -32,7 +32,7 @@ import {
   classifyCodexManagedError,
   isCodexRejectedAudioInput,
 } from "../provider/CodexManagedErrors.ts";
-import { modelSelectionsEqual } from "@t3tools/shared/model";
+import { modelSelectionsEqual, latestModelClass } from "@t3tools/shared/model";
 import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
 import { projectComposerContextForProvider } from "@t3tools/shared/composerContextReferences";
 import { expandAssistantCitationsForProvider } from "@t3tools/shared/assistantCitations";
@@ -1028,13 +1028,14 @@ export const layer: Layer.Layer<
     ) {
       const { runId, threadId } = input;
       const projection = yield* projectionStore.getTurnStartContext(input.threadId, runId);
-      const run = projection.runs.find((candidate) => candidate.id === runId);
-      if (run === undefined) {
+      const storedRun = projection.runs.find((candidate) => candidate.id === runId);
+      if (storedRun === undefined) {
         return yield* new ProviderTurnStartError({ runId, cause: `Run ${runId} was not found.` });
       }
-      if (projection.thread.deletedAt != null || run.status !== "starting") {
+      if (projection.thread.deletedAt != null || storedRun.status !== "starting") {
         return;
       }
+      let run: OrchestrationV2Run = storedRun;
       const resolvePolicy = runtimePolicy
         .resolve({ thread: projection.thread, modelSelection: run.modelSelection })
         .pipe(Effect.result);
@@ -1573,6 +1574,30 @@ export const layer: Layer.Layer<
         return;
       }
       const resolvedRuntimePolicy = resolvedPolicy.success;
+      const modelClass = latestModelClass(run.modelSelection.model);
+      if (modelClass !== undefined) {
+        const { cwd } = resolvedRuntimePolicy;
+        const instanceId = run.providerInstanceId;
+        const selected = Option.isSome(providerRegistry)
+          ? yield* ProviderRegistry.resolveModelClass(
+              providerRegistry.value,
+              instanceId,
+              modelClass,
+              cwd,
+            )
+          : undefined;
+        if (!selected) {
+          yield* settleStartFailure({
+            signal: "missing-model-class",
+            title: "Model class unavailable",
+            error: new Error(
+              `Provider "${instanceId}" has no available model in the "${modelClass}" class.`,
+            ),
+          });
+          return;
+        }
+        run = { ...run, modelSelection: { ...run.modelSelection, model: selected.slug } };
+      }
       if (!(yield* isCurrentAttemptInStatus("starting"))) return;
       const existingSessionProjection = projection.providerSessions.find(
         (candidate) => candidate.id === providerSessionId,
@@ -3355,6 +3380,37 @@ export const layer: Layer.Layer<
               payload: item,
             });
           }
+        }
+      }
+      if (modelClass !== undefined) {
+        for (const item of projection.turnItems) {
+          if (
+            item.runId !== runId ||
+            events.some(
+              (event) => event.type === "turn-item.updated" && event.payload.id === item.id,
+            )
+          )
+            continue;
+          let resolvedItem: OrchestrationV2TurnItem;
+          if (item.type === "user_message" && item.modelSwitch !== undefined) {
+            const { modelSwitch, ...prompt } = item;
+            resolvedItem = modelSelectionsEqual(modelSwitch.from, run.modelSelection)
+              ? prompt
+              : { ...prompt, modelSwitch: { from: modelSwitch.from, to: run.modelSelection } };
+          } else if (item.type === "handoff" && item.toModel === storedRun.modelSelection.model) {
+            resolvedItem = { ...item, toModel: run.modelSelection.model };
+          } else {
+            continue;
+          }
+          events.push({
+            id: yield* idAllocator.allocate.event({ threadId }),
+            type: "turn-item.updated",
+            threadId,
+            runId,
+            providerInstanceId: run.providerInstanceId,
+            occurredAt: now,
+            payload: resolvedItem,
+          });
         }
       }
       const runningWrite = yield* eventSink.writeIfRunCurrent({
