@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   findTerminalTurnFoldAssistantIndex,
   selectRetainedTurnFoldAssistantIds,
+  turnFoldSegmentElapsedMs,
   selectTurnFoldSteerAnswerIds,
   type TurnFoldReplyEntry,
 } from "./turnFoldReplies.ts";
@@ -111,4 +112,16 @@ describe("turnFoldReplies", () => {
       ]).toEqual(["steer-ans", "confirm"]);
     });
   });
+});
+
+it("leaves the wait before a wake out of a fold segment's time", () => {
+  const at = (second: number) =>
+    `2026-01-01T00:0${Math.floor(second / 60)}:${String(second % 60).padStart(2, "0")}.000Z`;
+  const entries = [
+    { start: at(1), end: at(5) },
+    { start: at(60), end: at(60) },
+    { start: at(61), end: at(64) },
+  ];
+  expect(turnFoldSegmentElapsedMs(at(0), entries, new Set([1]))).toBe(9_000);
+  expect(turnFoldSegmentElapsedMs(at(0), entries, new Set())).toBe(64_000);
 });
