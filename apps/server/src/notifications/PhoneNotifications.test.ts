@@ -276,6 +276,20 @@ describe("PhoneNotifications", () => {
     }).pipe(Effect.scoped),
   );
 
+  it.effect("shows at most four lines of the reply", () =>
+    Effect.gen(function* () {
+      const { sent, finish, replies } = yield* setup();
+      replies.set(CHOSEN, "One\n\n- Two\n- Three\n\nFour\n\nFive");
+      yield* finish(CHOSEN);
+      yield* Effect.promise(() => import("@t3tools/shared/markdownPlainText"));
+      yield* TestClock.adjust("1 minute");
+      assert.deepEqual(
+        sent.map(({ body }) => body),
+        ["One\n• Two\n• Three\nFour..."],
+      );
+    }).pipe(Effect.scoped),
+  );
+
   it.effect("holds a reply while the user is at the desktop app, then sends it if unread", () =>
     Effect.gen(function* () {
       const { sent, reportDesktop, finish } = yield* setup();

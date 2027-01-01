@@ -33,6 +33,8 @@ const DEVICES_SECRET = "phone-notification-devices";
 // Lets a client that is showing the thread mark it read, and quick follow-up runs start.
 const SETTLE_DELAY = "5 seconds";
 const DESKTOP_RECHECK = "15 seconds";
+// What an iPhone shows of a notification: four lines at first, about 250 characters expanded.
+const REPLY_PREVIEW_LINES = 4;
 const REPLY_PREVIEW_LENGTH = 250;
 
 const Devices = Schema.fromJsonString(Schema.Array(PhoneNotificationDevice));
@@ -230,7 +232,11 @@ export const makeWithThreads = Effect.fn("PhoneNotifications.make")(function* (
     const { markdownPlainText } = yield* Effect.promise(
       () => import("@t3tools/shared/markdownPlainText"),
     );
-    return truncate(markdownPlainText(reply.text), REPLY_PREVIEW_LENGTH) || null;
+    const lines = markdownPlainText(reply.text).split("\n");
+    const start = lines.slice(0, REPLY_PREVIEW_LINES).join("\n");
+    const preview = truncate(start, REPLY_PREVIEW_LENGTH);
+    const onlyLinesCut = lines.length > REPLY_PREVIEW_LINES && preview === start;
+    return (onlyLinesCut ? `${preview}...` : preview) || null;
   });
 
   // Held while the user is at the desktop app: they may be in another thread, or have just
