@@ -7,7 +7,10 @@ import {
 } from "@t3tools/client-runtime/queued-run-edit";
 import { resumeThread } from "@t3tools/client-runtime/state/resume-thread";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/shell";
+import {
+  threadAwaitsBackgroundWork,
+  threadRuntimeIsActive,
+} from "@t3tools/client-runtime/state/shell";
 import {
   canResumeThread,
   deriveResumableRunId,
@@ -94,6 +97,7 @@ const threadKey = (ref: ThreadRef) => `${ref.environmentId}:${ref.threadId}`;
 /** What the composer offers while a thread works or waits: Stop, Steer, Resume and the queue. */
 export interface ThreadRunControls {
   readonly busy: boolean;
+  readonly awaitsBackgroundWork: boolean;
   readonly interruptibleRunId: RunId | null;
   readonly canSteer: boolean;
   readonly canResume: boolean;
@@ -102,6 +106,7 @@ export interface ThreadRunControls {
 
 const IDLE: ThreadRunControls = {
   busy: false,
+  awaitsBackgroundWork: false,
   interruptibleRunId: null,
   canSteer: false,
   canResume: false,
@@ -122,6 +127,7 @@ export function useThreadRunControls(ref: ThreadRef): ThreadRunControls {
       const activeRunId = busy ? (runtime?.activeRunId ?? null) : null;
       return {
         busy,
+        awaitsBackgroundWork: threadAwaitsBackgroundWork(runtime),
         interruptibleRunId: threadRuntimeHasInterruptibleRun(runtime)
           ? (runtime?.activeRunId ?? null)
           : null,
