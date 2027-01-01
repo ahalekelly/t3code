@@ -99,18 +99,28 @@ export function extractAgentNotificationDeepLink(response: unknown): string | nu
   return null;
 }
 
+/** A web page to open instead of a thread, as notifications sent with `t3 notify` can carry. */
+function extractNotificationWebLink(response: unknown): string | null {
+  const link = dataFromNotificationResponse(response)?.deepLink;
+  return typeof link === "string" && /^https?:\/\//.test(link) ? link : null;
+}
+
 export function routeAgentNotificationResponseOnce(input: {
   readonly handledResponseIds: Set<string>;
   readonly response: unknown;
   readonly navigate: (deepLink: string) => void;
+  readonly openWebLink: (url: string) => void;
 }): void {
   const responseId = identifierFromNotificationResponse(input.response);
   if (responseId && input.handledResponseIds.has(responseId)) {
     return;
   }
   const deepLink = extractAgentNotificationDeepLink(input.response);
+  const webLink = extractNotificationWebLink(input.response);
   if (deepLink) {
     input.navigate(deepLink);
+  } else if (webLink) {
+    input.openWebLink(webLink);
   }
   if (responseId) {
     input.handledResponseIds.add(responseId);
