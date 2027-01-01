@@ -316,7 +316,6 @@ type ThreadFeedEntryContent =
       /** Only live turns with agents can toggle their work. */
       readonly workingSince?: string;
       readonly agents?: { readonly active: number; readonly total: number };
-      readonly agentsOnly?: boolean;
       readonly id: string;
       readonly createdAt: string;
       readonly runId: RunId;
@@ -2866,20 +2865,6 @@ export function deriveThreadFeedPresentation(
         ),
       );
     }
-  }
-  // Zen and pruned histories can have an agent family without a visible work fold.
-  if (display.hasSubagents && !result.some((row) => row.type === "run-fold" && row.agents)) {
-    const last = result.at(-1);
-    const runId = RunId.make("runless:agents");
-    result.push({
-      type: "run-fold",
-      id: "thread-agents",
-      createdAt: last?.createdAt ?? latestRun?.startedAt ?? "",
-      runId,
-      agentsOnly: true,
-      label: resolve(msg("Agents")),
-      expanded: false,
-    });
   }
   result.push(...pendingSecrets, ...pendingSteers);
   // Reused rows are final: the user message after them never continues a work log.
