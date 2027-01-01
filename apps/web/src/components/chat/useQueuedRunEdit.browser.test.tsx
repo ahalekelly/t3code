@@ -193,6 +193,7 @@ function Harness(props: {
       canOperateThread
       pendingAction={null}
       isRunning={false}
+      awaitsBackgroundWork={false}
       canInterrupt={false}
       isSendBusy={result.isSaving}
       sendDisabledReason={null}
